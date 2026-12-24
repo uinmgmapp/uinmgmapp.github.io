@@ -14,6 +14,7 @@ export function navGroups(me: Whoami, base: string): NavGroup[] {
       ...(a.admin ? [{ key: 'admin', label: t('tileAdmin'), href: base + 'admin/' }] : []),
     ] },
     { title: t('tileSoon'), items: [
+      { key: 'emp', label: t('tileEmp'), off: true },
       { key: 'it', label: t('tileIt'), off: true },
       { key: 'proc', label: t('tileProc'), off: true },
       { key: 'bizdev', label: t('tileBizdev'), off: true },

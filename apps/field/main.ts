@@ -3,6 +3,7 @@ import '../../packages/shared/styles.css';
 import { sb, whoami, errText, isNetworkError, type Whoami } from '../../packages/shared/supabase';
 import { requireSession, ensureMfa, signOut, notice } from '../../packages/shared/auth';
 import { card } from '../../packages/shared/shell';
+import { isPhone } from '../../packages/shared/device';
 import { h, mount, toast, fmtDateTime, fmtDate, todayIso } from '../../packages/shared/ui';
 import { t, toggleLang, lang, type Key } from '../../packages/shared/i18n';
 import { CONFIG } from '../../packages/shared/config';
@@ -23,6 +24,11 @@ let syncing = false;
 
 // ---------- start ----------
 async function start() {
+  if (!isPhone()) {
+    const url = location.origin + location.pathname;
+    notice(root, t('phoneOnly'), t('phoneOnlySub'), h('div', { class: 'key' }, url), h('div', { class: 'links' }, h('a', { href: '../' }, '← ' + t('appName'))));
+    return;
+  }
   if ('serviceWorker' in navigator && import.meta.env.PROD) {
     navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
   }

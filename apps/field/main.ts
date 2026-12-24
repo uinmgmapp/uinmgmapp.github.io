@@ -1,7 +1,7 @@
 import '../../packages/shared/fonts';
 import '../../packages/shared/styles.css';
 import { sb, whoami, errText, isNetworkError, type Whoami } from '../../packages/shared/supabase';
-import { requireSession, ensureMfa, signOut, notice, passkeysAvailable, savePasskey } from '../../packages/shared/auth';
+import { requireSession, ensureMfa, signOut, notice, passkeysAvailable, savePasskey, aal } from '../../packages/shared/auth';
 import { card } from '../../packages/shared/shell';
 import { isPhone } from '../../packages/shared/device';
 import { h, mount, toast, fmtDateTime, fmtDate, todayIso } from '../../packages/shared/ui';
@@ -21,10 +21,18 @@ let view: 'home' | 'leave' | 'team' | 'more' = 'home';
 let me: Whoami | undefined;
 let pending: OutboxItem[] = [];
 let syncing = false;
-let passkeyCount: number | null = null;   // null = not checked (offline or passkeys unavailable)
+// null = not checked (offline or passkeys unavailable); -1 = this session must pass the authenticator code first
+let passkeyCount: number | null = null;
+
+/** People who use an authenticator must pass it (aal2) before Supabase lets them see or save passkeys. */
+async function needsStepUp() {
+  const lvl = await aal();
+  return lvl.next === 'aal2' && lvl.current !== 'aal2';
+}
 
 async function loadPasskeys() {
   if (!passkeysAvailable() || !navigator.onLine) return;
+  if (await needsStepUp()) { passkeyCount = -1; return; }
   const { data, error } = await sb.auth.passkey.list();
   passkeyCount = error ? null : (data ?? []).length;
 }
@@ -176,7 +184,7 @@ async function homeView() {
   };
   const clock = h('div', { class: 'clock' }, new Date().toLocaleTimeString(lang === 'th' ? 'th-TH' : 'en-GB', { hour: '2-digit', minute: '2-digit' }));
 
-  const offer = passkeyCount === 0 && !localStorage.getItem(offerKey()) ? h('div', { class: 'banner info' },
+  const offer = (passkeyCount === 0 || passkeyCount === -1) && !localStorage.getItem(offerKey()) ? h('div', { class: 'banner info' },
     h('div', null, t('passkeyOffer')),
     h('div', { class: 'row' },
       h('button', { class: 'btn p sm', onclick: addPasskey }, t('passkeySave')),
@@ -322,6 +330,7 @@ async function teamView() {
 }
 
 async function addPasskey() {
+  if (await needsStepUp() && !(await ensureMfa(root, () => render()))) return;
   const err = await savePasskey();
   if (err) { toast(err, 'err'); return; }
   toast(t('passkeySaved'));
@@ -332,6 +341,10 @@ async function addPasskey() {
 
 async function passkeysCard() {
   if (!passkeysAvailable() || !navigator.onLine) return null;
+  if (await needsStepUp()) {
+    return card(t('passkeys'), [h('div', { class: 'mut sm' }, t('passkeyStepUp')),
+      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: addPasskey }, t('passkeySave')))]);
+  }
   const { data, error } = await sb.auth.passkey.list();
   if (error) return card(t('passkeys'), h('div', { class: 'xs mut' }, errText(error)));
   const keys = data ?? [];

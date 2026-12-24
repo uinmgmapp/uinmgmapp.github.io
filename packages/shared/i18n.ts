@@ -49,6 +49,12 @@ const en = {
   signInSub: 'Use the email your admin knows you by.', byInvite: 'Access is by invitation.', backToSignIn: 'Back to sign in',
   mfaKey: 'Or enter this key by hand:', people: 'People', reportsTo: 'Direct reports', pendingLeave: 'Leave to decide',
   waitingCount: 'Waiting to send', search: 'Search',
+  siteType: 'Site type', address: 'Address', province: 'Province / city', postcode: 'Postcode', country: 'Country',
+  docCode: 'Document code', description: 'Description', parentUnit: 'Parent unit', unitEmail: 'Unit email',
+  egrcSync: 'Sent to eGRC', egrcSyncOk: 'Changes reach eGRC within seconds.', egrcSyncFail: 'Some sends to eGRC failed in the last 6 hours. Resend everything to repair them.',
+  egrcSyncNone: 'Nothing sent in the last 6 hours. Changes reach eGRC within seconds.', resendAll: 'Resend all to eGRC', resent: 'Sent again to eGRC',
+  syncNote: 'eGRC shows units and sites read only and updates within seconds of each change here.',
+  stActive: 'Active', stPlanned: 'Planned', stRenovation: 'Under renovation', stClosed: 'Closed', fence: 'Check-in area',
 };
 type Dict = typeof en;
 const th: Dict = {
@@ -102,6 +108,12 @@ const th: Dict = {
   signInSub: 'ใช้อีเมลที่ผู้ดูแลระบบลงทะเบียนให้คุณ', byInvite: 'เข้าใช้ได้เฉพาะผู้ที่ได้รับเชิญ', backToSignIn: 'กลับไปหน้าเข้าสู่ระบบ',
   mfaKey: 'หรือกรอกคีย์นี้เอง:', people: 'บุคลากร', reportsTo: 'ลูกทีม', pendingLeave: 'คำขอลารอพิจารณา',
   waitingCount: 'รอส่ง', search: 'ค้นหา',
+  siteType: 'ประเภทสถานที่', address: 'ที่อยู่', province: 'จังหวัด / เมือง', postcode: 'รหัสไปรษณีย์', country: 'ประเทศ',
+  docCode: 'รหัสเอกสาร', description: 'รายละเอียด', parentUnit: 'หน่วยงานแม่', unitEmail: 'อีเมลหน่วยงาน',
+  egrcSync: 'ส่งไป eGRC', egrcSyncOk: 'การเปลี่ยนแปลงถึง eGRC ภายในไม่กี่วินาที', egrcSyncFail: 'มีการส่งไป eGRC ไม่สำเร็จในช่วง 6 ชั่วโมงที่ผ่านมา กดส่งใหม่ทั้งหมดเพื่อแก้ไข',
+  egrcSyncNone: 'ยังไม่มีการส่งใน 6 ชั่วโมงที่ผ่านมา การเปลี่ยนแปลงถึง eGRC ภายในไม่กี่วินาที', resendAll: 'ส่งทั้งหมดไป eGRC อีกครั้ง', resent: 'ส่งไป eGRC อีกครั้งแล้ว',
+  syncNote: 'eGRC แสดงหน่วยงานและสถานที่แบบอ่านอย่างเดียว และอัปเดตภายในไม่กี่วินาทีหลังแก้ไขที่นี่',
+  stActive: 'ใช้งาน', stPlanned: 'วางแผน', stRenovation: 'ปรับปรุง', stClosed: 'ปิดแล้ว', fence: 'พื้นที่ลงเวลา',
 };
 
 export type Key = keyof Dict;

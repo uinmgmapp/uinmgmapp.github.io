@@ -7,15 +7,22 @@ import { t, lang } from '../../packages/shared/i18n';
 import { shell, card, field, sheet } from '../../packages/shared/shell';
 import { navGroups } from '../../packages/shared/nav';
 
-type Unit = { id: string; code: string; name: string; name_th: string | null; parent_id: string | null; active: boolean };
+type Unit = { id: string; code: string; name: string; name_th: string | null; parent_id: string | null; active: boolean;
+  email: string | null; description: string | null; doc_code: string | null };
 type Emp = { id: string; employee_no: string | null; full_name: string; full_name_th: string | null; email: string; phone: string | null;
   unit_id: string | null; position: string | null; supervisor_id: string | null; status: string; joined_on: string | null; has_account: boolean };
 type Acc = { employee_id: string; platform: string; role: string };
-type Site = { id: string; code: string; name: string; name_th: string | null; lat: number | null; lng: number | null; radius_m: number; active: boolean };
+type Site = { id: string; code: string; name: string; name_th: string | null; lat: number | null; lng: number | null; radius_m: number; active: boolean;
+  unit_id: string | null; site_type: string | null; status: string; address: string | null; province: string | null; postcode: string | null; country: string | null };
+
+// Same lists eGRC uses, so both apps show the same choices.
+const SITE_TYPES = ['Head office', 'Branch office', 'Data centre', 'Co-location / DR site', 'Warehouse', 'Factory / plant', 'Retail outlet', 'Remote / satellite office', 'Other'];
+const SITE_STATUS: [string, 'stActive' | 'stPlanned' | 'stRenovation' | 'stClosed'][] = [['Active', 'stActive'], ['Planned', 'stPlanned'], ['Under renovation', 'stRenovation'], ['Closed', 'stClosed']];
 
 const root = document.getElementById('app')!;
 let me: Whoami;
-let tab: 'employees' | 'units' | 'sites' = 'employees';
+const TABS = ['employees', 'units', 'sites'] as const;
+let tab: typeof TABS[number] = (TABS as readonly string[]).includes(location.hash.slice(1)) ? location.hash.slice(1) as typeof TABS[number] : 'employees';
 let units: Unit[] = [], emps: Emp[] = [], access: Acc[] = [], sites: Site[] = [];
 
 // Platforms and the roles each one knows about in phase 1.
@@ -60,7 +67,7 @@ function render() {
   const view = shell({
     root, active: 'admin', groups: navGroups(me, '../'), title: t(tab), crumb: t('admin'), user: me.employee?.email ?? '',
     acts: [addBtn], onLang: render, tab,
-    tabs: (['employees', 'units', 'sites'] as const).map((k) => ({ key: k, label: t(k), onclick: () => { tab = k; render(); } })),
+    tabs: TABS.map((k) => ({ key: k, label: t(k), onclick: () => { tab = k; history.replaceState(null, '', '#' + k); render(); } })),
   });
   mount(view, tab === 'employees' ? employeesView() : tab === 'units' ? unitsView() : sitesView());
 }
@@ -139,48 +146,92 @@ async function invite(email: string) {
 }
 
 // ---------- units ----------
+// Units in tree order, each with its depth, so the list reads like an org chart.
+function unitTree(): { u: Unit; d: number }[] {
+  const out: { u: Unit; d: number }[] = []; const seen = new Set<string>();
+  const walk = (pid: string | null, d: number) => {
+    for (const u of units.filter((x) => x.parent_id === pid).sort((x, y) => x.code.localeCompare(y.code))) {
+      if (seen.has(u.id) || d > 20) continue; seen.add(u.id); out.push({ u, d }); walk(u.id, d + 1);
+    }
+  };
+  walk(null, 0);
+  for (const u of units) if (!seen.has(u.id)) out.push({ u, d: 0 });
+  return out;
+}
+
+function syncCard() {
+  const msg = h('div', { class: 'sm mut' }, t('loading'));
+  sb.rpc('admin_egrc_sync_status').then(({ data, error }) => {
+    if (error) { msg.textContent = errText(error); return; }
+    const d = data as { sent: number; failed: number };
+    msg.textContent = d.failed > 0 ? t('egrcSyncFail') : d.sent > 0 ? t('egrcSyncOk') : t('egrcSyncNone');
+    if (d.failed > 0) msg.className = 'sm bad';
+  });
+  return card(t('egrcSync'), h('div', null, h('p', { class: 'sm' }, t('syncNote')), msg), {
+    acts: [h('button', { class: 'btn sm', onclick: async () => { await rpc('admin_resend_to_egrc', {}); toast(t('resent')); render(); } }, t('resendAll'))],
+  });
+}
+
 function unitsView() {
-  return card(`${t('units')} (${units.length})`, units.length ? h('div', { class: 'tw' }, h('table', { class: 't' },
-    h('thead', null, h('tr', null, h('th', null, t('code')), h('th', null, t('name')), h('th', null, t('unit')))),
-    h('tbody', null, units.map((u) => h('tr', { class: 'r', onclick: () => editUnit(u) },
+  const tree = unitTree();
+  return [syncCard(), card(`${t('units')} (${units.length})`, units.length ? h('div', { class: 'tw' }, h('table', { class: 't' },
+    h('thead', null, h('tr', null, h('th', null, t('code')), h('th', null, t('name')), h('th', null, t('docCode')), h('th', null, t('unitEmail')))),
+    h('tbody', null, tree.map(({ u, d }) => h('tr', { class: 'r', onclick: () => editUnit(u) },
       h('td', null, h('span', { class: 'ref' }, u.code)),
-      h('td', null, lang === 'th' && u.name_th ? u.name_th : u.name),
-      h('td', { class: 'mut sm' }, units.find((x) => x.id === u.parent_id)?.code ?? '')))))) :
-    h('div', { class: 'empty' }, t('nothing')), { flush: true });
+      h('td', null, h('span', { style: `padding-left:${d * 16}px` }, lang === 'th' && u.name_th ? u.name_th : u.name)),
+      h('td', { class: 'mono sm' }, u.doc_code ?? ''),
+      h('td', { class: 'sm mut' }, u.email ?? '')))))) :
+    h('div', { class: 'empty' }, t('nothing')), { flush: true })];
 }
 
 function editUnit(u?: Unit) {
   const code = h('input', { value: u?.code ?? '', required: true });
   const name = h('input', { value: u?.name ?? '', required: true });
   const nameTh = h('input', { value: u?.name_th ?? '' });
-  const parent = h('select', null, opt('', t('none'), !u?.parent_id), units.filter((x) => x.id !== u?.id).map((x) => opt(x.id, x.code, x.id === u?.parent_id)));
+  const email = h('input', { type: 'email', value: u?.email ?? '' });
+  const docCode = h('input', { value: u?.doc_code ?? '' });
+  const desc = h('textarea', { rows: 3 }, u?.description ?? '');
+  const parent = h('select', null, opt('', t('none'), !u?.parent_id),
+    unitTree().filter(({ u: x }) => x.id !== u?.id).map(({ u: x, d }) => opt(x.id, `${'\u00a0\u00a0'.repeat(d)}${x.code} · ${x.name}`, x.id === u?.parent_id)));
   const { close } = sheet(u ? `${t('edit')} · ${u.code}` : `${t('add')} · ${t('units')}`, [
-    h('div', { class: 'fg' }, field(t('code'), code), field(t('unit'), parent), field(t('name'), name), field(t('nameTh'), nameTh)),
+    h('div', { class: 'fg' }, field(t('code'), code), field(t('parentUnit'), parent), field(t('name'), name), field(t('nameTh'), nameTh),
+      field(t('unitEmail'), email), field(t('docCode'), docCode), field(t('description'), desc, { full: true })),
   ], [h('button', { type: 'submit', class: 'btn p' }, t('save'))], async () => {
-    await rpc('admin_save_unit', { p: { id: u?.id, code: code.value.trim(), name: name.value.trim(), name_th: nameTh.value.trim() || null, parent_id: parent.value, active: true } });
+    await rpc('admin_save_unit', { p: { id: u?.id, code: code.value.trim(), name: name.value.trim(), name_th: nameTh.value.trim() || null,
+      parent_id: parent.value, active: u?.active ?? true, email: email.value.trim(), doc_code: docCode.value.trim(), description: desc.value.trim() } });
     close(); toast(t('saved')); await load(); render();
   });
 }
 
 // ---------- sites ----------
+const statusOf = (st: string) => h('span', { class: `pill ${st === 'Active' ? 'grn' : st === 'Closed' ? '' : 'amb'}` }, t(SITE_STATUS.find((x) => x[0] === st)?.[1] ?? 'stActive'));
+
 function sitesView() {
-  return card(`${t('sites')} (${sites.length})`, sites.length ? h('div', { class: 'tw' }, h('table', { class: 't' },
-    h('thead', null, h('tr', null, h('th', null, t('code')), h('th', null, t('name')), h('th', null, `${t('lat')}, ${t('lng')}`), h('th', null, t('radius')))),
+  return [syncCard(), card(`${t('sites')} (${sites.length})`, sites.length ? h('div', { class: 'tw' }, h('table', { class: 't' },
+    h('thead', null, h('tr', null, h('th', null, t('code')), h('th', null, t('name')), h('th', null, t('unit')), h('th', null, t('status')), h('th', null, t('fence')))),
     h('tbody', null, sites.map((s) => h('tr', { class: 'r', onclick: () => editSite(s) },
       h('td', null, h('span', { class: 'ref' }, s.code)),
-      h('td', null, lang === 'th' && s.name_th ? s.name_th : s.name),
-      h('td', { class: 'mono sm' }, s.lat != null ? `${s.lat.toFixed(5)}, ${s.lng?.toFixed(5)}` : '—'),
-      h('td', { class: 'mono sm' }, s.radius_m)))))) :
-    h('div', { class: 'empty' }, t('nothing')), { flush: true });
+      h('td', null, h('div', null, lang === 'th' && s.name_th ? s.name_th : s.name), h('div', { class: 'mut xs' }, s.site_type ?? '')),
+      h('td', { class: 'sm' }, units.find((u) => u.id === s.unit_id)?.name ?? ''),
+      h('td', null, statusOf(s.status)),
+      h('td', { class: 'mono sm' }, s.lat != null ? `${s.radius_m} m` : '—')))))) :
+    h('div', { class: 'empty' }, t('nothing')), { flush: true })];
 }
 
 async function editSite(s?: Site) {
-  const code = h('input', { value: s?.code ?? '', required: true });
+  const code = h('input', { value: s?.code ?? '', required: s ? true : undefined, placeholder: s ? '' : 'SITE-' + String(Math.max(0, ...sites.map((x) => +(x.code.match(/^SITE-(\d+)$/)?.[1] ?? 0))) + 1).padStart(3, '0') });
   const name = h('input', { value: s?.name ?? '', required: true });
   const nameTh = h('input', { value: s?.name_th ?? '' });
   const lat = h('input', { type: 'number', step: 'any', value: s?.lat ?? '' });
   const lng = h('input', { type: 'number', step: 'any', value: s?.lng ?? '' });
   const radius = h('input', { type: 'number', min: 20, max: 5000, value: s?.radius_m ?? 150 });
+  const unit = h('select', null, opt('', t('none'), !s?.unit_id), unitTree().map(({ u, d }) => opt(u.id, `${'\u00a0\u00a0'.repeat(d)}${u.code} · ${u.name}`, u.id === s?.unit_id)));
+  const stype = h('select', null, opt('', t('none'), !s?.site_type), SITE_TYPES.map((x) => opt(x, x, x === s?.site_type)));
+  const status = h('select', null, SITE_STATUS.map(([v, k]) => opt(v, t(k), v === (s?.status ?? 'Active'))));
+  const address = h('textarea', { rows: 2 }, s?.address ?? '');
+  const province = h('input', { value: s?.province ?? '' });
+  const postcode = h('input', { value: s?.postcode ?? '' });
+  const country = h('input', { value: s?.country ?? 'Thailand' });
   const gate = h('span', { class: 'ref' }, '');
   const memberBox = h('div', { class: 'checks' });
   if (s) {
@@ -194,9 +245,13 @@ async function editSite(s?: Site) {
   }
   const { close } = sheet(s ? `${t('edit')} · ${s.code}` : `${t('add')} · ${t('sites')}`, [
     h('div', { class: 'fg' },
-      field(t('code'), code), field(t('radius'), radius),
+      field(t('code'), code), field(t('status'), status),
       field(t('name'), name), field(t('nameTh'), nameTh),
-      field(t('lat'), lat), field(t('lng'), lng)),
+      field(t('siteType'), stype), field(t('unit'), unit),
+      field(t('address'), address, { full: true }),
+      field(t('province'), province), field(t('postcode'), postcode), field(t('country'), country)),
+    h('div', { class: 'dsec' }, t('fence')),
+    h('div', { class: 'fg' }, field(t('lat'), lat), field(t('lng'), lng), field(t('radius'), radius)),
     h('button', { type: 'button', class: 'lnk', onclick: () => navigator.geolocation.getCurrentPosition((p) => {
       lat.value = p.coords.latitude.toFixed(6); lng.value = p.coords.longitude.toFixed(6);
     }, (err) => toast(err.message, 'err'), { enableHighAccuracy: true, timeout: 15000 }) }, t('useMyLocation')),
@@ -206,7 +261,8 @@ async function editSite(s?: Site) {
       h('div', { class: 'dsec' }, t('members')), memberBox) : null,
   ] as Node[], [h('button', { type: 'submit', class: 'btn p' }, t('save'))], async () => {
     await rpc('admin_save_site', { p: { id: s?.id, code: code.value.trim(), name: name.value.trim(), name_th: nameTh.value.trim(),
-      lat: lat.value, lng: lng.value, radius_m: radius.value, active: true } });
+      lat: lat.value, lng: lng.value, radius_m: radius.value, unit_id: unit.value, site_type: stype.value, status: status.value,
+      address: address.value.trim(), province: province.value.trim(), postcode: postcode.value.trim(), country: country.value.trim() } });
     close(); toast(t('saved')); await load(); render();
   });
 }

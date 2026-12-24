@@ -245,6 +245,11 @@ dialog.sheet .ft{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px
 .idtop{align-self:stretch;display:flex;gap:10px;align-items:center;padding:14px 16px;background:linear-gradient(135deg,#0e8a7b,#0b5c54);color:#fff;text-align:left}
 .idtop .seal{width:30px;height:30px;border-radius:8px;background:rgba(255,255,255,.18);display:grid;place-items:center;font:600 12px var(--f-mono)}
 .idtop b{display:block;font-size:15px}.idtop small{font-size:11px;opacity:.8}
+.idtop{justify-content:space-between}
+.idtop .idlogo{display:block;height:44px;width:auto;color:#fff}
+.idclock{text-align:right;line-height:1.2}
+.idclock small{display:block;font-size:12px;opacity:.9}
+.idclock b{display:block;font-size:22px;font-weight:700;letter-spacing:.5px;font-variant-numeric:tabular-nums}
 .idphoto{width:36%;aspect-ratio:3/4;margin:18px 0 10px;border-radius:10px;background:#e6f2f0;border:2px solid #cfe5e1;display:grid;place-items:center;font:600 34px var(--f-sans);color:#0b5c54}
 .idname{font-size:18px;font-weight:600;padding:0 14px}
 .idname-th{font-size:14px;color:#4b5b63;margin-top:2px}

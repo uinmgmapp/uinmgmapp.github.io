@@ -460,6 +460,23 @@ async function teamView() {
 }
 
 /** A mock-up of the employee ID card: photo (initials until photos are added), number, name and unit. */
+/** The company logo (the same mark as on the asset stickers), drawn in white for the card's top band. */
+function companyLogo() {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  for (const [k, v] of Object.entries({ viewBox: '0 0 244 200', class: 'idlogo', role: 'img', 'aria-label': 'UINFO.WORK' })) svg.setAttribute(k, v);
+  const g = document.createElementNS(NS, 'g'); g.setAttribute('transform', 'translate(7.3 6.5) scale(.1315)');
+  const path = document.createElementNS(NS, 'path');
+  for (const [k, v] of Object.entries({ fill: 'none', stroke: 'currentColor', 'stroke-width': '92', 'stroke-linecap': 'round',
+    d: 'M120 286V510A145 145 0 0 0 410 510V235A147.5 147.5 0 0 1 705 235V708A147.5 147.5 0 0 0 1000 708V430A145 145 0 0 1 1290 430V669' })) path.setAttribute(k, v);
+  g.appendChild(path); svg.appendChild(g);
+  const text = document.createElementNS(NS, 'text');
+  for (const [k, v] of Object.entries({ x: '100', y: '161', 'text-anchor': 'middle', fill: 'currentColor', 'font-family': 'Arial,Helvetica,sans-serif',
+    'font-size': '30', textLength: '189', lengthAdjust: 'spacingAndGlyphs' })) text.setAttribute(k, v);
+  text.textContent = 'UINFO.WORK'; svg.appendChild(text);
+  return svg;
+}
+
 async function showIdCard() {
   const p = await cache.get<Profile>('profile');
   const e = me!.employee!;
@@ -469,9 +486,19 @@ async function showIdCard() {
   const empNo = p?.employee_no ?? e.employee_no ?? '';
   const bar = empNo ? code128(empNo) : null;
   const dlg = h('dialog', { class: 'idcard-dlg' });
-  const close = () => { dlg.close(); dlg.remove(); };
+  // a live date and clock, to the second, so the card cannot be passed off as a screenshot
+  const dateEl = h('small'), timeEl = h('b', { class: 'mono' });
+  const tick = () => {
+    const now = new Date();
+    dateEl.textContent = now.toLocaleDateString(lang === 'th' ? 'th-TH' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    timeEl.textContent = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+  };
+  tick();
+  const timer = window.setInterval(tick, 1000);
+  const close = () => { window.clearInterval(timer); dlg.close(); dlg.remove(); };
+  dlg.addEventListener('close', () => window.clearInterval(timer));
   dlg.append(h('div', { class: 'idcard' },
-    h('div', { class: 'idtop' }, h('div', { class: 'seal' }, 'UIN'), h('div', null, h('b', null, t('platform')), h('small', null, t('fIdCard')))),
+    h('div', { class: 'idtop' }, companyLogo(), h('div', { class: 'idclock', 'aria-live': 'off' }, dateEl, timeEl)),
     photo ? h('img', { class: 'idphoto', src: photo, alt: name }) : h('div', { class: 'idphoto' }, initials),
     bar ? h('div', { class: 'idbar' }, bar, h('div', { class: 'mono xs' }, empNo)) : null,
     h('div', { class: 'idname' }, name),

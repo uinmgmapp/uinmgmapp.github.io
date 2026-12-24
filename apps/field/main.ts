@@ -300,6 +300,7 @@ async function homeView() {
 
   return h('div', null,
     offer,
+    h('button', { class: 'idbtn', onclick: () => showIdCard() }, icon('idcard'), h('span', null, t('fIdCard'))),
     card(null, [
       h('div', { class: 'mut sm' }, fmtDate(today, lang)), clock,
       h('div', { class: 'punch' }, b('in'), b('out')),
@@ -439,6 +440,30 @@ async function teamView() {
         h('div', { class: 'xs mut' }, [p.site_name, p.method === 'code' ? t('byCode') : p.inside_fence ? t('inside') : t('outside'), p.offline ? t('offline') : ''].filter(Boolean).join(' · '))),
       p.voided ? h('span', { class: 'pill red' }, t('voided')) : h('button', { class: 'btn sm', onclick: () => voidIt(p) }, t('voidEntry'))))), { flush: true }),
     ...(await teamExtras(ctx())));
+}
+
+/** A mock-up of the employee ID card: photo (initials until photos are added), number, name and unit. */
+async function showIdCard() {
+  const p = await cache.get<Profile>('profile');
+  const e = me!.employee!;
+  const name = p?.full_name ?? e.full_name;
+  const initials = name.split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase();
+  const dlg = h('dialog', { class: 'idcard-dlg' });
+  const close = () => { dlg.close(); dlg.remove(); };
+  dlg.append(h('div', { class: 'idcard' },
+    h('div', { class: 'idtop' }, h('div', { class: 'seal' }, 'UIN'), h('div', null, h('b', null, t('platform')), h('small', null, t('fIdCard')))),
+    h('div', { class: 'idphoto' }, initials),
+    h('div', { class: 'idname' }, name),
+    p?.full_name_th ? h('div', { class: 'idname-th' }, p.full_name_th) : null,
+    h('div', { class: 'idpos' }, p?.position ?? e.position ?? ''),
+    h('div', { class: 'idrows' },
+      h('div', null, h('label', null, t('empNo')), h('b', { class: 'mono' }, p?.employee_no ?? e.employee_no ?? '—')),
+      h('div', null, h('label', null, t('unitL')), h('b', null, p?.unit || '—'))),
+    h('div', { class: 'idfoot' }, t('fIdMock'))),
+    h('button', { class: 'btn', onclick: close }, t('close')));
+  dlg.addEventListener('click', (ev) => { if (ev.target === dlg) close(); });
+  document.body.appendChild(dlg);
+  dlg.showModal();
 }
 
 /** Alerts and notifications on Home: things that changed for you or wait on you. */

@@ -432,7 +432,6 @@ async function moreView() {
     await passkeysCard(),
     card(null, h('div', { class: 'row' },
       h('button', { class: 'btn', onclick: () => { toggleLang(); render(); } }, t('language')),
-      h('a', { class: 'btn', href: '../' }, '← ' + t('appName')),
       h('button', {
         class: 'btn d',
         onclick: async () => {

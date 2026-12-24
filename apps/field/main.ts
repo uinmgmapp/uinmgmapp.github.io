@@ -306,15 +306,13 @@ async function homeView() {
 
   return h('div', null,
     offer,
-    h('button', { class: 'idbtn', onclick: () => showIdCard() }, icon('idcard'), h('span', null, t('fIdCard'))),
+    await homeBar(),
     card(null, [
       h('div', { class: 'mut sm' }, fmtDate(today, lang)), clock,
+      todayTimes(todays),
       h('div', { class: 'punch' }, b('in'), b('out')),
       h('div', { class: 'fl' }, h('label', null, t('siteCode')), code), msg,
     ]),
-    await noticesCard(),
-    ...(await todayExtras(ctx())),
-    card(t('fToday'), todays.length ? h('ul', { class: 'list' }, todays.map((r) => punchLine(r))) : h('div', { class: 'empty' }, t('noPunch')), { flush: true }),
     failedList());
 }
 
@@ -474,31 +472,63 @@ async function showIdCard() {
   dlg.showModal();
 }
 
-/** Alerts and notifications on Home: things that changed for you or wait on you. */
-async function noticesCard() {
+/** Today's first clock-in and last clock-out, shown under the clock. */
+function todayTimes(todays: { kind: 'in' | 'out'; time: string; punch?: Punch }[]) {
+  const ok = todays.filter((r) => !r.punch?.voided);
+  const ins = ok.filter((r) => r.kind === 'in').map((r) => r.time).sort();
+  const outs = ok.filter((r) => r.kind === 'out').map((r) => r.time).sort();
+  const hm = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString(lang === 'th' ? 'th-TH' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) : '—');
+  return h('div', { class: 'todaytimes' },
+    h('div', null, h('label', null, t('checkIn')), h('b', { class: 'mono' }, hm(ins[0]))),
+    h('div', null, h('label', null, t('checkOut')), h('b', { class: 'mono' }, hm(outs[outs.length - 1]))));
+}
+
+/** Things that wait on you or changed for you. Returns the rows and how many need action. */
+async function alertItems(close: () => void) {
   const counts = (await cache.get<{ handovers: number; team: number }>('counts')) ?? { handovers: 0, team: 0 };
   const since = new Date(Date.now() - 14 * 864e5).toISOString();
   const decided = ((await cache.get<Leave[]>('leave')) ?? []).filter((r) => (r.status === 'approved' || r.status === 'rejected') && r.decided_at && r.decided_at >= since);
-  const items: Node[] = [];
-  if (counts.team) items.push(h('li', { class: 'r', onclick: () => { view = 'work'; workApp = 'team'; render(); } },
+  const due = (await todayExtras(ctx())).length ? ((await cache.get<{ assignee_id: string | null; status: string; due_on: string | null }[]>('work')) ?? [])
+    .filter((j) => j.assignee_id === me!.employee!.id && ['open', 'in_progress', 'on_hold'].includes(j.status) && j.due_on && j.due_on <= todayIso()).length : 0;
+  const failed = pending.filter((p) => p.error).length;
+  const go = (fn: () => void) => () => { close(); fn(); render(); };
+  const rows: Node[] = [];
+  if (failed) rows.push(h('li', null, h('div', { class: 'grow' }, `${t('failed')} (${failed})`), h('span', { class: 'pill red' }, t('fForYou'))));
+  if (due) rows.push(h('li', { class: 'r', onclick: go(() => { view = 'work'; workApp = 'jobs'; sub = null; }) },
+    h('div', { class: 'grow' }, `${t('jobsDue')} (${due})`), h('span', { class: 'pill amb' }, t('fForYou'))));
+  if (counts.team) rows.push(h('li', { class: 'r', onclick: go(() => { view = 'work'; workApp = 'team'; sub = null; }) },
     h('div', { class: 'grow' }, `${t('fTeamLeave')} (${counts.team})`), h('span', { class: 'pill amb' }, t('fForYou'))));
-  if (counts.handovers) items.push(h('li', null, h('div', { class: 'grow' }, `${t('kToAccept')} (${counts.handovers})`),
+  if (counts.handovers) rows.push(h('li', null, h('div', { class: 'grow' }, `${t('kToAccept')} (${counts.handovers})`),
     h('a', { class: 'btn sm', href: '../assets/#mine' }, t('wOpenAssets'))));
-  decided.slice(0, 5).forEach((r) => items.push(h('li', null,
+  decided.slice(0, 5).forEach((r) => rows.push(h('li', null,
     h('div', { class: 'grow' }, h('div', { class: 'sm' }, `${t('leave')} ${fmtDate(r.start_date, lang)}${r.end_date !== r.start_date ? ' → ' + fmtDate(r.end_date, lang) : ''}`),
       r.decision_note ? h('div', { class: 'xs mut' }, r.decision_note) : null),
     statusPill(r.status))));
-  return card(t('fNotices'), items.length ? h('ul', { class: 'list' }, items) : h('div', { class: 'empty' }, t('wNothing')), { flush: true });
+  return { rows, action: failed + due + counts.team + counts.handovers };
+}
+
+/** Home's top row: the alert bell (with a count) and the ID card button. */
+async function homeBar() {
+  const dlg = h('dialog', { class: 'sheet alerts-dlg' });
+  const close = () => { dlg.close(); dlg.remove(); };
+  const { rows, action } = await alertItems(close);
+  const open = () => {
+    mount(dlg, h('div', { class: 'hd' }, h('h2', null, t('fNotices')), h('button', { type: 'button', class: 'btn ghost sm', onclick: close, 'aria-label': t('close') }, '✕')),
+      h('div', { class: 'bd flush' }, rows.length ? h('ul', { class: 'list' }, rows) : h('div', { class: 'empty' }, t('wNothing'))));
+    document.body.appendChild(dlg);
+    dlg.addEventListener('click', (ev) => { if (ev.target === dlg) close(); });
+    dlg.showModal();
+  };
+  return h('div', { class: 'homebar' },
+    h('button', { class: 'idbtn', onclick: () => showIdCard() }, icon('idcard'), h('span', null, t('fIdCard'))),
+    h('button', { class: 'bellbtn', 'aria-label': t('fNotices'), onclick: open }, icon('bell'),
+      action ? h('span', { class: 'badge' }, action > 9 ? '9+' : action) : rows.length ? h('span', { class: 'dot' }) : null));
 }
 
 // ---------- self: my leave, assets, attendance, training ----------
 async function selfView() {
   const bal = (await cache.get<Bal[]>('balance')) ?? [];
   const mine = (await cache.get<MyAsset[]>('myassets')) ?? [];
-  const sent = ((await cache.get<Punch[]>('punches')) ?? []).filter((p) => !p.voided);
-  const byDay = new Map<string, Punch[]>();
-  sent.forEach((p) => { const d = new Date(p.device_time).toLocaleDateString('en-CA'); byDay.set(d, [...(byDay.get(d) ?? []), p]); });
-  const hm = (iso: string) => new Date(iso).toLocaleTimeString(lang === 'th' ? 'th-TH' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
   return h('div', null,
     bal.length ? card(t('fBalance'), h('div', { class: 'balgrid' }, bal.map((b) => h('div', { class: 'bal' },
       h('div', { class: 'v' }, b.remaining), h('div', { class: 'l' }, lang === 'th' && b.name_th ? b.name_th : b.name),
@@ -507,14 +537,25 @@ async function selfView() {
     card(`${t('kHeld')} (${mine.length})`, mine.length ? h('ul', { class: 'list' }, mine.map((a) => h('li', { class: 'r', onclick: () => ctx().go({ kind: 'asset', code: a.code.toUpperCase() }) },
       h('div', { class: 'grow' }, h('div', null, h('span', { class: 'ref' }, a.code), ' ', lang === 'th' && a.name_th ? a.name_th : a.name),
         h('div', { class: 'xs mut' }, [a.group_name, a.asset_type, a.serial_no].filter(Boolean).join(' · ')))))) : h('div', { class: 'empty' }, t('wNothing')), { flush: true }),
-    card(t('fAttendance'), byDay.size ? h('ul', { class: 'list' }, [...byDay.entries()].slice(0, 14).map(([d, ps]) => {
-      const ins = ps.filter((p) => p.kind === 'in').map((p) => p.device_time).sort();
-      const outs = ps.filter((p) => p.kind === 'out').map((p) => p.device_time).sort();
-      return h('li', null, h('div', { class: 'grow' }, fmtDate(d, lang)),
-        h('span', { class: 'mono sm' }, `${ins[0] ? hm(ins[0]) : '—'} → ${outs.length ? hm(outs[outs.length - 1]) : '—'}`));
-    })) : h('div', { class: 'empty' }, t('noPunch')), { flush: true }),
+    await attendanceCard(),
     card(t('fTraining'), h('div', { class: 'mut sm' }, t('fTrainingSoon'))),
     h('a', { class: 'btn', href: '../employee/' }, t('tileEmp')));
+}
+
+/** Time attendance: every clock-in and clock-out of the last 14 days, newest first, including ones still waiting to send. */
+async function attendanceCard() {
+  const sent = (await cache.get<Punch[]>('punches')) ?? [];
+  const sentIds = new Set(sent.map((p) => p.id));
+  const rows = [
+    ...pending.filter((p) => p.kind === 'punch' && !sentIds.has(p.id)).map((p) => ({ kind: p.args.p_kind as 'in' | 'out', time: p.args.p_device_time as string, item: p })),
+    ...sent.map((p) => ({ kind: p.kind, time: p.device_time, punch: p })),
+  ].sort((a, b) => b.time.localeCompare(a.time));
+  const days = new Map<string, typeof rows>();
+  rows.forEach((r) => { const d = new Date(r.time).toLocaleDateString('en-CA'); days.set(d, [...(days.get(d) ?? []), r]); });
+  return card(t('fAttendance'), days.size ? h('div', null, [...days.entries()].map(([d, list]) => [
+    h('div', { class: 'dayhd' }, fmtDate(d, lang)),
+    h('ul', { class: 'list' }, list.map((r) => punchLine(r))),
+  ]).flat()) : h('div', { class: 'empty' }, t('noPunch')), { flush: true });
 }
 
 // ---------- work: small apps that depend on the person's role ----------

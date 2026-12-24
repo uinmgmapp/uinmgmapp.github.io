@@ -192,7 +192,14 @@ function syncCard() {
     msg.textContent = d.failed > 0 ? t('egrcSyncFail') : d.sent > 0 ? t('egrcSyncOk') : t('egrcSyncNone');
     if (d.failed > 0) msg.className = 'sm bad';
   });
-  return card(t('egrcSync'), h('div', null, h('p', { class: 'sm' }, t('syncNote')), msg), {
+  const evMsg = h('div', { class: 'sm mut' });
+  sb.rpc('admin_egrc_event_status').then(({ data, error }) => {
+    if (error) return;
+    const d = data as { waiting: number; sent_today: number };
+    evMsg.textContent = `${t('fieldEvents')}: ${d.sent_today} ${t('sentToday')}${d.waiting ? ` · ${d.waiting} ${t('waiting')}` : ''}`;
+    if (d.waiting > 0) evMsg.className = 'sm bad';
+  });
+  return card(t('egrcSync'), h('div', null, h('p', { class: 'sm' }, t('syncNote')), msg, evMsg), {
     acts: [h('button', { class: 'btn sm', onclick: async () => { await rpc('admin_resend_to_egrc', {}); toast(t('resent')); render(); } }, t('resendAll'))],
   });
 }

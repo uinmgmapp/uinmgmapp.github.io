@@ -78,6 +78,7 @@ const en = {
   assignee: 'Assigned to', runPm: 'Make due PM jobs now', pmMade: 'PM jobs made', newJob: 'New job', cancelJob: 'Cancel job', cancelWhy: 'Why cancel this job?',
   items: 'Items', addItem: 'Add item', itemLabel: 'Item', itemKind: 'Answer', required: 'Required', options: 'Choices (comma separated)', unitOfMeasure: 'Unit',
   kCheck: 'OK / Not OK', kNumber: 'Number', kText: 'Text', kChoice: 'Choice', critLow: 'Low', critMedium: 'Medium', critHigh: 'High',
+  fieldEvents: 'Field incidents and finished jobs', sentToday: 'sent in the last day',
   aActive: 'In use', aOut: 'Out of service', aRetired: 'Retired', kind: 'Kind', allOpen: 'Open', recentClosed: 'Closed in the last 30 days',
 };
 type Dict = typeof en;
@@ -161,6 +162,7 @@ const th: Dict = {
   assignee: 'ผู้รับผิดชอบ', runPm: 'สร้างงานบำรุงรักษาที่ถึงกำหนดตอนนี้', pmMade: 'สร้างงานบำรุงรักษาแล้ว', newJob: 'งานใหม่', cancelJob: 'ยกเลิกงาน', cancelWhy: 'ยกเลิกงานนี้เพราะอะไร',
   items: 'รายการ', addItem: 'เพิ่มรายการ', itemLabel: 'รายการ', itemKind: 'คำตอบ', required: 'บังคับ', options: 'ตัวเลือก (คั่นด้วยจุลภาค)', unitOfMeasure: 'หน่วย',
   kCheck: 'ปกติ / ผิดปกติ', kNumber: 'ตัวเลข', kText: 'ข้อความ', kChoice: 'ตัวเลือก', critLow: 'ต่ำ', critMedium: 'ปานกลาง', critHigh: 'สูง',
+  fieldEvents: 'เหตุการณ์และงานที่เสร็จจากภาคสนาม', sentToday: 'ส่งแล้วในวันที่ผ่านมา',
   aActive: 'ใช้งาน', aOut: 'ใช้งานไม่ได้', aRetired: 'ปลดระวาง', kind: 'ประเภทงาน', allOpen: 'เปิดอยู่', recentClosed: 'ปิดใน 30 วันที่ผ่านมา',
 };
 

@@ -1,7 +1,7 @@
 import '../../packages/shared/fonts';
 import '../../packages/shared/styles.css';
 import { sb, whoami, errText, isNetworkError, type Whoami } from '../../packages/shared/supabase';
-import { requireSession, ensureMfa, signOut, notice } from '../../packages/shared/auth';
+import { requireSession, ensureMfa, signOut, notice, passkeysAvailable, savePasskey } from '../../packages/shared/auth';
 import { card } from '../../packages/shared/shell';
 import { isPhone } from '../../packages/shared/device';
 import { h, mount, toast, fmtDateTime, fmtDate, todayIso } from '../../packages/shared/ui';
@@ -21,6 +21,16 @@ let view: 'home' | 'leave' | 'team' | 'more' = 'home';
 let me: Whoami | undefined;
 let pending: OutboxItem[] = [];
 let syncing = false;
+let passkeyCount: number | null = null;   // null = not checked (offline or passkeys unavailable)
+
+async function loadPasskeys() {
+  if (!passkeysAvailable() || !navigator.onLine) return;
+  const { data, error } = await sb.auth.passkey.list();
+  passkeyCount = error ? null : (data ?? []).length;
+}
+
+const offerKey = () => `uinmgm-passkey-offer-${me!.user_id}`;
+
 
 // ---------- start ----------
 async function start() {
@@ -47,6 +57,7 @@ async function start() {
   window.addEventListener('offline', () => render());
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
   setInterval(sync, 60_000);
+  await loadPasskeys();
   await render();
   sync();
 }
@@ -104,7 +115,7 @@ async function render() {
   pending = (await outbox.all()).filter((p) => p.user_id === me!.user_id);
   const isSup = me!.access.field === 'supervisor' || me!.access.admin || me!.reports > 0;
   const tabBtn = (k: typeof view, label: string) => h('button', { class: view === k ? 'on' : '', onclick: () => { view = k; render(); } }, label);
-  const body = view === 'home' ? await homeView() : view === 'leave' ? await leaveView() : view === 'team' ? await teamView() : moreView();
+  const body = view === 'home' ? await homeView() : view === 'leave' ? await leaveView() : view === 'team' ? await teamView() : await moreView();
   root.className = 'field';
   mount(root, topBar(), h('div', { class: 'fview' }, syncBar(), body),
     h('nav', { class: 'tabs' }, tabBtn('home', t('home')), tabBtn('leave', t('leave')), isSup ? tabBtn('team', t('team')) : null, tabBtn('more', t('more'))));
@@ -165,7 +176,14 @@ async function homeView() {
   };
   const clock = h('div', { class: 'clock' }, new Date().toLocaleTimeString(lang === 'th' ? 'th-TH' : 'en-GB', { hour: '2-digit', minute: '2-digit' }));
 
+  const offer = passkeyCount === 0 && !localStorage.getItem(offerKey()) ? h('div', { class: 'banner info' },
+    h('div', null, t('passkeyOffer')),
+    h('div', { class: 'row' },
+      h('button', { class: 'btn p sm', onclick: addPasskey }, t('passkeySave')),
+      h('button', { class: 'btn sm ghost', onclick: () => { localStorage.setItem(offerKey(), '1'); render(); } }, t('notNow')))) : null;
+
   return h('div', null,
+    offer,
     card(null, [
       h('div', { class: 'mut sm' }, fmtDate(today, lang)), clock,
       h('div', { class: 'punch' }, b('in'), b('out')),
@@ -303,12 +321,40 @@ async function teamView() {
       p.voided ? h('span', { class: 'pill red' }, t('voided')) : h('button', { class: 'btn sm', onclick: () => voidIt(p) }, t('voidEntry'))))), { flush: true }));
 }
 
-function moreView() {
+async function addPasskey() {
+  const err = await savePasskey();
+  if (err) { toast(err, 'err'); return; }
+  toast(t('passkeySaved'));
+  localStorage.setItem(offerKey(), '1');
+  await loadPasskeys();
+  render();
+}
+
+async function passkeysCard() {
+  if (!passkeysAvailable() || !navigator.onLine) return null;
+  const { data, error } = await sb.auth.passkey.list();
+  if (error) return card(t('passkeys'), h('div', { class: 'xs mut' }, errText(error)));
+  const keys = data ?? [];
+  return card(t('passkeys'), [
+    keys.length ? h('ul', { class: 'list' }, keys.map((k) => h('li', null,
+      h('div', { class: 'grow' }, h('div', null, k.friendly_name || t('passkeys')),
+        h('div', { class: 'xs mut' }, fmtDate(k.created_at.slice(0, 10), lang), k.last_used_at ? ` · ${t('lastUsed')} ${fmtDateTime(k.last_used_at, lang)}` : '')),
+      h('button', { class: 'btn sm d', onclick: async () => {
+        const { error: e } = await sb.auth.passkey.delete({ passkeyId: k.id });
+        if (e) toast(errText(e), 'err');
+        await loadPasskeys(); render();
+      } }, t('remove'))))) : h('div', { class: 'mut sm' }, t('passkeyNone')),
+    h('div', { class: 'row' }, h('button', { class: 'btn', onclick: addPasskey }, t('passkeySave'))),
+  ], { flush: false });
+}
+
+async function moreView() {
   return h('div', null,
     card(t('profile'), [
       h('div', { class: 'b' }, me!.employee!.full_name),
       h('div', { class: 'mut sm' }, me!.employee!.email),
     ]),
+    await passkeysCard(),
     card(null, h('div', { class: 'row' },
       h('button', { class: 'btn', onclick: () => { toggleLang(); render(); } }, t('language')),
       h('a', { class: 'btn', href: '../' }, '← ' + t('appName')),

@@ -2,6 +2,16 @@ import { sb, errText } from './supabase';
 import { h, mount, toast } from './ui';
 import { t, toggleLang } from './i18n';
 import type { Session } from '@supabase/supabase-js';
+import { isPhone } from './device';
+
+/** Passkeys (Face ID, fingerprint, screen lock) are offered on phones whose browser supports them. */
+export const passkeysAvailable = () => isPhone() && typeof window.PublicKeyCredential === 'function';
+
+function passkeyErr(e: unknown): string {
+  const code = (e as { code?: string })?.code ?? '';
+  const m = errText(e);
+  return code === 'passkey_disabled' || /passkey.*disabled|not enabled/i.test(m) ? t('passkeyOff') : m;
+}
 
 /** The eGRC sign-in card: tag, language button, title, then the form. */
 function screen(root: HTMLElement, title: string, sub: string | null, ...body: (Node | null)[]) {
@@ -45,7 +55,17 @@ export async function requireSession(root: HTMLElement): Promise<Session> {
       h('label', null, t('email')), email,
       h('label', null, t('password')), pw,
       go);
-    screen(root, t('signIn'), `${t('appName')}. ${t('signInSub')}`, form,
+    const pk = passkeysAvailable() ? h('div', null,
+      h('div', { class: 'links' }, h('span', null, t('or'))),
+      h('button', {
+        type: 'button', class: 'go alt', onclick: async () => {
+          msg.className = 'msg bad'; msg.textContent = '';
+          const { data, error } = await sb.auth.signInWithPasskey();
+          if (error || !data?.session) { msg.textContent = passkeyErr(error); return; }
+          resolve(data.session);
+        },
+      }, t('passkeySignIn'))) : null;
+    screen(root, t('signIn'), `${t('appName')}. ${t('signInSub')}`, form, pk,
       h('div', { class: 'links' }, h('span', null, t('byInvite')),
         h('button', {
           type: 'button', class: 'lnk', onclick: async () => {
@@ -125,6 +145,12 @@ export async function ensureMfa(root: HTMLElement, onCancel?: () => void): Promi
 /** A plain message card, in the sign-in style. */
 export function notice(root: HTMLElement, title: string, text: string, ...extra: Node[]) {
   screen(root, title, text, ...extra);
+}
+
+/** Saves a passkey on this phone for the signed-in person. Returns an error message, or '' when saved. */
+export async function savePasskey(): Promise<string> {
+  const { error } = await sb.auth.registerPasskey();
+  return error ? passkeyErr(error) : '';
 }
 
 export async function signOut() {

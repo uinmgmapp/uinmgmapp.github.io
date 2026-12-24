@@ -1,0 +1,27 @@
+// Menu icons. The paths are the ones eGRC uses, so Home, Dashboard, My work and Profile
+// look the same on every platform. Drawn as SVG elements (no inline styles, so the CSP holds).
+export const ICONS: Record<string, string> = {
+  home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+  chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  check: 'M4 12l5 5L20 6',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  shield: 'M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z',
+  box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',
+  lock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4',
+  users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5.6',
+  monitor: 'M3 4h18v12H3zM8 20h8M12 16v4M9 8h6v4H9z',
+  file: 'M6 2h9l5 5v15H6zM14 2v6h6',
+  target: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 12h.01',
+  list: 'M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5',
+};
+
+export function icon(name: string): SVGSVGElement {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.7',
+    'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: 'ic' })) svg.setAttribute(k, v);
+  const p = document.createElementNS(NS, 'path');
+  p.setAttribute('d', ICONS[name] ?? ICONS.list);
+  svg.appendChild(p);
+  return svg;
+}

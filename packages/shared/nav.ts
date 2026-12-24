@@ -14,23 +14,24 @@ export type ModNav = { dash: Partial<NavItem>; work: Partial<NavItem> };
 export function navGroups(me: Whoami, base: string, mod?: ModNav): NavGroup[] {
   const a = me.access;
   const portal = base + '#';
+  const byName = (x: NavItem, y: NavItem) => x.label.localeCompare(y.label);
   return [
     { items: [
-      { key: 'home', label: t('home2'), href: base },
-      { key: 'dash', label: t('dashboard'), href: portal + 'dashboard', ...(mod?.dash ?? {}) },
-      { key: 'work', label: t('myWork'), href: portal + 'mywork', ...(mod?.work ?? {}) },
+      { key: 'home', label: t('home2'), href: base, icon: 'home' },
+      { key: 'dash', label: t('dashboard'), href: portal + 'dashboard', icon: 'chart', ...(mod?.dash ?? {}) },
+      { key: 'work', label: t('myWork'), href: portal + 'mywork', icon: 'check', ...(mod?.work ?? {}) },
+      { key: 'profile', label: t('profileNav'), href: portal + 'profile', icon: 'user' },
     ] },
     { title: t('apps'), items: [
-      ...(a.admin || a.portal === 'grc' ? [{ key: 'egrc', label: t('tileEgrc'), href: CONFIG.egrcUrl }] : []),
-      ...(me.employee ? [{ key: 'assets', label: t('tileAssets'), href: base + 'assets/' }] : []),
-      ...(a.admin ? [{ key: 'admin', label: t('tileAdmin'), href: base + 'admin/' }] : []),
-    ] },
+      ...(a.admin || a.portal === 'grc' ? [{ key: 'egrc', label: t('tileEgrc'), href: CONFIG.egrcUrl, icon: 'shield' }] : []),
+      ...(me.employee ? [{ key: 'assets', label: t('tileAssets'), href: base + 'assets/', icon: 'box' }] : []),
+      ...(a.admin ? [{ key: 'admin', label: t('tileAdmin'), href: base + 'admin/', icon: 'lock' }] : []),
+    ].sort(byName) },
     { title: t('tileSoon'), items: [
-      { key: 'emp', label: t('tileEmp'), off: true },
-      { key: 'it', label: t('tileIt'), off: true },
-      { key: 'proc', label: t('tileProc'), off: true },
-      { key: 'bizdev', label: t('tileBizdev'), off: true },
-    ] },
+      { key: 'emp', label: t('tileEmp'), off: true, icon: 'users' },
+      { key: 'it', label: t('tileIt'), off: true, icon: 'monitor' },
+      { key: 'proc', label: t('tileProc'), off: true, icon: 'file' },
+      { key: 'bizdev', label: t('tileBizdev'), off: true, icon: 'target' },
+    ].sort(byName) },
   ];
 }
-

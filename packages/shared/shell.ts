@@ -1,8 +1,9 @@
 import { h, mount } from './ui';
 import { t, toggleLang } from './i18n';
 import { signOut } from './auth';
+import { icon } from './icons';
 
-export type NavItem = { key: string; label: string; href?: string; onclick?: () => void; off?: boolean; hint?: string; count?: number };
+export type NavItem = { key: string; label: string; href?: string; onclick?: () => void; off?: boolean; hint?: string; count?: number; icon?: string };
 export type NavGroup = { title?: string; items: NavItem[] };
 
 /**
@@ -17,7 +18,7 @@ export function shell(o: {
   const view = h('div', { id: 'view' });
   const closeNav = () => document.body.classList.remove('nav-open');
   const ni = (n: NavItem) => {
-    const inner = [h('span', { class: 'lbl' }, n.label), n.count ? h('span', { class: 'cnt' }, n.count) : null, n.hint ? h('i', null, n.hint) : null];
+    const inner = [n.icon ? icon(n.icon) : null, h('span', { class: 'lbl' }, n.label), n.count ? h('span', { class: 'cnt' }, n.count) : null, n.hint ? h('i', null, n.hint) : null];
     const cls = 'ni' + (n.key === o.active ? ' on' : '') + (n.off ? ' off' : '');
     return n.href ? h('a', { class: cls, href: n.href }, inner) : h('button', { class: cls, onclick: () => { closeNav(); n.onclick?.(); } }, inner);
   };

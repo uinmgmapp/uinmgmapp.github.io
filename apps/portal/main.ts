@@ -1,9 +1,9 @@
 import '../../packages/shared/fonts';
 import '../../packages/shared/styles.css';
 import { sb, whoami, errText, type Whoami } from '../../packages/shared/supabase';
-import { requireSession, aal, ensureMfa, signOut, notice } from '../../packages/shared/auth';
-import { h, mount, fmtDate } from '../../packages/shared/ui';
-import { t, lang } from '../../packages/shared/i18n';
+import { requireSession, aal, ensureMfa, signOut, notice, passkeysAvailable, savePasskey } from '../../packages/shared/auth';
+import { h, mount, fmtDate, fmtDateTime, toast } from '../../packages/shared/ui';
+import { t, lang, toggleLang } from '../../packages/shared/i18n';
 import { shell, card } from '../../packages/shared/shell';
 import { navGroups } from '../../packages/shared/nav';
 import { CONFIG } from '../../packages/shared/config';
@@ -27,6 +27,11 @@ async function render(me: Whoami) {
   if (me.employee.status === 'left') { notice(root, t('appName'), t('left'), h('button', { class: 'go', onclick: signOut }, t('signOut'))); return; }
   const a = me.access;
   const route = location.hash.slice(1);
+  if (route === 'profile') {
+    const view = shell({ root, active: 'profile', groups: navGroups(me, './'), title: t('profileNav'), crumb: t('platform'), user: me.employee.email, onLang: () => render(me) });
+    mount(view, await profileView(me));
+    return;
+  }
   if (route === 'dashboard' || route === 'mywork') {
     const w = await loadWork(me);
     const view = shell({ root, active: route === 'dashboard' ? 'dash' : 'work', groups: navGroups(me, './', { dash: {}, work: { count: w.count } }),
@@ -47,23 +52,79 @@ async function render(me: Whoami) {
           h('button', { class: 'btn sm', onclick: async () => { if (await ensureMfa(root, () => render(me))) render(await whoami()); } }, t('mfaSetup')))
       : null,
     h('div', { class: 'secttl' }, t('yourApps')),
-    h('div', { class: 'mods' },
-      a.admin || a.portal === 'grc' ? mod(CONFIG.egrcUrl, 'GRC', t('tileEgrc'), t('tileEgrcSub')) : null,
-      mod('./assets/', 'AS', t('tileAssets'), t('tileAssetsSub')),
-      a.admin ? mod('./admin/', 'AD', t('tileAdmin'), t('tileAdminSub')) : null,
-      mod('#', 'EP', t('tileEmp'), `${t('tileEmpSub')} · ${t('tileSoon')}`, true),
-      mod('#', 'IT', t('tileIt'), t('tileSoon'), true),
-      mod('#', 'PR', t('tileProc'), t('tileSoon'), true),
-      mod('#', 'BD', t('tileBizdev'), t('tileSoon'), true)),
-    h('div', { class: 'secttl' }, t('profile')),
-    card(null, h('div', null,
-      h('div', { class: 'b' }, me.employee.full_name, me.employee.full_name_th ? ` (${me.employee.full_name_th})` : ''),
-      h('div', { class: 'mut sm' }, [me.employee.email, me.employee.position, me.employee.employee_no].filter(Boolean).join(' · ')),
-      h('div', { class: 'row', }, h('span', { class: 'mut sm' }, t('access') + ':'),
-        Object.entries(a).map(([p, r]) => h('span', { class: 'pill acc' }, `${p} · ${r}`))),
-      h('div', { class: 'row' }, lvl.current === 'aal2'
-        ? h('span', { class: 'pill grn' }, t('mfaOn'))
-        : h('button', { class: 'btn sm', onclick: async () => { if (await ensureMfa(root, () => render(me))) render(await whoami()); } }, t('mfaSetup'))))));
+    h('div', { class: 'mods' }, [
+      a.admin || a.portal === 'grc' ? [t('tileEgrc'), mod(CONFIG.egrcUrl, 'GRC', t('tileEgrc'), t('tileEgrcSub'))] : null,
+      [t('tileAssets'), mod('./assets/', 'AS', t('tileAssets'), t('tileAssetsSub'))],
+      a.admin ? [t('tileAdmin'), mod('./admin/', 'AD', t('tileAdmin'), t('tileAdminSub'))] : null,
+    ].filter((x): x is [string, HTMLAnchorElement] => Boolean(x)).sort((x, y) => x[0].localeCompare(y[0])).map((x) => x[1])),
+    h('div', { class: 'secttl' }, t('tileSoon')),
+    h('div', { class: 'mods' }, [
+      [t('tileEmp'), mod('#', 'EP', t('tileEmp'), `${t('tileEmpSub')} · ${t('tileSoon')}`, true)],
+      [t('tileIt'), mod('#', 'IT', t('tileIt'), t('tileSoon'), true)],
+      [t('tileProc'), mod('#', 'PR', t('tileProc'), t('tileSoon'), true)],
+      [t('tileBizdev'), mod('#', 'BD', t('tileBizdev'), t('tileSoon'), true)],
+    ].sort((x, y) => (x[0] as string).localeCompare(y[0] as string)).map((x) => x[1] as HTMLAnchorElement)));
+}
+
+// ---------- profile ----------
+async function needsStepUp() { const l = await aal(); return l.next === 'aal2' && l.current !== 'aal2'; }
+
+async function profileView(me: Whoami) {
+  const e = me.employee!;
+  const lvl = await aal();
+  const row = (l: string, v: unknown) => (v ? h('div', { class: 'fl' }, h('label', null, l), h('div', null, String(v))) : null);
+  let unit = '';
+  if ((e as { unit_id?: string | null }).unit_id) {
+    const { data } = await sb.from('units').select('name').eq('id', (e as { unit_id?: string }).unit_id!).maybeSingle();
+    unit = (data as { name?: string } | null)?.name ?? '';
+  }
+  const theme = localStorage.getItem('egrc-theme') ?? '';
+  const setTheme = (v: string) => {
+    if (v) { localStorage.setItem('egrc-theme', v); document.documentElement.dataset.theme = v; }
+    else { localStorage.removeItem('egrc-theme'); delete document.documentElement.dataset.theme; }
+    render(me);
+  };
+  return [
+    card(t('yourDetails'), h('div', { class: 'fg' },
+      row(t('name'), e.full_name + (e.full_name_th ? ` (${e.full_name_th})` : '')), row(t('email'), e.email),
+      row(t('positionL'), e.position), row(t('unitL'), unit), row(t('empNo'), e.employee_no),
+      h('div', { class: 'fl full' }, h('label', null, t('access')),
+        h('div', { class: 'row' }, Object.entries(me.access).map(([p, r]) => h('span', { class: 'pill acc' }, `${p} · ${r}`)))))),
+    card(t('signInSec'), [
+      h('div', { class: 'row' }, lvl.current === 'aal2' ? h('span', { class: 'pill grn' }, t('mfaOn'))
+        : h('button', { class: 'btn sm', onclick: async () => { if (await ensureMfa(root, () => render(me))) render(await whoami()); } }, t('mfaSetup'))),
+      await passkeyBlock(me),
+    ]),
+    card(t('display'), h('div', { class: 'row' },
+      h('button', { class: 'btn sm', onclick: () => { toggleLang(); render(me); } }, t('language')),
+      h('span', { class: 'mut sm' }, t('theme') + ':'),
+      ...[['', t('themeDevice')], ['light', t('themeLight')], ['dark', t('themeDark')]].map(([v, l]) =>
+        h('button', { class: `btn sm ${theme === v ? 'p' : ''}`, onclick: () => setTheme(v) }, l)))),
+    card(null, h('div', { class: 'row' }, h('button', { class: 'btn d', onclick: signOut }, t('signOut')))),
+  ];
+}
+
+async function passkeyBlock(me: Whoami) {
+  const add = passkeysAvailable() ? h('button', { class: 'btn sm', onclick: async () => {
+    if (await needsStepUp() && !(await ensureMfa(root, () => render(me)))) return;
+    const err = await savePasskey();
+    if (err) { toast(err, 'err'); return; }
+    toast(t('passkeySaved')); render(me);
+  } }, t('passkeySave')) : h('div', { class: 'xs mut' }, t('passkeyAddOnPhone'));
+  if (typeof window.PublicKeyCredential !== 'function') return h('div', null, h('div', { class: 'b sm' }, t('passkeys')), add);
+  if (await needsStepUp()) return h('div', null, h('div', { class: 'b sm' }, t('passkeys')), h('div', { class: 'mut sm' }, t('passkeyStepUp')), add);
+  const { data, error } = await sb.auth.passkey.list();
+  const keys = error ? [] : data ?? [];
+  return h('div', null, h('div', { class: 'b sm' }, t('passkeys')),
+    keys.length ? h('ul', { class: 'list' }, keys.map((k) => h('li', null,
+      h('div', { class: 'grow' }, h('div', null, k.friendly_name || t('passkeys')),
+        h('div', { class: 'xs mut' }, fmtDate(k.created_at.slice(0, 10), lang), k.last_used_at ? ` · ${t('lastUsed')} ${fmtDateTime(k.last_used_at, lang)}` : '')),
+      h('button', { class: 'btn sm d', onclick: async () => {
+        const { error: er } = await sb.auth.passkey.delete({ passkeyId: k.id });
+        if (er) toast(errText(er), 'err');
+        render(me);
+      } }, t('remove'))))) : h('div', { class: 'mut sm' }, t('passkeyNone')),
+    add);
 }
 
 // ---------- dashboard and my work, across the platforms ----------

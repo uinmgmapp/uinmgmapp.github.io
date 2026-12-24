@@ -232,7 +232,7 @@ async function render() {
   const counts = (await cache.get<{ handovers: number; team: number }>('counts')) ?? { handovers: 0, team: 0 };
   const failed = pending.filter((p) => p.error).length;
   const tabBtn = (k: View, ic: string, label: string, badge = 0) => h('button', { class: view === k && !sub ? 'on' : '', 'aria-label': label,
-    onclick: () => { view = k; sub = null; window.scrollTo(0, 0); render(); } },
+    onclick: () => { if (k === 'self') selfApp = null; view = k; sub = null; window.scrollTo(0, 0); render(); } },
     h('span', { class: 'ti' }, icon(ic), badge ? h('span', { class: 'badge' }, badge > 9 ? '9+' : badge) : null), h('span', { class: 'tl' }, label));
   const c = ctx();
   const body = sub ? (sub.kind === 'job' ? await jobView(c, sub.id) : sub.kind === 'asset' ? await assetView(c, sub.code)
@@ -551,20 +551,44 @@ async function homeBar() {
 }
 
 // ---------- self: my leave, assets, attendance, training ----------
+type SelfApp = 'leave' | 'assets' | 'time' | 'training';
+let selfApp: SelfApp | null = null;
+
+/** Self: one tile per function (icon over label, two per row); a tile opens that function, with a way back. */
 async function selfView() {
   const bal = (await cache.get<Bal[]>('balance')) ?? [];
   const mine = (await cache.get<MyAsset[]>('myassets')) ?? [];
-  return h('div', null,
-    bal.length ? card(t('fBalance'), h('div', { class: 'balgrid' }, bal.map((b) => h('div', { class: 'bal' },
-      h('div', { class: 'v' }, b.remaining), h('div', { class: 'l' }, lang === 'th' && b.name_th ? b.name_th : b.name),
-      h('div', { class: 's' }, `${b.used}/${b.allowance}${b.pending ? ` · ${b.pending} ${t('waiting')}` : ''}`))))) : null,
-    await leaveView(),
-    card(`${t('kHeld')} (${mine.length})`, mine.length ? h('ul', { class: 'list' }, mine.map((a) => h('li', { class: 'r', onclick: () => ctx().go({ kind: 'asset', code: a.code.toUpperCase() }) },
-      h('div', { class: 'grow' }, h('div', null, h('span', { class: 'ref' }, a.code), ' ', lang === 'th' && a.name_th ? a.name_th : a.name),
-        h('div', { class: 'xs mut' }, [a.group_name, a.asset_type, a.serial_no].filter(Boolean).join(' · ')))))) : h('div', { class: 'empty' }, t('wNothing')), { flush: true }),
-    await attendanceCard(),
-    card(t('fTraining'), h('div', { class: 'mut sm' }, t('fTrainingSoon'))),
-    h('a', { class: 'btn', href: '../employee/' }, t('tileEmp')));
+  const counts = (await cache.get<{ handovers: number; team: number }>('counts')) ?? { handovers: 0, team: 0 };
+  const open = (k: SelfApp | null) => () => { selfApp = k; window.scrollTo(0, 0); render(); };
+  if (selfApp) {
+    const back = h('button', { class: 'backbtn', onclick: open(null) }, icon('back'), t('fBackSelf'));
+    const body = selfApp === 'leave' ? [
+        bal.length ? card(t('fBalance'), h('div', { class: 'balgrid' }, bal.map((b) => h('div', { class: 'bal' },
+          h('div', { class: 'v' }, b.remaining), h('div', { class: 'l' }, lang === 'th' && b.name_th ? b.name_th : b.name),
+          h('div', { class: 's' }, `${b.used}/${b.allowance}${b.pending ? ` · ${b.pending} ${t('waiting')}` : ''}`))))) : null,
+        await leaveView()]
+      : selfApp === 'assets' ? [
+        counts.handovers ? h('div', { class: 'banner warn' }, h('div', { class: 'grow' }, `${t('kToAccept')} (${counts.handovers})`),
+          h('a', { class: 'btn sm', href: '../assets/#mine' }, t('wOpenAssets'))) : null,
+        card(`${t('kHeld')} (${mine.length})`, mine.length ? h('ul', { class: 'list' }, mine.map((a) => h('li', { class: 'r', onclick: () => ctx().go({ kind: 'asset', code: a.code.toUpperCase() }) },
+          h('div', { class: 'grow' }, h('div', null, h('span', { class: 'ref' }, a.code), ' ', lang === 'th' && a.name_th ? a.name_th : a.name),
+            h('div', { class: 'xs mut' }, [a.group_name, a.asset_type, a.serial_no].filter(Boolean).join(' · ')))))) : h('div', { class: 'empty' }, t('wNothing')), { flush: true })]
+      : selfApp === 'time' ? [await attendanceCard()]
+      : [card(t('fTraining'), h('div', { class: 'mut sm' }, t('fTrainingSoon')))];
+    return h('div', null, back, ...body);
+  }
+  const main = bal[0];
+  const leaveWait = pending.filter((p) => p.kind === 'leave').length;
+  const tile = (k: SelfApp | null, ic: string, label: string, sub: string, badge = 0, href?: string) =>
+    h(href ? 'a' : 'button', { class: 'stile', onclick: href ? undefined : open(k), href },
+      h('span', { class: 'sti' }, icon(ic), badge ? h('span', { class: 'badge' }, badge > 9 ? '9+' : badge) : null),
+      h('span', { class: 'stl' }, label), sub ? h('span', { class: 'sts' }, sub) : null);
+  return h('div', { class: 'stiles' },
+    tile('leave', 'calendar', t('fLeaveTile'), main ? `${main.remaining} ${t('fDaysLeft')}` : '', leaveWait),
+    tile('assets', 'box', t('fAssetsTile'), mine.length ? String(mine.length) : t('fNoneYet'), counts.handovers),
+    tile('time', 'clock', t('fTimeTile'), ''),
+    tile('training', 'book', t('fTraining'), t('fSoon')),
+    tile(null, 'idcard', t('tileEmp'), '', 0, '../employee/'));
 }
 
 /** Time attendance: every clock-in and clock-out of the last 14 days, newest first, including ones still waiting to send. */

@@ -10,18 +10,21 @@ export type ModNav = { dash: Partial<NavItem>; work: Partial<NavItem> };
  * Navigation shared by every platform. It always starts with the same three items:
  * Home (the Application Portal), Dashboard and My work (both for the app you are in).
  * Use active 'home', 'dash' or 'work' for them.
+ * The Apps and Coming later groups show only on the portal's Home (apps: true).
  */
-export function navGroups(me: Whoami, base: string, mod?: ModNav): NavGroup[] {
+export function navGroups(me: Whoami, base: string, mod?: ModNav, apps = false): NavGroup[] {
   const a = me.access;
   const portal = base + '#';
   const byName = (x: NavItem, y: NavItem) => x.label.localeCompare(y.label);
-  return [
-    { items: [
+  const top: NavGroup = { items: [
       { key: 'home', label: t('home2'), href: base, icon: 'home' },
       { key: 'dash', label: t('dashboard'), href: portal + 'dashboard', icon: 'chart', ...(mod?.dash ?? {}) },
       { key: 'work', label: t('myWork'), href: portal + 'mywork', icon: 'check', ...(mod?.work ?? {}) },
       { key: 'profile', label: t('profileNav'), href: portal + 'profile', icon: 'user' },
-    ] },
+  ] };
+  if (!apps) return [top];
+  return [
+    top,
     { title: t('apps'), items: [
       ...(a.admin || a.portal === 'grc' ? [{ key: 'egrc', label: t('tileEgrc'), href: CONFIG.egrcUrl, icon: 'shield' }] : []),
       ...(me.employee ? [{ key: 'assets', label: t('tileAssets'), href: base + 'assets/', icon: 'box' }] : []),

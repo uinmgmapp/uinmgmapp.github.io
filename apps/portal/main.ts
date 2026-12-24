@@ -40,7 +40,7 @@ async function render(me: Whoami) {
     return;
   }
   const lvl = await aal();
-  const view = shell({ root, active: 'home', groups: navGroups(me, './'), title: `${t('hello')}, ${me.employee.full_name}`,
+  const view = shell({ root, active: 'home', groups: navGroups(me, './', undefined, true), title: `${t('hello')}, ${me.employee.full_name}`,
     crumb: t('platform'), user: me.employee.email, onLang: () => render(me) });
 
   const mod = (href: string, ic: string, title: string, sub: string, off = false) =>

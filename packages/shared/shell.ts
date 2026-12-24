@@ -14,6 +14,7 @@ export type NavGroup = { title?: string; items: NavItem[] };
 export function shell(o: {
   root: HTMLElement; active: string; groups: NavGroup[]; title: string; crumb?: string; acts?: Node[];
   tabs?: { key: string; label: string; onclick: () => void }[]; tab?: string; user: string; onLang: () => void;
+  /** Name shown top left inside a platform (e.g. HR). The portal leaves it out. */ brand?: string;
 }): HTMLElement {
   const view = h('div', { id: 'view' });
   const closeNav = () => document.body.classList.remove('nav-open');
@@ -25,7 +26,7 @@ export function shell(o: {
   o.root.className = 'shell';
   mount(o.root,
     h('aside', { id: 'side' },
-      h('div', { class: 'brand' }, h('div', { class: 'seal' }, 'UIN'), h('div', null, h('b', null, t('platform')), h('small', null, t('platformSub')))),
+      h('div', { class: 'brand' }, h('div', { class: 'seal' }, 'UIN'), h('div', null, h('b', null, o.brand ?? t('platform')), h('small', null, o.brand ? t('platform') : t('platformSub')))),
       h('nav', null, o.groups.map((g) => [g.title ? h('div', { class: 'grp' }, g.title) : null, g.items.map(ni)])),
       h('div', { class: 'foot' }, h('span', null, o.user),
         h('button', { onclick: () => { toggleLang(); o.onLang(); } }, t('language')),

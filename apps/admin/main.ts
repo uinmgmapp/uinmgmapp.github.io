@@ -89,7 +89,7 @@ function render() {
     : tab === 'plans' ? editPlan() : newJob()) }, '+ ' + (tab === 'jobs' ? t('newJob') : t('add')));
   if (tab === 'fieldapp' || tab === 'devices') addBtn.hidden = true;
   const view = shell({
-    root, active: 'admin', groups: navGroups(me, '../'), title: tab === 'fieldapp' ? t('tileField') : tab === 'devices' ? t('devices') : t(tab), crumb: t('admin'), user: me.employee?.email ?? '',
+    root, active: 'admin', groups: navGroups(me, '../'), brand: t('tileAdmin'), title: tab === 'fieldapp' ? t('tileField') : tab === 'devices' ? t('devices') : t(tab), crumb: t('admin'), user: me.employee?.email ?? '',
     acts: [addBtn], onLang: render, tab,
     tabs: TABS.map((k) => ({ key: k, label: k === 'fieldapp' ? t('tileField') : k === 'devices' ? t('devices') : t(k), onclick: () => { tab = k; history.replaceState(null, '', '#' + k); render(); } })),
   });

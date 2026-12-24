@@ -29,11 +29,11 @@ export function navGroups(me: Whoami, base: string, mod?: ModNav, apps = false):
       ...(a.admin || a.portal === 'grc' ? [{ key: 'egrc', label: t('tileEgrc'), href: CONFIG.egrcUrl, icon: 'shield' }] : []),
       ...(me.employee ? [{ key: 'assets', label: t('tileAssets'), href: base + 'assets/', icon: 'box' }] : []),
       ...(me.employee ? [{ key: 'emp', label: t('tileEmp'), href: base + 'employee/', icon: 'idcard' }] : []),
+      ...(me.employee ? [{ key: 'it', label: t('tileIt'), href: base + 'it/', icon: 'monitor' }] : []),
       ...(a.admin || a.hr ? [{ key: 'hr', label: t('tileHr'), href: base + 'hr/', icon: 'briefcase' }] : []),
       ...(a.admin ? [{ key: 'admin', label: t('tileAdmin'), href: base + 'admin/', icon: 'lock' }] : []),
     ].sort(byName) },
     { title: t('tileSoon'), items: [
-      { key: 'it', label: t('tileIt'), off: true, icon: 'monitor' },
       { key: 'proc', label: t('tileProc'), off: true, icon: 'file' },
       { key: 'bizdev', label: t('tileBizdev'), off: true, icon: 'target' },
     ].sort(byName) },

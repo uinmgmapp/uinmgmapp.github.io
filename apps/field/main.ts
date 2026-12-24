@@ -4,6 +4,7 @@ import { sb, whoami, errText, isNetworkError, type Whoami } from '../../packages
 import { requireSession, ensureMfa, signOut, notice, passkeysAvailable, savePasskey, aal } from '../../packages/shared/auth';
 import { card } from '../../packages/shared/shell';
 import { icon } from '../../packages/shared/icons';
+import { code128 } from '../../packages/shared/barcode';
 import { isPhone } from '../../packages/shared/device';
 import { h, mount, toast, fmtDateTime, fmtDate, todayIso } from '../../packages/shared/ui';
 import { t, toggleLang, lang, type Key } from '../../packages/shared/i18n';
@@ -202,6 +203,11 @@ async function refreshSelf(w: Whoami) {
       phone: e.phone, position: e.position, joined_on: e.joined_on, employment_type: e.employment_type,
       unit: (u.data as { name?: string } | null)?.name ?? '', site: (st.data as { name?: string } | null)?.name ?? '', supervisor: (sup.data as string | null) ?? '' };
     await cache.set('profile', prof);
+    // keep the ID card photo on the phone, so the card works offline
+    if (e.photo_path) {
+      const { data: blob } = await sb.storage.from('staff-photos').download(e.photo_path);
+      if (blob) await cache.set('photo', await new Promise<string>((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.readAsDataURL(blob); }));
+    } else await cache.set('photo', null);
   }
 }
 
@@ -448,18 +454,22 @@ async function showIdCard() {
   const e = me!.employee!;
   const name = p?.full_name ?? e.full_name;
   const initials = name.split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase();
+  const photo = await cache.get<string>('photo');
+  const empNo = p?.employee_no ?? e.employee_no ?? '';
+  const bar = empNo ? code128(empNo) : null;
   const dlg = h('dialog', { class: 'idcard-dlg' });
   const close = () => { dlg.close(); dlg.remove(); };
   dlg.append(h('div', { class: 'idcard' },
     h('div', { class: 'idtop' }, h('div', { class: 'seal' }, 'UIN'), h('div', null, h('b', null, t('platform')), h('small', null, t('fIdCard')))),
-    h('div', { class: 'idphoto' }, initials),
+    photo ? h('img', { class: 'idphoto', src: photo, alt: name }) : h('div', { class: 'idphoto' }, initials),
     h('div', { class: 'idname' }, name),
     p?.full_name_th ? h('div', { class: 'idname-th' }, p.full_name_th) : null,
     h('div', { class: 'idpos' }, p?.position ?? e.position ?? ''),
     h('div', { class: 'idrows' },
       h('div', null, h('label', null, t('empNo')), h('b', { class: 'mono' }, p?.employee_no ?? e.employee_no ?? '—')),
       h('div', null, h('label', null, t('unitL')), h('b', null, p?.unit || '—'))),
-    h('div', { class: 'idfoot' }, t('fIdMock'))),
+    bar ? h('div', { class: 'idbar' }, bar, h('div', { class: 'mono xs' }, empNo)) : null,
+    h('div', { class: 'idfoot' }, photo ? '' : t('fIdMock'))),
     h('button', { class: 'btn', onclick: close }, t('close')));
   dlg.addEventListener('click', (ev) => { if (ev.target === dlg) close(); });
   document.body.appendChild(dlg);

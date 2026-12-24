@@ -1,6 +1,7 @@
-// core-invite: an admin sends a Supabase invitation email to an employee.
-// Deployed with JWT verification ON. The caller must be an active admin who
-// passed two-step sign-in; the employee must already exist and have no account.
+// core-invite: an admin or HR sends a Supabase invitation email to an employee, or (mode 'link')
+// gets the invitation link back to send it themselves by chat while company email (SMTP) isn't set up.
+// Deployed with JWT verification ON. The caller must be an active admin or HR member who passed
+// two-step sign-in; the employee must already exist, not have left and have no account.
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
 
 const APP_URL = Deno.env.get('CORE_APP_URL') ?? 'https://uinmgmapp.github.io/';
@@ -31,10 +32,10 @@ Deno.serve(async (req) => {
   const asCaller = createClient(url, anon, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
   const { data: me, error: meErr } = await asCaller.rpc('whoami');
   if (meErr || !me) return reply(401, { error: 'Sign in again.' });
-  if (!me.access?.admin) return reply(403, { error: 'Only an admin can send invitations.' });
+  if (!me.access?.admin && !me.access?.hr) return reply(403, { error: 'Only HR or an admin can send invitations.' });
   if (me.aal !== 'aal2') return reply(403, { error: 'This step needs two-step sign-in (MFA).' });
 
-  let body: { email?: string };
+  let body: { email?: string; mode?: string };
   try { body = await req.json(); } catch { return reply(400, { error: 'Bad request.' }); }
   const email = String(body.email ?? '').trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return reply(400, { error: 'Enter a valid email.' });
@@ -46,6 +47,16 @@ Deno.serve(async (req) => {
   if (emp.has_account) return reply(400, { error: 'This person already has an account.' });
 
   const admin = createClient(url, service, { auth: { persistSession: false } });
+  if (body.mode === 'link') {
+    // No email is sent. The link signs this one person in to choose a password, so it goes only to them.
+    let { data, error } = await admin.auth.admin.generateLink({ type: 'invite', email, options: { redirectTo: APP_URL } });
+    if (error && /already|registered|exists/i.test(error.message)) {
+      // invited before but never finished: a password-setting link does the same job
+      ({ data, error } = await admin.auth.admin.generateLink({ type: 'recovery', email, options: { redirectTo: APP_URL } }));
+    }
+    if (error || !data?.properties?.action_link) return reply(400, { error: error?.message ?? 'Could not make the link.' });
+    return reply(200, { ok: true, link: data.properties.action_link });
+  }
   const { error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: APP_URL });
   if (error) return reply(400, { error: error.message });
   return reply(200, { ok: true });

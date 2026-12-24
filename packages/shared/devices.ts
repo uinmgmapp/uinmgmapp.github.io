@@ -40,13 +40,16 @@ let watching = false;
  * A newer sign-in elsewhere, or an admin, ends it; then this device signs out.
  * Offline, nothing is checked and the app keeps working.
  */
-export async function deviceGuard() {
-  if (!navigator.onLine) return;
+export async function deviceGuard(): Promise<{ needsCode: boolean }> {
+  if (!navigator.onLine) return { needsCode: false };
+  let needsCode = false;
   try {
     const { data, error } = await sb.rpc('device_checkin', { p_kind: appKind(), p_label: deviceLabel(), p_device: deviceKey() });
-    if (!error && data && (data as { ok?: boolean }).ok === false) { await ended(); return; }
+    if (!error && data && (data as { ok?: boolean }).ok === false) { await ended(); return { needsCode: false }; }
+    needsCode = Boolean(!error && (data as { needs_code?: boolean } | null)?.needs_code);
   } catch { /* network: try again later */ }
-  if (watching) return;
+  if (needsCode) return { needsCode };
+  if (watching) return { needsCode: false };
   watching = true;
   const check = async () => {
     if (!navigator.onLine || document.hidden) return;
@@ -57,4 +60,5 @@ export async function deviceGuard() {
   };
   setInterval(check, 60_000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  return { needsCode: false };
 }

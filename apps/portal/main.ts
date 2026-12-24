@@ -55,11 +55,12 @@ async function render(me: Whoami) {
     h('div', { class: 'mods' }, [
       a.admin || a.portal === 'grc' ? [t('tileEgrc'), mod(CONFIG.egrcUrl, 'GRC', t('tileEgrc'), t('tileEgrcSub'))] : null,
       [t('tileAssets'), mod('./assets/', 'AS', t('tileAssets'), t('tileAssetsSub'))],
+      [t('tileEmp'), mod('./employee/', 'EP', t('tileEmp'), t('tileEmpSub'))],
+      a.admin || a.hr ? [t('tileHr'), mod('./hr/', 'HR', t('tileHr'), t('tileHrSub'))] : null,
       a.admin ? [t('tileAdmin'), mod('./admin/', 'AD', t('tileAdmin'), t('tileAdminSub'))] : null,
     ].filter((x): x is [string, HTMLAnchorElement] => Boolean(x)).sort((x, y) => x[0].localeCompare(y[0])).map((x) => x[1])),
     h('div', { class: 'secttl' }, t('tileSoon')),
     h('div', { class: 'mods' }, [
-      [t('tileEmp'), mod('#', 'EP', t('tileEmp'), `${t('tileEmpSub')} · ${t('tileSoon')}`, true)],
       [t('tileIt'), mod('#', 'IT', t('tileIt'), t('tileSoon'), true)],
       [t('tileProc'), mod('#', 'PR', t('tileProc'), t('tileSoon'), true)],
       [t('tileBizdev'), mod('#', 'BD', t('tileBizdev'), t('tileSoon'), true)],

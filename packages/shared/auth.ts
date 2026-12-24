@@ -35,10 +35,10 @@ export async function requireSession(root: HTMLElement): Promise<Session> {
   if (session && (fromLink === 'invite' || fromLink === 'recovery')) {
     await setPassword(root);
     history.replaceState(null, '', location.pathname);
-    deviceGuard();
+    await guard(root);
     return session;
   }
-  if (session) { await deviceGuard(); return session; }
+  if (session) { await guard(root); return session; }
   const endedHere = takeEndedNotice();
   const got = await new Promise<Session>((resolve) => {
     const email = h('input', { type: 'email', autocomplete: 'username', required: true });
@@ -80,8 +80,41 @@ export async function requireSession(root: HTMLElement): Promise<Session> {
       msg);
     email.focus();
   });
-  await deviceGuard();
+  await guard(root);
   return got;
+}
+
+/** Checks the device in. A phone that was never used for the field app asks for the activation code first. */
+async function guard(root: HTMLElement) {
+  let r = await deviceGuard();
+  while (r.needsCode) {
+    await activatePhone(root);
+    r = await deviceGuard();
+  }
+}
+
+function activatePhone(root: HTMLElement): Promise<void> {
+  return new Promise((resolve) => {
+    const code = h('input', { inputmode: 'numeric', autocomplete: 'one-time-code', pattern: '[0-9]{6}', maxlength: 6, required: true });
+    const msg = h('div', { class: 'msg bad' });
+    const go = h('button', { class: 'go' }, t('activate'));
+    screen(root, t('activateTitle'), t('activateSub'), h('form', {
+      onsubmit: async (e: Event) => {
+        e.preventDefault();
+        go.disabled = true;
+        const { data, error } = await sb.rpc('device_activate', { p_code: code.value.trim() });
+        go.disabled = false;
+        if (error) { msg.textContent = errText(error); code.select(); return; }
+        if ((data as { ok?: boolean } | null)?.ok === false) { msg.textContent = t('endedElsewhere'); return; }
+        toast(t('activated'));
+        resolve();
+      },
+    }, h('label', null, t('activateCode')), code, go),
+    msg,
+    h('p', { class: 'xs mut' }, t('activateHelp')),
+    h('button', { type: 'button', class: 'btn ghost sm', onclick: signOut }, t('signOut')));
+    code.focus();
+  });
 }
 
 function setPassword(root: HTMLElement): Promise<void> {

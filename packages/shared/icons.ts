@@ -12,6 +12,8 @@ export const ICONS: Record<string, string> = {
   monitor: 'M3 4h18v12H3zM8 20h8M12 16v4M9 8h6v4H9z',
   file: 'M6 2h9l5 5v15H6zM14 2v6h6',
   target: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 12h.01',
+  idcard: 'M3 5h18v14H3zM9 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5.5 16a3.5 3.5 0 0 1 7 0M14 9h4M14 13h4',
+  briefcase: 'M3 8h18v12H3zM8 8V5h8v3M3 13h18',
   list: 'M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5',
 };
 

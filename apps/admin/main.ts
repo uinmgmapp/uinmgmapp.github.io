@@ -6,7 +6,6 @@ import { h, mount, toast } from '../../packages/shared/ui';
 import { t, lang } from '../../packages/shared/i18n';
 import { shell, card, field, sheet } from '../../packages/shared/shell';
 import { navGroups } from '../../packages/shared/nav';
-import QRCode from 'qrcode';
 import { type Key } from '../../packages/shared/i18n';
 
 type Unit = { id: string; code: string; name: string; name_th: string | null; parent_id: string | null; active: boolean;
@@ -23,7 +22,7 @@ const SITE_STATUS: [string, 'stActive' | 'stPlanned' | 'stRenovation' | 'stClose
 
 const root = document.getElementById('app')!;
 let me: Whoami;
-const TABS = ['employees', 'units', 'sites', 'assets', 'plans', 'jobs', 'fieldapp'] as const;
+const TABS = ['employees', 'units', 'sites', 'plans', 'jobs', 'fieldapp'] as const;
 let tab: typeof TABS[number] = (TABS as readonly string[]).includes(location.hash.slice(1)) ? location.hash.slice(1) as typeof TABS[number] : 'employees';
 let units: Unit[] = [], emps: Emp[] = [], access: Acc[] = [], sites: Site[] = [];
 type Asset = { id: string; code: string; name: string; name_th: string | null; category: string; site_id: string | null; site_name: string | null;
@@ -87,7 +86,7 @@ async function rpc(fn: string, args: Record<string, unknown>) {
 
 function render() {
   const addBtn = h('button', { class: 'btn p', onclick: () => (tab === 'employees' ? editEmployee() : tab === 'units' ? editUnit() : tab === 'sites' ? editSite()
-    : tab === 'assets' ? editAsset() : tab === 'plans' ? editPlan() : newJob()) }, '+ ' + (tab === 'jobs' ? t('newJob') : t('add')));
+    : tab === 'plans' ? editPlan() : newJob()) }, '+ ' + (tab === 'jobs' ? t('newJob') : t('add')));
   if (tab === 'fieldapp') addBtn.hidden = true;
   const view = shell({
     root, active: 'admin', groups: navGroups(me, '../'), title: tab === 'fieldapp' ? t('tileField') : t(tab), crumb: t('admin'), user: me.employee?.email ?? '',
@@ -95,7 +94,7 @@ function render() {
     tabs: TABS.map((k) => ({ key: k, label: k === 'fieldapp' ? t('tileField') : t(k), onclick: () => { tab = k; history.replaceState(null, '', '#' + k); render(); } })),
   });
   mount(view, tab === 'employees' ? employeesView() : tab === 'units' ? unitsView() : tab === 'sites' ? sitesView()
-    : tab === 'assets' ? assetsView() : tab === 'plans' ? plansView() : tab === 'jobs' ? jobsView() : fieldAppView());
+    : tab === 'plans' ? plansView() : tab === 'jobs' ? jobsView() : fieldAppView());
 }
 
 // ---------- employees ----------
@@ -310,65 +309,8 @@ async function siteMembers(siteId: string): Promise<string[]> {
 }
 
 // ---------- assets ----------
-const critKey = (c: string) => ({ low: 'critLow', medium: 'critMedium', high: 'critHigh' } as Record<string, Key>)[c] ?? 'critMedium';
-const aStatusKey = (c: string) => ({ active: 'aActive', out_of_service: 'aOut', retired: 'aRetired' } as Record<string, Key>)[c] ?? 'aActive';
+// Assets are added and changed in the Assets platform (/assets/); PM plans below still pick from them.
 const siteOpts = (sel?: string | null) => [opt('', t('none'), !sel), ...sites.map((x) => opt(x.id, `${x.code} · ${x.name}`, x.id === sel))];
-const qrUrl = (code: string) => `${location.origin}/field/#asset=${encodeURIComponent(code)}`;
-
-function assetsView() {
-  return card(`${t('assets')} (${assets.length})`, assets.length ? h('div', { class: 'tw' }, h('table', { class: 't' },
-    h('thead', null, h('tr', null, h('th', null, t('code')), h('th', null, t('name')), h('th', null, t('site')), h('th', null, t('criticality')), h('th', null, t('status')))),
-    h('tbody', null, assets.map((a) => h('tr', { class: 'r', onclick: () => editAsset(a) },
-      h('td', null, h('span', { class: 'ref' }, a.code)),
-      h('td', null, h('div', null, lang === 'th' && a.name_th ? a.name_th : a.name), h('div', { class: 'mut xs' }, a.category)),
-      h('td', { class: 'sm' }, a.site_name ?? ''),
-      h('td', null, h('span', { class: `pill ${a.criticality === 'high' ? 'red' : a.criticality === 'medium' ? 'amb' : ''}` }, t(critKey(a.criticality)))),
-      h('td', null, h('span', { class: `pill ${a.status === 'active' ? 'grn' : ''}` }, t(aStatusKey(a.status))))))))) :
-    h('div', { class: 'empty' }, t('nothing')), { flush: true });
-}
-
-function editAsset(a?: Asset) {
-  const f = {
-    code: h('input', { value: a?.code ?? '', required: true, pattern: '[A-Za-z0-9._\\-]{2,40}', autocapitalize: 'characters' }),
-    name: h('input', { value: a?.name ?? '', required: true }), name_th: h('input', { value: a?.name_th ?? '' }),
-    category: h('input', { value: a?.category ?? 'General', list: 'asset-cats' }),
-    site_id: h('select', null, siteOpts(a?.site_id)), location: h('input', { value: a?.location ?? '' }),
-    make: h('input', { value: a?.make ?? '' }), model: h('input', { value: a?.model ?? '' }), serial_no: h('input', { value: a?.serial_no ?? '' }),
-    installed_on: h('input', { type: 'date', value: a?.installed_on ?? '' }),
-    criticality: h('select', null, ['low', 'medium', 'high'].map((c) => opt(c, t(critKey(c)), c === (a?.criticality ?? 'medium')))),
-    status: h('select', null, ['active', 'out_of_service', 'retired'].map((c) => opt(c, t(aStatusKey(c)), c === (a?.status ?? 'active')))),
-    notes: h('textarea', { rows: 2 }, a?.notes ?? ''),
-  };
-  const cats = h('datalist', { id: 'asset-cats' }, [...new Set(assets.map((x) => x.category))].map((c) => h('option', { value: c })));
-  const qr = h('div', { class: 'qrlabel' });
-  if (a) QRCode.toDataURL(qrUrl(a.code), { margin: 1, width: 240 }).then((src) => qr.replaceChildren(
-    h('img', { src, alt: a.code }), h('div', { class: 'b' }, a.code), h('div', { class: 'xs' }, a.name)));
-  const { close } = sheet(a ? `${t('edit')} · ${a.code}` : `${t('add')} · ${t('assets')}`, [cats,
-    h('div', { class: 'fg' }, field(t('code'), f.code), field(t('category'), f.category), field(t('name'), f.name), field(t('nameTh'), f.name_th),
-      field(t('site'), f.site_id), field(t('location'), f.location), field(t('make'), f.make), field(t('model'), f.model),
-      field(t('serialNo'), f.serial_no), field(t('installedOn'), f.installed_on), field(t('criticality'), f.criticality), field(t('status'), f.status),
-      field(t('notes'), f.notes, { full: true })),
-    a ? h('div', null, h('div', { class: 'dsec' }, t('qrLabel')), qr) : null,
-  ] as Node[], [
-    a ? h('button', { type: 'button', class: 'btn', onclick: () => printLabel(qr) }, t('print')) : null,
-    h('button', { type: 'submit', class: 'btn p' }, t('save')),
-  ] as Node[], async () => {
-    const p: Record<string, string> = { id: a?.id ?? '' };
-    for (const [k, el] of Object.entries(f)) p[k] = el.value.trim();
-    await rpc('admin_save_asset', { p });
-    close(); toast(t('saved')); await load(); render();
-  });
-}
-
-/** Prints just the QR label, through a print-only copy at the end of the page. */
-function printLabel(src: HTMLElement) {
-  const copy = src.cloneNode(true) as HTMLElement;
-  copy.className = 'qrlabel print-only';
-  document.body.appendChild(copy);
-  document.body.classList.add('printing-label');
-  window.addEventListener('afterprint', () => { copy.remove(); document.body.classList.remove('printing-label'); }, { once: true });
-  window.print();
-}
 
 // ---------- PM plans and checklists ----------
 const everyKey = (u: string) => ({ day: 'unitDay', week: 'unitWeek', month: 'unitMonth', year: 'unitYear' } as Record<string, Key>)[u] ?? 'unitMonth';

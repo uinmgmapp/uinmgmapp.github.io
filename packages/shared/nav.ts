@@ -10,6 +10,7 @@ export function navGroups(me: Whoami, base: string): NavGroup[] {
     { items: [{ key: 'home', label: t('home2'), href: base }] },
     { title: t('apps'), items: [
       ...(a.admin || a.portal === 'grc' ? [{ key: 'egrc', label: t('tileEgrc'), href: CONFIG.egrcUrl }] : []),
+      ...(a.admin || a.assets ? [{ key: 'assets', label: t('tileAssets'), href: base + 'assets/' }] : []),
       ...(a.admin ? [{ key: 'admin', label: t('tileAdmin'), href: base + 'admin/' }] : []),
     ] },
     { title: t('tileSoon'), items: [

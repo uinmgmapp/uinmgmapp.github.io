@@ -52,6 +52,8 @@ export default defineConfig({
     outDir: resolve(__dirname, 'dist'),
     emptyOutDir: true,
     sourcemap: false,
+    // not 'assets': the Assets platform is served at /assets/ from its own repository
+    assetsDir: 'static',
     rollupOptions: {
       input: {
         portal: resolve(__dirname, 'apps/index.html'),

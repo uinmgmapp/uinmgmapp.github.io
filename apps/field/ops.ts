@@ -211,7 +211,13 @@ export function assetCodeFrom(raw: string) {
 
 // ---------- asset ----------
 export async function assetView(ctx: Ctx, code: string) {
-  const a = (await assets()).find((x) => x.code.toUpperCase() === code);
+  let a = (await assets()).find((x) => x.code.toUpperCase() === code);
+  // Another team's asset is not on this phone: ask the server for just its code, name and site, so a fault can still be reported.
+  if (!a && navigator.onLine) {
+    const { data } = await sb.rpc('asset_lookup', { p_code: code });
+    if (data) a = { id: data.id, code: data.code, name: data.name, name_th: data.name_th, category: '', site_id: data.site_id,
+      site_name: data.site_name, location: null, status: data.status };
+  }
   if (!a) return h('div', null, back(ctx), h('div', { class: 'banner warn' }, `${t('assetNotFound')} (${code})`));
   const open = (await jobs()).filter((j) => j.asset_id === a.id && j.status !== 'closed');
   return h('div', null, back(ctx),

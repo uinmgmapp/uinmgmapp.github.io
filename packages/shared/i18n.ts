@@ -78,6 +78,9 @@ const en = {
   assignee: 'Assigned to', runPm: 'Make due PM jobs now', pmMade: 'PM jobs made', newJob: 'New job', cancelJob: 'Cancel job', cancelWhy: 'Why cancel this job?',
   items: 'Items', addItem: 'Add item', itemLabel: 'Item', itemKind: 'Answer', required: 'Required', options: 'Choices (comma separated)', unitOfMeasure: 'Unit',
   kCheck: 'OK / Not OK', kNumber: 'Number', kText: 'Text', kChoice: 'Choice', critLow: 'Low', critMedium: 'Medium', critHigh: 'High',
+  locked: 'Welcome back', lockedSub: 'Confirm it is you to carry on.', unlock: 'Unlock', unlockPasskey: 'Unlock with Face ID or fingerprint',
+  unlockFailed: 'That did not work. Try again.', relockMinutes: 'Ask again after this many minutes away', relockHelp: 'When someone comes back to the field app after it was closed or in the background this long, it asks for Face ID, a fingerprint or their password. 0 turns this off.',
+  fieldSettings: 'Field app settings',
   fieldEvents: 'Field incidents and finished jobs', sentToday: 'sent in the last day',
   aActive: 'In use', aOut: 'Out of service', aRetired: 'Retired', kind: 'Kind', allOpen: 'Open', recentClosed: 'Closed in the last 30 days',
 };
@@ -162,6 +165,9 @@ const th: Dict = {
   assignee: 'ผู้รับผิดชอบ', runPm: 'สร้างงานบำรุงรักษาที่ถึงกำหนดตอนนี้', pmMade: 'สร้างงานบำรุงรักษาแล้ว', newJob: 'งานใหม่', cancelJob: 'ยกเลิกงาน', cancelWhy: 'ยกเลิกงานนี้เพราะอะไร',
   items: 'รายการ', addItem: 'เพิ่มรายการ', itemLabel: 'รายการ', itemKind: 'คำตอบ', required: 'บังคับ', options: 'ตัวเลือก (คั่นด้วยจุลภาค)', unitOfMeasure: 'หน่วย',
   kCheck: 'ปกติ / ผิดปกติ', kNumber: 'ตัวเลข', kText: 'ข้อความ', kChoice: 'ตัวเลือก', critLow: 'ต่ำ', critMedium: 'ปานกลาง', critHigh: 'สูง',
+  locked: 'ยินดีต้อนรับกลับ', lockedSub: 'ยืนยันตัวตนเพื่อใช้งานต่อ', unlock: 'ปลดล็อก', unlockPasskey: 'ปลดล็อกด้วย Face ID หรือลายนิ้วมือ',
+  unlockFailed: 'ไม่สำเร็จ ลองอีกครั้ง', relockMinutes: 'ขอยืนยันอีกครั้งเมื่อไม่ได้ใช้งานกี่นาที', relockHelp: 'เมื่อกลับมาที่แอปภาคสนามหลังปิดหรือสลับไปแอปอื่นนานเท่านี้ แอปจะขอ Face ID ลายนิ้วมือ หรือรหัสผ่าน ใส่ 0 เพื่อปิด',
+  fieldSettings: 'ตั้งค่าแอปภาคสนาม',
   fieldEvents: 'เหตุการณ์และงานที่เสร็จจากภาคสนาม', sentToday: 'ส่งแล้วในวันที่ผ่านมา',
   aActive: 'ใช้งาน', aOut: 'ใช้งานไม่ได้', aRetired: 'ปลดระวาง', kind: 'ประเภทงาน', allOpen: 'เปิดอยู่', recentClosed: 'ปิดใน 30 วันที่ผ่านมา',
 };

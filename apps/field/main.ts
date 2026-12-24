@@ -8,6 +8,7 @@ import { h, mount, toast, fmtDateTime, fmtDate, todayIso } from '../../packages/
 import { t, toggleLang, lang, type Key } from '../../packages/shared/i18n';
 import { CONFIG } from '../../packages/shared/config';
 import { outbox, cache, type OutboxItem } from './store';
+import { relock, canLock } from './lock';
 import { type Sub, type Ctx, downloadOps, todayExtras, workView, jobView, assetView, faultForm, incidentForm, logForm, teamExtras, assetCodeFrom } from './ops';
 
 type Punch = { id: string; employee_id: string; employee_name?: string; kind: 'in' | 'out'; site_name?: string | null; method: string;
@@ -25,6 +26,22 @@ if (sub) { view = 'work'; history.replaceState(null, '', location.pathname); }
 let me: Whoami | undefined;
 let pending: OutboxItem[] = [];
 let syncing = false;
+// ask again after the app was away this long (Admin > Field app); 0 = never
+let relockMin = 5;
+let locked = false;
+const AWAY_KEY = 'uinmgm-field-away';
+const markAway = () => { if (!locked) localStorage.setItem(AWAY_KEY, String(Date.now())); };
+
+/** When coming back after the set time away, ask for Face ID, a fingerprint or the password first. */
+async function checkLock() {
+  const away = Number(localStorage.getItem(AWAY_KEY) || 0);
+  localStorage.removeItem(AWAY_KEY);
+  if (!me?.employee || locked || relockMin <= 0 || !away || Date.now() - away < relockMin * 60_000 || !canLock()) return;
+  locked = true;
+  await relock(root, { userId: me.user_id, email: me.employee.email, name: me.employee.full_name });
+  locked = false;
+  await render();
+}
 // null = not checked (offline or passkeys unavailable); -1 = this session must pass the authenticator code first
 let passkeyCount: number | null = null;
 
@@ -65,9 +82,16 @@ async function start() {
     catch (e) { me = await cache.get<Whoami>('whoami'); if (!me) throw e; }
   }
   if (!me.employee || !me.access.field) { notice(root, t('tileField'), t('notLinked'), h('button', { class: 'go', onclick: signOut }, t('signOut'))); return; }
+  relockMin = Number(((await cache.get<Record<string, unknown>>('settings')) ?? {})['field.relock_minutes'] ?? 5);
+  await checkLock();
+  window.addEventListener('pagehide', markAway);
   window.addEventListener('online', () => { render(); sync(); });
   window.addEventListener('offline', () => render());
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState === 'hidden') { markAway(); return; }
+    await checkLock();
+    sync();
+  });
   setInterval(sync, 60_000);
   await loadPasskeys();
   await render();
@@ -101,7 +125,7 @@ function ctx(): Ctx {
 }
 
 async function sync() {
-  if (syncing || !navigator.onLine) return;
+  if (syncing || locked || !navigator.onLine) return;
   syncing = true;
   try {
     for (const item of await outbox.all()) {
@@ -138,6 +162,8 @@ async function refresh() {
   if (!punches.error) await cache.set('punches', punches.data);
   if (!sites.error) await cache.set('sites', sites.data);
   await downloadOps(w).catch((e) => console.warn(e));
+  const st = await sb.rpc('field_settings');
+  if (!st.error && st.data) { await cache.set('settings', st.data); relockMin = Number((st.data as Record<string, unknown>)['field.relock_minutes'] ?? 5); }
 }
 
 // ---------- location ----------
@@ -150,6 +176,7 @@ function locate(): Promise<GeolocationPosition | null> {
 
 // ---------- views ----------
 async function render() {
+  if (locked) return;
   pending = (await outbox.all()).filter((p) => p.user_id === me!.user_id);
   const isSup = me!.access.field === 'supervisor' || me!.access.admin || me!.reports > 0;
   const tabBtn = (k: typeof view, label: string) => h('button', { class: view === k && !sub ? 'on' : '', onclick: () => { view = k; sub = null; render(); } }, label);

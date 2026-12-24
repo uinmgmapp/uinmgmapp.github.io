@@ -23,7 +23,7 @@ const SITE_STATUS: [string, 'stActive' | 'stPlanned' | 'stRenovation' | 'stClose
 
 const root = document.getElementById('app')!;
 let me: Whoami;
-const TABS = ['employees', 'units', 'sites', 'assets', 'plans', 'jobs'] as const;
+const TABS = ['employees', 'units', 'sites', 'assets', 'plans', 'jobs', 'fieldapp'] as const;
 let tab: typeof TABS[number] = (TABS as readonly string[]).includes(location.hash.slice(1)) ? location.hash.slice(1) as typeof TABS[number] : 'employees';
 let units: Unit[] = [], emps: Emp[] = [], access: Acc[] = [], sites: Site[] = [];
 type Asset = { id: string; code: string; name: string; name_th: string | null; category: string; site_id: string | null; site_name: string | null;
@@ -37,6 +37,7 @@ type Plan = { id: string; code: string; name: string; name_th: string | null; as
 type Job = { id: string; ref: string; kind: string; status: string; priority: string; title: string; site_name: string | null; asset_code: string | null;
   due_on: string | null; assignee_name: string | null; completed_at: string | null; verified_at: string | null; updated_at: string };
 let assets: Asset[] = [], checklists: Checklist[] = [], plans: Plan[] = [], jobs: Job[] = [];
+let settings: Record<string, unknown> = {};
 
 // Platforms and the roles each one knows about in phase 1.
 const PLATFORMS: Record<string, string[]> = {
@@ -68,6 +69,8 @@ async function load() {
       .or(`status.in.(open,in_progress,on_hold,done),updated_at.gte.${since}`).order('created_at', { ascending: false }).limit(500),
   ]);
   for (const r of [u, e, a, s, as, cl, pl, jb]) if (r.error) throw r.error;
+  const st = await sb.rpc('field_settings');
+  settings = (st.data ?? {}) as Record<string, unknown>;
   units = u.data as Unit[]; emps = e.data as Emp[]; access = a.data as Acc[]; sites = s.data as Site[];
   assets = as.data as Asset[]; checklists = cl.data as Checklist[]; plans = pl.data as Plan[]; jobs = jb.data as Job[];
 }
@@ -85,13 +88,14 @@ async function rpc(fn: string, args: Record<string, unknown>) {
 function render() {
   const addBtn = h('button', { class: 'btn p', onclick: () => (tab === 'employees' ? editEmployee() : tab === 'units' ? editUnit() : tab === 'sites' ? editSite()
     : tab === 'assets' ? editAsset() : tab === 'plans' ? editPlan() : newJob()) }, '+ ' + (tab === 'jobs' ? t('newJob') : t('add')));
+  if (tab === 'fieldapp') addBtn.hidden = true;
   const view = shell({
-    root, active: 'admin', groups: navGroups(me, '../'), title: t(tab), crumb: t('admin'), user: me.employee?.email ?? '',
+    root, active: 'admin', groups: navGroups(me, '../'), title: tab === 'fieldapp' ? t('tileField') : t(tab), crumb: t('admin'), user: me.employee?.email ?? '',
     acts: [addBtn], onLang: render, tab,
-    tabs: TABS.map((k) => ({ key: k, label: t(k), onclick: () => { tab = k; history.replaceState(null, '', '#' + k); render(); } })),
+    tabs: TABS.map((k) => ({ key: k, label: k === 'fieldapp' ? t('tileField') : t(k), onclick: () => { tab = k; history.replaceState(null, '', '#' + k); render(); } })),
   });
   mount(view, tab === 'employees' ? employeesView() : tab === 'units' ? unitsView() : tab === 'sites' ? sitesView()
-    : tab === 'assets' ? assetsView() : tab === 'plans' ? plansView() : jobsView());
+    : tab === 'assets' ? assetsView() : tab === 'plans' ? plansView() : tab === 'jobs' ? jobsView() : fieldAppView());
 }
 
 // ---------- employees ----------
@@ -509,6 +513,18 @@ function newJob() {
     await rpc('admin_new_work', { p });
     close(); toast(t('saved')); await load(); render();
   });
+}
+
+// ---------- field app settings ----------
+function fieldAppView() {
+  const mins = h('input', { type: 'number', min: 0, max: 1440, step: 1, value: String(settings['field.relock_minutes'] ?? 5), required: true });
+  return card(t('fieldSettings'), h('form', { onsubmit: async (e: Event) => {
+    e.preventDefault();
+    settings = await rpc('admin_save_setting', { p_key: 'field.relock_minutes', p_value: Number(mins.value) }) as Record<string, unknown>;
+    toast(t('saved')); render();
+  } },
+    h('div', { class: 'fg' }, field(t('relockMinutes'), mins, { help: t('relockHelp') })),
+    h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn p' }, t('save')))));
 }
 
 start().catch((e) => mount(root, h('div', { class: 'auth' }, h('div', { class: 'box' }, errText(e), h('button', { class: 'go', onclick: () => location.reload() }, t('retry'))))));

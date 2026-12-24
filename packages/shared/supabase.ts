@@ -1,0 +1,38 @@
+import { createClient } from '@supabase/supabase-js';
+import { CONFIG } from './config';
+
+export const sb = createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+});
+
+export type Whoami = {
+  user_id: string;
+  aal: 'aal1' | 'aal2';
+  owner_claimed: boolean;
+  employee: null | {
+    id: string; full_name: string; full_name_th: string | null; email: string;
+    employee_no: string | null; position: string | null; unit_id: string | null; status: string;
+  };
+  access: Record<string, string>;
+  reports: number;
+};
+
+export async function whoami(): Promise<Whoami> {
+  const { data, error } = await sb.rpc('whoami');
+  if (error) throw error;
+  return data as Whoami;
+}
+
+/** A readable message from a Supabase or network error. */
+export function errText(e: unknown): string {
+  if (!e) return '';
+  if (typeof e === 'string') return e;
+  const m = (e as { message?: string }).message;
+  return m || String(e);
+}
+
+/** True when the error came from the network rather than from a database rule. */
+export function isNetworkError(e: unknown): boolean {
+  const m = errText(e).toLowerCase();
+  return !navigator.onLine || m.includes('failed to fetch') || m.includes('networkerror') || m.includes('load failed') || m.includes('timeout');
+}

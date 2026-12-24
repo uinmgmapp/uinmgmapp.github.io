@@ -1,0 +1,51 @@
+:root {
+  --bg: #f6f7f9; --card: #fff; --ink: #1b1f24; --muted: #5d6670; --line: #dde1e6;
+  --brand: #1f5fbf; --brand-ink: #fff; --ok: #1d7a46; --warn: #a65c00; --bad: #b3261e;
+  color-scheme: light dark;
+  font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans Thai", "Sarabun", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #111418; --card: #1a1f25; --ink: #e8ebee; --muted: #9aa4ae; --line: #2c333b; --brand: #6ea0ff; --brand-ink: #0b1220; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-size: 16px; line-height: 1.45; }
+main { max-width: 960px; margin: 0 auto; padding: 16px 16px 96px; }
+h1 { font-size: 1.4rem; margin: 0 0 12px; } h2 { font-size: 1.1rem; margin: 20px 0 8px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin: 0 0 12px; }
+.narrow { max-width: 420px; margin: 10vh auto; }
+label { display: block; margin: 10px 0; font-size: .9rem; color: var(--muted); }
+input, select, textarea { display: block; width: 100%; margin-top: 4px; padding: 10px; font: inherit; color: var(--ink);
+  background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+button { font: inherit; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+button.primary { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+button.big { width: 100%; padding: 18px; font-size: 1.15rem; font-weight: 600; }
+button.link { border: 0; background: none; color: var(--brand); padding: 6px 0; display: block; }
+button:disabled { opacity: .5; cursor: default; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.row > * { flex: 1 1 140px; }
+.muted { color: var(--muted); } .small { font-size: .85rem; } .mono { font-family: ui-monospace, monospace; word-break: break-all; }
+.ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.tile { display: block; text-decoration: none; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-height: 96px; }
+.tile strong { display: block; font-size: 1.05rem; margin-bottom: 4px; }
+.tile.off { opacity: .55; pointer-events: none; }
+.list { list-style: none; margin: 0; padding: 0; }
+.list li { padding: 10px 0; border-top: 1px solid var(--line); }
+.list li:first-child { border-top: 0; }
+.pill { display: inline-block; font-size: .8rem; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); }
+.topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+.tabs { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: var(--card); border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom); }
+.tabs button { flex: 1; border: 0; border-radius: 0; padding: 14px 4px; background: none; }
+.tabs button.on { color: var(--brand); font-weight: 600; }
+.subtabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+.subtabs button.on { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+.qr { width: 200px; height: 200px; background: #fff; padding: 8px; border-radius: 8px; }
+.toast { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); padding: 10px 16px; border-radius: 8px;
+  background: var(--ink); color: var(--bg); max-width: 90vw; z-index: 10; }
+.toast.err { background: var(--bad); color: #fff; }
+table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+th, td { text-align: left; padding: 8px 6px; border-top: 1px solid var(--line); vertical-align: top; }
+dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); width: min(560px, 94vw); }
+dialog::backdrop { background: rgba(0,0,0,.35); }
+.actions { flex: 0 0 auto; } .actions > * { flex: 0 0 auto; }

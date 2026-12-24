@@ -40,7 +40,7 @@ async function render(me: Whoami) {
     h('div', { class: 'secttl' }, t('yourApps')),
     h('div', { class: 'mods' },
       a.admin || a.portal === 'grc' ? mod(CONFIG.egrcUrl, 'GRC', t('tileEgrc'), t('tileEgrcSub')) : null,
-      a.admin || a.assets ? mod('./assets/', 'AS', t('tileAssets'), t('tileAssetsSub')) : null,
+      mod('./assets/', 'AS', t('tileAssets'), t('tileAssetsSub')),
       a.admin ? mod('./admin/', 'AD', t('tileAdmin'), t('tileAdminSub')) : null,
       mod('#', 'EP', t('tileEmp'), `${t('tileEmpSub')} · ${t('tileSoon')}`, true),
       mod('#', 'IT', t('tileIt'), t('tileSoon'), true),

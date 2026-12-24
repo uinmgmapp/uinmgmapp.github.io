@@ -462,14 +462,12 @@ async function showIdCard() {
   dlg.append(h('div', { class: 'idcard' },
     h('div', { class: 'idtop' }, h('div', { class: 'seal' }, 'UIN'), h('div', null, h('b', null, t('platform')), h('small', null, t('fIdCard')))),
     photo ? h('img', { class: 'idphoto', src: photo, alt: name }) : h('div', { class: 'idphoto' }, initials),
+    bar ? h('div', { class: 'idbar' }, bar, h('div', { class: 'mono xs' }, empNo)) : null,
     h('div', { class: 'idname' }, name),
     p?.full_name_th ? h('div', { class: 'idname-th' }, p.full_name_th) : null,
     h('div', { class: 'idpos' }, p?.position ?? e.position ?? ''),
-    h('div', { class: 'idrows' },
-      h('div', null, h('label', null, t('empNo')), h('b', { class: 'mono' }, p?.employee_no ?? e.employee_no ?? '—')),
-      h('div', null, h('label', null, t('unitL')), h('b', null, p?.unit || '—'))),
-    bar ? h('div', { class: 'idbar' }, bar, h('div', { class: 'mono xs' }, empNo)) : null,
-    h('div', { class: 'idfoot' }, photo ? '' : t('fIdMock'))),
+    photo ? null : h('div', { class: 'idfoot' }, t('fIdMock')),
+    h('div', { class: 'idunit' }, p?.unit || '—')),
     h('button', { class: 'btn', onclick: close }, t('close')));
   dlg.addEventListener('click', (ev) => { if (ev.target === dlg) close(); });
   document.body.appendChild(dlg);

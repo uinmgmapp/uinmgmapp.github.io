@@ -252,8 +252,10 @@ dialog.sheet .ft{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px
 .idrows{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-self:stretch;margin:16px 16px 0;padding-top:12px;border-top:1px solid #e3e8ea}
 .idrows label{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:#6b7a81}
 .idrows b{font-size:14px}
-.idfoot{margin-top:auto;padding:6px 10px 10px;font-size:10.5px;color:#8a979d}
+.idfoot{padding:8px 10px 0;font-size:10.5px;color:#8a979d}
+.idunit{margin-top:auto;align-self:stretch;margin-bottom:-4px;padding:12px 14px;background:linear-gradient(135deg,#0e8a7b,#0b5c54);color:#fff;font-size:14px;font-weight:600}
+.idcard .idpos{margin-bottom:14px}
 img.idphoto{object-fit:cover;display:block}
-.idbar{align-self:stretch;margin:12px 22px 0;color:#14222a}
-.idbar svg.barcode{display:block;width:100%;height:46px;fill:#000}
+.idbar{align-self:stretch;margin:0 30px 12px;color:#14222a}
+.idbar svg.barcode{display:block;width:100%;height:40px;fill:#000}
 .idbar .xs{margin-top:3px;letter-spacing:.15em}

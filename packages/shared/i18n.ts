@@ -72,6 +72,13 @@ const en = {
   wo_open: 'Open', wo_in_progress: 'In progress', wo_on_hold: 'On hold', wo_done: 'Waiting for check', wo_closed: 'Closed', wo_cancelled: 'Cancelled',
   inc_reported: 'Reported', inc_acknowledged: 'Acknowledged', inc_closed: 'Closed', jobsDue: 'Jobs due today', kind_pm: 'PM', kind_corrective: 'Repair', kind_inspection: 'Inspection',
   photoWaiting: 'photo waiting to send', openJobsHere: 'Open jobs on this asset', location: 'Location',
+  assets: 'Assets', plans: 'PM plans', jobs: 'Jobs', checklists: 'Checklists', make: 'Make', model: 'Model', serialNo: 'Serial number',
+  installedOn: 'Installed', criticality: 'Criticality', notes: 'Notes', qrLabel: 'QR label', print: 'Print',
+  every: 'Every', unitDay: 'days', unitWeek: 'weeks', unitMonth: 'months', unitYear: 'years', nextDue: 'Next due', leadDays: 'Make the job this many days early',
+  assignee: 'Assigned to', runPm: 'Make due PM jobs now', pmMade: 'PM jobs made', newJob: 'New job', cancelJob: 'Cancel job', cancelWhy: 'Why cancel this job?',
+  items: 'Items', addItem: 'Add item', itemLabel: 'Item', itemKind: 'Answer', required: 'Required', options: 'Choices (comma separated)', unitOfMeasure: 'Unit',
+  kCheck: 'OK / Not OK', kNumber: 'Number', kText: 'Text', kChoice: 'Choice', critLow: 'Low', critMedium: 'Medium', critHigh: 'High',
+  aActive: 'In use', aOut: 'Out of service', aRetired: 'Retired', kind: 'Kind', allOpen: 'Open', recentClosed: 'Closed in the last 30 days',
 };
 type Dict = typeof en;
 const th: Dict = {
@@ -148,6 +155,13 @@ const th: Dict = {
   wo_open: 'เปิด', wo_in_progress: 'กำลังทำ', wo_on_hold: 'พักไว้', wo_done: 'รอตรวจ', wo_closed: 'ปิดแล้ว', wo_cancelled: 'ยกเลิก',
   inc_reported: 'รายงานแล้ว', inc_acknowledged: 'รับทราบแล้ว', inc_closed: 'ปิดแล้ว', jobsDue: 'งานที่ครบกำหนดวันนี้', kind_pm: 'บำรุงรักษา', kind_corrective: 'ซ่อม', kind_inspection: 'ตรวจ',
   photoWaiting: 'รูปรอส่ง', openJobsHere: 'งานที่เปิดอยู่ของทรัพย์สินนี้', location: 'ตำแหน่ง',
+  assets: 'ทรัพย์สิน', plans: 'แผนบำรุงรักษา', jobs: 'งาน', checklists: 'รายการตรวจ', make: 'ยี่ห้อ', model: 'รุ่น', serialNo: 'หมายเลขเครื่อง',
+  installedOn: 'วันที่ติดตั้ง', criticality: 'ความสำคัญ', notes: 'หมายเหตุ', qrLabel: 'ป้าย QR', print: 'พิมพ์',
+  every: 'ทุก', unitDay: 'วัน', unitWeek: 'สัปดาห์', unitMonth: 'เดือน', unitYear: 'ปี', nextDue: 'ครบกำหนดครั้งถัดไป', leadDays: 'สร้างงานล่วงหน้ากี่วัน',
+  assignee: 'ผู้รับผิดชอบ', runPm: 'สร้างงานบำรุงรักษาที่ถึงกำหนดตอนนี้', pmMade: 'สร้างงานบำรุงรักษาแล้ว', newJob: 'งานใหม่', cancelJob: 'ยกเลิกงาน', cancelWhy: 'ยกเลิกงานนี้เพราะอะไร',
+  items: 'รายการ', addItem: 'เพิ่มรายการ', itemLabel: 'รายการ', itemKind: 'คำตอบ', required: 'บังคับ', options: 'ตัวเลือก (คั่นด้วยจุลภาค)', unitOfMeasure: 'หน่วย',
+  kCheck: 'ปกติ / ผิดปกติ', kNumber: 'ตัวเลข', kText: 'ข้อความ', kChoice: 'ตัวเลือก', critLow: 'ต่ำ', critMedium: 'ปานกลาง', critHigh: 'สูง',
+  aActive: 'ใช้งาน', aOut: 'ใช้งานไม่ได้', aRetired: 'ปลดระวาง', kind: 'ประเภทงาน', allOpen: 'เปิดอยู่', recentClosed: 'ปิดใน 30 วันที่ผ่านมา',
 };
 
 export type Key = keyof Dict;

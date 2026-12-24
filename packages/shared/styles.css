@@ -202,3 +202,17 @@ dialog.sheet .ft{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px
 .chkline{flex-direction:row!important;align-items:center;gap:8px;font-size:13px}
 .scanv{width:100%;border-radius:8px;background:#000;aspect-ratio:3/4;object-fit:cover}
 .fl.grow{flex:1}
+
+/* admin: checklist items and QR labels */
+.items{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.itemrow{display:grid;grid-template-columns:2fr 2fr 1.2fr 1fr 2fr auto auto;gap:6px;align-items:center}
+.itemrow input,.itemrow select{padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel);min-width:0}
+@media (max-width:760px){.itemrow{grid-template-columns:1fr 1fr}}
+.qrlabel{display:inline-flex;flex-direction:column;align-items:center;gap:2px;padding:10px;border:1px dashed var(--line);border-radius:8px;text-align:center}
+.qrlabel img{width:160px;height:160px}
+.print-only{display:none}
+@media print{
+  body.printing-label>*:not(.print-only){display:none!important}
+  body.printing-label .print-only{display:inline-flex!important;border:1px solid #000;color:#000;margin:10mm}
+  body.printing-label dialog{display:none!important}
+}

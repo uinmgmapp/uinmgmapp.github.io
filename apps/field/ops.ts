@@ -133,20 +133,25 @@ function sentPhotos(entity: string, id: string) {
 }
 
 // ---------- Today: quick actions, jobs due, daily log ----------
+/** Jobs due today or late, for Home. */
 export async function todayExtras(ctx: Ctx) {
   const today = todayIso();
   const mine = (await jobs()).filter((j) => j.assignee_id === ctx.me.employee!.id && ['open', 'in_progress', 'on_hold'].includes(j.status)
     && j.due_on && j.due_on <= today);
+  return mine.length ? [card(t('jobsDue'), h('ul', { class: 'list' }, mine.map((j) => jobLine(ctx, j))), { flush: true })] : [];
+}
+
+/** Report a fault, an incident or a log entry, and the site's daily log, for Work. */
+export async function reportExtras(ctx: Ctx) {
   const log = (await cache.get<LogEntry[]>('log')) ?? [];
   return [
     h('div', { class: 'qa' },
       h('button', { class: 'btn', onclick: () => ctx.go({ kind: 'fault' }) }, '🔧 ', t('reportFault')),
       h('button', { class: 'btn', onclick: () => ctx.go({ kind: 'incident' }) }, '⚠️ ', t('reportIncident')),
       h('button', { class: 'btn', onclick: () => ctx.go({ kind: 'log' }) }, '📝 ', t('addLog'))),
-    mine.length ? card(t('jobsDue'), h('ul', { class: 'list' }, mine.map((j) => jobLine(ctx, j))), { flush: true }) : null,
-    log.length ? card(t('dailyLog'), h('ul', { class: 'list' }, log.slice(0, 10).map((l) => h('li', null,
+    card(t('dailyLog'), log.length ? h('ul', { class: 'list' }, log.slice(0, 20).map((l) => h('li', null,
       h('div', { class: 'grow' }, h('div', { class: 'sm' }, l.body),
-        h('div', { class: 'xs mut' }, [time(l.device_time), l.employee_name, l.site_name, t(({ note: 'kNote', handover: 'kHandover', patrol: 'kPatrol', reading: 'kReading' } as Record<string, Key>)[l.kind] ?? 'kNote')].filter(Boolean).join(' · ')))))), { flush: true }) : null,
+        h('div', { class: 'xs mut' }, [time(l.device_time), l.employee_name, l.site_name, t(({ note: 'kNote', handover: 'kHandover', patrol: 'kPatrol', reading: 'kReading' } as Record<string, Key>)[l.kind] ?? 'kNote')].filter(Boolean).join(' · ')))))) : h('div', { class: 'empty' }, t('nothing')), { flush: true }),
   ];
 }
 

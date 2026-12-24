@@ -217,3 +217,20 @@ dialog.sheet .ft{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px
   body.printing-label .print-only{display:inline-flex!important;border:1px solid #000;color:#000;margin:10mm}
   body.printing-label dialog{display:none!important}
 }
+
+/* field app: iOS-style tab bar with icons */
+.tabs.ios{background:color-mix(in srgb,var(--panel) 82%,transparent);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--line)}
+.tabs.ios button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px 5px;border-top:0;font-size:10.5px;font-weight:500}
+.tabs.ios button.on{border-top:0;color:var(--acc)}
+.tabs.ios .ti{position:relative;display:block;line-height:0}
+.tabs.ios .ti svg.ic{width:25px;height:25px;stroke-width:1.6}
+.tabs.ios button.on .ti svg.ic{stroke-width:2.1}
+.tabs.ios .badge{position:absolute;top:-4px;right:-10px;min-width:17px;height:17px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;font:600 10.5px/17px var(--f-sans);text-align:center}
+.seg{display:flex;gap:2px;padding:2px;margin:0 0 12px;border-radius:9px;background:var(--line)}
+.seg button{flex:1;border:0;border-radius:7px;background:none;padding:7px 4px;font:inherit;font-size:13px;color:var(--ink);cursor:pointer}
+.seg button.on{background:var(--panel);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.balgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.bal{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:9px 11px}
+.bal .v{font:500 21px/1.15 var(--f-mono)}.bal .l{font-size:12px;color:var(--mut)}.bal .s{font-size:11px;color:var(--mut);margin-top:3px}
+.prof{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.prof .av{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--acc-soft);color:var(--acc-ink);font:600 16px var(--f-sans)}

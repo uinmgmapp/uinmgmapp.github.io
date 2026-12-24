@@ -3,23 +3,33 @@ import '../../packages/shared/styles.css';
 import { sb, whoami, errText, isNetworkError, type Whoami } from '../../packages/shared/supabase';
 import { requireSession, ensureMfa, signOut, notice, passkeysAvailable, savePasskey, aal } from '../../packages/shared/auth';
 import { card } from '../../packages/shared/shell';
+import { icon } from '../../packages/shared/icons';
 import { isPhone } from '../../packages/shared/device';
 import { h, mount, toast, fmtDateTime, fmtDate, todayIso } from '../../packages/shared/ui';
 import { t, toggleLang, lang, type Key } from '../../packages/shared/i18n';
 import { CONFIG } from '../../packages/shared/config';
 import { outbox, cache, type OutboxItem } from './store';
 import { relock, canLock } from './lock';
-import { type Sub, type Ctx, downloadOps, todayExtras, workView, jobView, assetView, faultForm, incidentForm, logForm, teamExtras, assetCodeFrom } from './ops';
+import { type Sub, type Ctx, downloadOps, todayExtras, reportExtras, workView, jobView, assetView, faultForm, incidentForm, logForm, teamExtras, assetCodeFrom } from './ops';
 
 type Punch = { id: string; employee_id: string; employee_name?: string; kind: 'in' | 'out'; site_name?: string | null; method: string;
   distance_m: number | null; inside_fence: boolean; device_time: string; offline: boolean; voided: boolean; void_reason?: string | null };
 type Leave = { id: string; employee_id: string; employee_name?: string; leave_type: string; start_date: string; end_date: string;
-  part: string; days: number; reason: string | null; status: string; decision_note?: string | null };
+  part: string; days: number; reason: string | null; status: string; decision_note?: string | null; decided_at?: string | null };
 type LeaveType = { code: string; name: string; name_th: string | null; sensitive: boolean };
+type Bal = { leave_type: string; name: string; name_th: string | null; allowance: number; used: number; pending: number; remaining: number };
+type MyAsset = { id: string; code: string; name: string; name_th: string | null; asset_type: string | null; group_name: string; serial_no: string | null };
+type Profile = { employee_no: string | null; full_name: string; full_name_th: string | null; nickname: string | null; email: string; phone: string | null;
+  position: string | null; joined_on: string | null; employment_type: string | null; unit: string; site: string; supervisor: string };
+type Dev = { session_id: string; kind: string; label: string | null; signed_in: string; last_seen: string; this_device: boolean };
 
 const root = document.getElementById('app')!;
 const TOKEN_KEY = `sb-${new URL(CONFIG.supabaseUrl).hostname.split('.')[0]}-auth-token`;
-let view: 'home' | 'work' | 'leave' | 'team' | 'more' = 'home';
+type View = 'home' | 'self' | 'work' | 'more';
+let view: View = 'home';
+// Work is a set of small apps; which ones show depends on the person's role
+type WorkApp = 'jobs' | 'report' | 'team';
+let workApp: WorkApp = 'jobs';
 // a screen opened on top of a tab: a job, an asset, or a report form
 let sub: Sub | null = location.hash.includes('asset=') ? { kind: 'asset', code: assetCodeFrom(location.hash) } : null;
 if (sub) { view = 'work'; history.replaceState(null, '', location.pathname); }
@@ -162,8 +172,37 @@ async function refresh() {
   if (!punches.error) await cache.set('punches', punches.data);
   if (!sites.error) await cache.set('sites', sites.data);
   await downloadOps(w).catch((e) => console.warn(e));
+  await refreshSelf(w).catch((e) => console.warn(e));
   const st = await sb.rpc('field_settings');
   if (!st.error && st.data) { await cache.set('settings', st.data); relockMin = Number((st.data as Record<string, unknown>)['field.relock_minutes'] ?? 5); }
+}
+
+/** What Self, Home's notices and More show: balance, assets held, handovers, team requests, profile. */
+async function refreshSelf(w: Whoami) {
+  const id = w.employee!.id;
+  const isSup = w.access.field === 'supervisor' || w.access.admin || w.reports > 0;
+  const [bal, as, ho, tl, emp, sup] = await Promise.all([
+    sb.rpc('leave_balance', { p_employee: null, p_year: null }),
+    sb.from('assets').select('id, code, name, name_th, asset_type, group_name, serial_no').eq('assigned_to', id).neq('status', 'retired').order('code'),
+    sb.from('asset_handovers').select('id', { count: 'exact', head: true }).eq('to_id', id).eq('status', 'pending'),
+    isSup ? sb.from('leave_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending').neq('employee_id', id) : Promise.resolve({ count: 0, error: null }),
+    sb.from('employees').select('*').eq('id', id).maybeSingle(),
+    sb.rpc('my_supervisor'),
+  ]);
+  if (!bal.error) await cache.set('balance', bal.data);
+  if (!as.error) await cache.set('myassets', as.data);
+  await cache.set('counts', { handovers: ho.count ?? 0, team: tl.count ?? 0 });
+  const e = emp.data as Record<string, string | null> | null;
+  if (e) {
+    const [u, st] = await Promise.all([
+      e.unit_id ? sb.from('units').select('name').eq('id', e.unit_id).maybeSingle() : Promise.resolve({ data: null }),
+      e.site_id ? sb.from('sites').select('name').eq('id', e.site_id).maybeSingle() : Promise.resolve({ data: null }),
+    ]);
+    const prof: Profile = { employee_no: e.employee_no, full_name: e.full_name ?? '', full_name_th: e.full_name_th, nickname: e.nickname, email: e.email ?? '',
+      phone: e.phone, position: e.position, joined_on: e.joined_on, employment_type: e.employment_type,
+      unit: (u.data as { name?: string } | null)?.name ?? '', site: (st.data as { name?: string } | null)?.name ?? '', supervisor: (sup.data as string | null) ?? '' };
+    await cache.set('profile', prof);
+  }
 }
 
 // ---------- location ----------
@@ -175,18 +214,27 @@ function locate(): Promise<GeolocationPosition | null> {
 }
 
 // ---------- views ----------
+const isSup = () => me!.access.field === 'supervisor' || me!.access.admin || me!.reports > 0;
+
 async function render() {
   if (locked) return;
   pending = (await outbox.all()).filter((p) => p.user_id === me!.user_id);
-  const isSup = me!.access.field === 'supervisor' || me!.access.admin || me!.reports > 0;
-  const tabBtn = (k: typeof view, label: string) => h('button', { class: view === k && !sub ? 'on' : '', onclick: () => { view = k; sub = null; render(); } }, label);
+  const counts = (await cache.get<{ handovers: number; team: number }>('counts')) ?? { handovers: 0, team: 0 };
+  const failed = pending.filter((p) => p.error).length;
+  const tabBtn = (k: View, ic: string, label: string, badge = 0) => h('button', { class: view === k && !sub ? 'on' : '', 'aria-label': label,
+    onclick: () => { view = k; sub = null; window.scrollTo(0, 0); render(); } },
+    h('span', { class: 'ti' }, icon(ic), badge ? h('span', { class: 'badge' }, badge > 9 ? '9+' : badge) : null), h('span', { class: 'tl' }, label));
   const c = ctx();
   const body = sub ? (sub.kind === 'job' ? await jobView(c, sub.id) : sub.kind === 'asset' ? await assetView(c, sub.code)
       : sub.kind === 'fault' ? await faultForm(c, sub.asset) : sub.kind === 'incident' ? await incidentForm(c, sub.asset) : await logForm(c))
-    : view === 'home' ? await homeView() : view === 'work' ? await workView(c) : view === 'leave' ? await leaveView() : view === 'team' ? await teamView() : await moreView();
+    : view === 'home' ? await homeView() : view === 'self' ? await selfView() : view === 'work' ? await workTab(c) : await moreView();
   root.className = 'field';
   mount(root, topBar(), h('div', { class: 'fview' }, syncBar(), body),
-    h('nav', { class: 'tabs' }, tabBtn('home', t('home')), tabBtn('work', t('work')), tabBtn('leave', t('leave')), isSup ? tabBtn('team', t('team')) : null, tabBtn('more', t('more'))));
+    h('nav', { class: 'tabs ios' },
+      tabBtn('home', 'home', t('home'), failed),
+      tabBtn('self', 'user', t('fSelf'), counts.handovers),
+      tabBtn('work', 'briefcase', t('work'), counts.team),
+      tabBtn('more', 'gear', t('more'))));
 }
 
 function topBar() {
@@ -257,8 +305,9 @@ async function homeView() {
       h('div', { class: 'punch' }, b('in'), b('out')),
       h('div', { class: 'fl' }, h('label', null, t('siteCode')), code), msg,
     ]),
+    await noticesCard(),
     ...(await todayExtras(ctx())),
-    card(t('home'), todays.length ? h('ul', { class: 'list' }, todays.map((r) => punchLine(r))) : h('div', { class: 'empty' }, t('noPunch')), { flush: true }),
+    card(t('fToday'), todays.length ? h('ul', { class: 'list' }, todays.map((r) => punchLine(r))) : h('div', { class: 'empty' }, t('noPunch')), { flush: true }),
     failedList());
 }
 
@@ -284,6 +333,8 @@ function failedList() {
     h('button', { class: 'btn sm d', onclick: async () => { await outbox.remove(p.id); render(); } }, t('discard'))))), { flush: true });
 }
 
+const statusPill = (s: string) => h('span', { class: `pill ${s === 'approved' ? 'grn' : s === 'rejected' ? 'red' : s === 'pending' ? 'amb' : ''}` }, t(s as Key));
+
 async function leaveView() {
   const types = (await cache.get<LeaveType[]>('leave_types')) ?? [];
   const mine = (await cache.get<Leave[]>('leave')) ?? [];
@@ -298,7 +349,6 @@ async function leaveView() {
   type.addEventListener('change', syncNote); syncNote();
   part.addEventListener('change', () => { if (part.value !== 'full') to.value = from.value; });
   const waiting = pending.filter((p) => p.kind === 'leave');
-  const statusPill = (s: string) => h('span', { class: `pill ${s === 'approved' ? 'grn' : s === 'rejected' ? 'red' : s === 'pending' ? 'amb' : ''}` }, t(s as Key));
 
   const form = h('form', {
     onsubmit: async (e: Event) => {
@@ -391,6 +441,58 @@ async function teamView() {
     ...(await teamExtras(ctx())));
 }
 
+/** Alerts and notifications on Home: things that changed for you or wait on you. */
+async function noticesCard() {
+  const counts = (await cache.get<{ handovers: number; team: number }>('counts')) ?? { handovers: 0, team: 0 };
+  const since = new Date(Date.now() - 14 * 864e5).toISOString();
+  const decided = ((await cache.get<Leave[]>('leave')) ?? []).filter((r) => (r.status === 'approved' || r.status === 'rejected') && r.decided_at && r.decided_at >= since);
+  const items: Node[] = [];
+  if (counts.team) items.push(h('li', { class: 'r', onclick: () => { view = 'work'; workApp = 'team'; render(); } },
+    h('div', { class: 'grow' }, `${t('fTeamLeave')} (${counts.team})`), h('span', { class: 'pill amb' }, t('fForYou'))));
+  if (counts.handovers) items.push(h('li', null, h('div', { class: 'grow' }, `${t('kToAccept')} (${counts.handovers})`),
+    h('a', { class: 'btn sm', href: '../assets/#mine' }, t('wOpenAssets'))));
+  decided.slice(0, 5).forEach((r) => items.push(h('li', null,
+    h('div', { class: 'grow' }, h('div', { class: 'sm' }, `${t('leave')} ${fmtDate(r.start_date, lang)}${r.end_date !== r.start_date ? ' → ' + fmtDate(r.end_date, lang) : ''}`),
+      r.decision_note ? h('div', { class: 'xs mut' }, r.decision_note) : null),
+    statusPill(r.status))));
+  return card(t('fNotices'), items.length ? h('ul', { class: 'list' }, items) : h('div', { class: 'empty' }, t('wNothing')), { flush: true });
+}
+
+// ---------- self: my leave, assets, attendance, training ----------
+async function selfView() {
+  const bal = (await cache.get<Bal[]>('balance')) ?? [];
+  const mine = (await cache.get<MyAsset[]>('myassets')) ?? [];
+  const sent = ((await cache.get<Punch[]>('punches')) ?? []).filter((p) => !p.voided);
+  const byDay = new Map<string, Punch[]>();
+  sent.forEach((p) => { const d = new Date(p.device_time).toLocaleDateString('en-CA'); byDay.set(d, [...(byDay.get(d) ?? []), p]); });
+  const hm = (iso: string) => new Date(iso).toLocaleTimeString(lang === 'th' ? 'th-TH' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+  return h('div', null,
+    bal.length ? card(t('fBalance'), h('div', { class: 'balgrid' }, bal.map((b) => h('div', { class: 'bal' },
+      h('div', { class: 'v' }, b.remaining), h('div', { class: 'l' }, lang === 'th' && b.name_th ? b.name_th : b.name),
+      h('div', { class: 's' }, `${b.used}/${b.allowance}${b.pending ? ` · ${b.pending} ${t('waiting')}` : ''}`))))) : null,
+    await leaveView(),
+    card(`${t('kHeld')} (${mine.length})`, mine.length ? h('ul', { class: 'list' }, mine.map((a) => h('li', { class: 'r', onclick: () => ctx().go({ kind: 'asset', code: a.code.toUpperCase() }) },
+      h('div', { class: 'grow' }, h('div', null, h('span', { class: 'ref' }, a.code), ' ', lang === 'th' && a.name_th ? a.name_th : a.name),
+        h('div', { class: 'xs mut' }, [a.group_name, a.asset_type, a.serial_no].filter(Boolean).join(' · ')))))) : h('div', { class: 'empty' }, t('wNothing')), { flush: true }),
+    card(t('fAttendance'), byDay.size ? h('ul', { class: 'list' }, [...byDay.entries()].slice(0, 14).map(([d, ps]) => {
+      const ins = ps.filter((p) => p.kind === 'in').map((p) => p.device_time).sort();
+      const outs = ps.filter((p) => p.kind === 'out').map((p) => p.device_time).sort();
+      return h('li', null, h('div', { class: 'grow' }, fmtDate(d, lang)),
+        h('span', { class: 'mono sm' }, `${ins[0] ? hm(ins[0]) : '—'} → ${outs.length ? hm(outs[outs.length - 1]) : '—'}`));
+    })) : h('div', { class: 'empty' }, t('noPunch')), { flush: true }),
+    card(t('fTraining'), h('div', { class: 'mut sm' }, t('fTrainingSoon'))),
+    h('a', { class: 'btn', href: '../employee/' }, t('tileEmp')));
+}
+
+// ---------- work: small apps that depend on the person's role ----------
+async function workTab(c: Ctx) {
+  const apps: [WorkApp, string][] = [['jobs', t('fJobs')], ['report', t('fReport')], ...(isSup() ? [['team', t('team')] as [WorkApp, string]] : [])];
+  if (!apps.some(([k]) => k === workApp)) workApp = 'jobs';
+  const seg = h('div', { class: 'seg' }, apps.map(([k, l]) => h('button', { class: workApp === k ? 'on' : '', onclick: () => { workApp = k; render(); } }, l)));
+  const body = workApp === 'jobs' ? await workView(c) : workApp === 'report' ? h('div', null, ...(await reportExtras(c))) : await teamView();
+  return h('div', null, seg, body);
+}
+
 async function addPasskey() {
   if (await needsStepUp() && !(await ensureMfa(root, () => render()))) return;
   const err = await savePasskey();
@@ -424,26 +526,65 @@ async function passkeysCard() {
 }
 
 async function moreView() {
+  const p = await cache.get<Profile>('profile');
+  const e = me!.employee!;
+  const row = (l: string, v: unknown) => (v ? h('div', { class: 'fl' }, h('label', null, l), h('div', null, String(v))) : null);
+  const lvl = navigator.onLine ? await aal() : null;
+  const theme = localStorage.getItem('egrc-theme') ?? '';
+  const setTheme = (v: string) => {
+    if (v) { localStorage.setItem('egrc-theme', v); document.documentElement.dataset.theme = v; }
+    else { localStorage.removeItem('egrc-theme'); delete document.documentElement.dataset.theme; }
+    render();
+  };
   return h('div', null,
-    card(t('profile'), [
-      h('div', { class: 'b' }, me!.employee!.full_name),
-      h('div', { class: 'mut sm' }, me!.employee!.email),
+    card(t('yourDetails'), [
+      h('div', { class: 'prof' }, h('div', { class: 'av' }, (p?.full_name ?? e.full_name).split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase()),
+        h('div', null, h('div', { class: 'b' }, p?.full_name ?? e.full_name, p?.nickname ? ` (${p.nickname})` : ''), h('div', { class: 'mut sm' }, p?.position ?? e.position ?? ''))),
+      h('div', { class: 'fg' },
+        row(t('name') + ' (TH)', p?.full_name_th), row(t('email'), p?.email ?? e.email), row(t('phone'), p?.phone), row(t('empNo'), p?.employee_no ?? e.employee_no),
+        row(t('unitL'), p?.unit), row(t('fSupervisor'), p?.supervisor), row(t('fHomeSite'), p?.site), row(t('fJoined'), p?.joined_on ? fmtDate(p.joined_on, lang) : null)),
+      h('div', { class: 'fl full' }, h('label', null, t('access')),
+        h('div', { class: 'row' }, Object.entries(me!.access).map(([k, r]) => h('span', { class: 'pill acc' }, `${k} · ${r}`)))),
+      h('div', { class: 'xs mut' }, t('fChangeInPortal')),
     ]),
+    navigator.onLine ? card(t('signInSec'), [
+      h('div', { class: 'row' }, lvl?.current === 'aal2' ? h('span', { class: 'pill grn' }, t('mfaOn')) : h('span', { class: 'pill' }, t('fMfaOff'))),
+    ]) : null,
     await passkeysCard(),
+    await devicesCard(),
+    card(t('fSettings'), [
+      h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => { toggleLang(); render(); } }, t('language'))),
+      h('div', { class: 'row' }, h('span', { class: 'mut sm' }, t('theme') + ':'),
+        ...[['', t('themeDevice')], ['light', t('themeLight')], ['dark', t('themeDark')]].map(([v, l]) =>
+          h('button', { class: `btn sm ${theme === v ? 'p' : ''}`, onclick: () => setTheme(v) }, l))),
+    ]),
     card(null, h('div', { class: 'row' },
-      h('button', { class: 'btn', onclick: () => { toggleLang(); render(); } }, t('language')),
       h('button', {
         class: 'btn d',
         onclick: async () => {
-          const mine = (await outbox.all()).filter((p) => p.user_id === me!.user_id);
-          const waiting = mine.filter((p) => !p.error).length;
+          const mine = (await outbox.all()).filter((x) => x.user_id === me!.user_id);
+          const waiting = mine.filter((x) => !x.error).length;
           if (waiting && !confirm(`${waiting} ${t('waiting')}. ${t('signOut')}?`)) return;
-          for (const p of mine) await outbox.remove(p.id);
+          for (const x of mine) await outbox.remove(x.id);
           await cache.clear();
           await signOut();
         },
       }, t('signOut')))),
     h('div', { class: 'banner info sm' }, t('install')));
+}
+
+async function devicesCard() {
+  if (!navigator.onLine) return null;
+  const { data } = await sb.rpc('device_list');
+  const list = (data ?? []) as Dev[];
+  return card(t('devices'), list.length ? h('ul', { class: 'list' }, list.map((d) => h('li', null,
+    h('div', { class: 'grow' }, h('div', null, d.label || '—', ' ', d.this_device ? h('span', { class: 'pill grn' }, t('thisDevice')) : null),
+      h('div', { class: 'xs mut' }, `${d.kind === 'field' ? t('fieldApp') : t('webApp')} · ${t('lastSeen')} ${fmtDateTime(d.last_seen, lang)}`)),
+    d.this_device ? null : h('button', { class: 'btn sm d', onclick: async () => {
+      const { error } = await sb.rpc('device_signout', { p_session: d.session_id });
+      if (error) toast(errText(error), 'err'); else toast(t('saved'));
+      render();
+    } }, t('signOutDevice'))))) : h('div', { class: 'mut sm' }, t('noDevices')), { flush: true });
 }
 
 start().catch((e) => mount(root, h('div', { class: 'auth' }, h('div', { class: 'box' }, errText(e), h('button', { class: 'go', onclick: () => location.reload() }, t('retry'))))));

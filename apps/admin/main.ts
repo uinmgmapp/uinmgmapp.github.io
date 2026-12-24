@@ -2,7 +2,7 @@ import '../../packages/shared/fonts';
 import '../../packages/shared/styles.css';
 import { sb, whoami, errText, type Whoami } from '../../packages/shared/supabase';
 import { requireSession, ensureMfa, notice } from '../../packages/shared/auth';
-import { h, mount, toast } from '../../packages/shared/ui';
+import { h, mount, toast, fmtDateTime } from '../../packages/shared/ui';
 import { t, lang } from '../../packages/shared/i18n';
 import { shell, card, field, sheet } from '../../packages/shared/shell';
 import { navGroups } from '../../packages/shared/nav';
@@ -22,7 +22,7 @@ const SITE_STATUS: [string, 'stActive' | 'stPlanned' | 'stRenovation' | 'stClose
 
 const root = document.getElementById('app')!;
 let me: Whoami;
-const TABS = ['employees', 'units', 'sites', 'plans', 'jobs', 'fieldapp'] as const;
+const TABS = ['employees', 'units', 'sites', 'plans', 'jobs', 'fieldapp', 'devices'] as const;
 let tab: typeof TABS[number] = (TABS as readonly string[]).includes(location.hash.slice(1)) ? location.hash.slice(1) as typeof TABS[number] : 'employees';
 let units: Unit[] = [], emps: Emp[] = [], access: Acc[] = [], sites: Site[] = [];
 type Asset = { id: string; code: string; name: string; name_th: string | null; category: string; site_id: string | null; site_name: string | null;
@@ -87,14 +87,14 @@ async function rpc(fn: string, args: Record<string, unknown>) {
 function render() {
   const addBtn = h('button', { class: 'btn p', onclick: () => (tab === 'employees' ? editEmployee() : tab === 'units' ? editUnit() : tab === 'sites' ? editSite()
     : tab === 'plans' ? editPlan() : newJob()) }, '+ ' + (tab === 'jobs' ? t('newJob') : t('add')));
-  if (tab === 'fieldapp') addBtn.hidden = true;
+  if (tab === 'fieldapp' || tab === 'devices') addBtn.hidden = true;
   const view = shell({
-    root, active: 'admin', groups: navGroups(me, '../'), title: tab === 'fieldapp' ? t('tileField') : t(tab), crumb: t('admin'), user: me.employee?.email ?? '',
+    root, active: 'admin', groups: navGroups(me, '../'), title: tab === 'fieldapp' ? t('tileField') : tab === 'devices' ? t('devices') : t(tab), crumb: t('admin'), user: me.employee?.email ?? '',
     acts: [addBtn], onLang: render, tab,
-    tabs: TABS.map((k) => ({ key: k, label: k === 'fieldapp' ? t('tileField') : t(k), onclick: () => { tab = k; history.replaceState(null, '', '#' + k); render(); } })),
+    tabs: TABS.map((k) => ({ key: k, label: k === 'fieldapp' ? t('tileField') : k === 'devices' ? t('devices') : t(k), onclick: () => { tab = k; history.replaceState(null, '', '#' + k); render(); } })),
   });
   mount(view, tab === 'employees' ? employeesView() : tab === 'units' ? unitsView() : tab === 'sites' ? sitesView()
-    : tab === 'plans' ? plansView() : tab === 'jobs' ? jobsView() : fieldAppView());
+    : tab === 'plans' ? plansView() : tab === 'jobs' ? jobsView() : tab === 'devices' ? devicesView() : fieldAppView());
 }
 
 // ---------- employees ----------
@@ -467,6 +467,44 @@ function fieldAppView() {
   } },
     h('div', { class: 'fg' }, field(t('relockMinutes'), mins, { help: t('relockHelp') })),
     h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn p' }, t('save')))));
+}
+
+// ---------- devices ----------
+function devTable(list: ADev[], err: unknown) {
+  if (err) return h('div', { class: 'banner bad' }, errText(err));
+  if (!list.length) return h('div', { class: 'empty' }, t('noDevices'));
+  const head = h('tr', null, h('th', null, t('name')), h('th', null, t('devices')), h('th', null, t('signedInAt')), h('th', null, t('lastSeen')), h('th', null, ''));
+  const rows = list.map((d) => {
+    const out = h('button', { class: 'btn sm d', onclick: async () => { await rpc('device_signout', { p_session: d.session_id }); toast(t('saved')); render(); } }, t('signOutDevice'));
+    return h('tr', null,
+      h('td', null, h('div', null, d.full_name ?? '—'), h('div', { class: 'xs mut' }, d.email ?? '')),
+      h('td', null, h('div', null, d.label ?? '—'), h('div', { class: 'xs mut' }, d.kind === 'field' ? t('fieldApp') : t('webApp'))),
+      h('td', null, fmtDateTime(d.signed_in, lang)), h('td', null, fmtDateTime(d.last_seen, lang)), h('td', null, out));
+  });
+  return h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, head), h('tbody', null, rows)));
+}
+
+type ADev = { session_id: string; employee_id: string | null; full_name: string | null; email: string | null; kind: string; label: string | null; signed_in: string; last_seen: string };
+function devicesView() {
+  const box = h('div', null, h('div', { class: 'empty' }, '…'));
+  (async () => {
+    const [{ data: pol }, devs] = await Promise.all([sb.rpc('device_policy'), sb.rpc('admin_devices')]);
+    const p = (pol ?? {}) as { one_web?: boolean; one_field?: boolean; one_total?: boolean };
+    const yn = (v: boolean) => h('select', null, opt('true', t('yes'), v), opt('false', t('no'), !v));
+    const web = yn(p.one_web !== false), fld = yn(p.one_field !== false), tot = yn(Boolean(p.one_total));
+    const list = (devs.data ?? []) as ADev[];
+    mount(box,
+      card(t('devPolicy'), h('form', { onsubmit: async (e: Event) => {
+        e.preventDefault();
+        await rpc('device_policy_save', { p: { one_web: web.value === 'true', one_field: fld.value === 'true', one_total: tot.value === 'true' } });
+        toast(t('saved')); render();
+      } },
+        h('div', { class: 'fg' }, field(t('oneWeb'), web), field(t('oneField'), fld), field(t('oneTotal'), tot)),
+        h('div', { class: 'mut sm' }, t('devPolicyHelp')),
+        h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn p' }, t('save'))))),
+      card(`${t('allDevices')} (${list.length})`, devTable(list, devs.error), { flush: true }));
+  })();
+  return box;
 }
 
 start().catch((e) => mount(root, h('div', { class: 'auth' }, h('div', { class: 'box' }, errText(e), h('button', { class: 'go', onclick: () => location.reload() }, t('retry'))))));

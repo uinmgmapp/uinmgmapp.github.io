@@ -3,6 +3,7 @@ import { h, mount, toast } from './ui';
 import { t, toggleLang } from './i18n';
 import type { Session } from '@supabase/supabase-js';
 import { isPhone } from './device';
+import { deviceGuard, takeEndedNotice } from './devices';
 
 /** Passkeys (Face ID, fingerprint, screen lock) are offered on phones whose browser supports them. */
 export const passkeysAvailable = () => isPhone() && typeof window.PublicKeyCredential === 'function';
@@ -34,13 +35,15 @@ export async function requireSession(root: HTMLElement): Promise<Session> {
   if (session && (fromLink === 'invite' || fromLink === 'recovery')) {
     await setPassword(root);
     history.replaceState(null, '', location.pathname);
+    deviceGuard();
     return session;
   }
-  if (session) return session;
-  return new Promise((resolve) => {
+  if (session) { await deviceGuard(); return session; }
+  const endedHere = takeEndedNotice();
+  const got = await new Promise<Session>((resolve) => {
     const email = h('input', { type: 'email', autocomplete: 'username', required: true });
     const pw = h('input', { type: 'password', autocomplete: 'current-password', required: true });
-    const msg = h('div', { class: 'msg bad' }, linkError || '');
+    const msg = h('div', { class: 'msg bad' }, linkError || (endedHere ? t('endedElsewhere') : ''));
     const go = h('button', { class: 'go', type: 'submit' }, t('signIn'));
     const form = h('form', {
       onsubmit: async (e: Event) => {
@@ -77,6 +80,8 @@ export async function requireSession(root: HTMLElement): Promise<Session> {
       msg);
     email.focus();
   });
+  await deviceGuard();
+  return got;
 }
 
 function setPassword(root: HTMLElement): Promise<void> {

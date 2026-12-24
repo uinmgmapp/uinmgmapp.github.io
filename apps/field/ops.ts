@@ -5,6 +5,7 @@
 import { sb, errText, type Whoami } from '../../packages/shared/supabase';
 import { ensureMfa } from '../../packages/shared/auth';
 import { card } from '../../packages/shared/shell';
+import { scanQr } from '../../packages/shared/qrscan';
 import { h, toast, fmtDate, fmtDateTime, todayIso } from '../../packages/shared/ui';
 import { t, lang, type Key } from '../../packages/shared/i18n';
 import { cache, type OutboxItem } from './store';
@@ -177,31 +178,17 @@ export async function workView(ctx: Ctx) {
     open.length ? card(t('siteJobs'), h('ul', { class: 'list' }, open.map((j) => jobLine(ctx, j))), { flush: true }) : null);
 }
 
-/** Reads an asset QR code with the camera, where the phone's browser can. */
+/** Reads an asset QR code with the camera (works on iPhone and Android). */
 async function scan(ctx: Ctx) {
-  type Detector = { detect: (src: CanvasImageSource) => Promise<{ rawValue: string }[]> };
-  const BD = (window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => Detector }).BarcodeDetector;
-  if (!BD) { toast(t('scanUnsupported'), 'err'); return; }
-  let stream: MediaStream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); }
-  catch (e) { toast(errText(e), 'err'); return; }
-  const video = h('video', { playsinline: true, muted: true, class: 'scanv' });
-  video.srcObject = stream; video.muted = true;
-  const dlg = h('dialog', { class: 'sheet' }, h('div', { class: 'bd' }, video),
-    h('div', { class: 'ft' }, h('button', { class: 'btn', onclick: () => stop() }, t('close'))));
-  let done = false;
-  const stop = () => { done = true; stream.getTracks().forEach((tr) => tr.stop()); dlg.close(); dlg.remove(); };
-  document.body.appendChild(dlg); dlg.showModal();
-  await video.play();
-  const det = new BD({ formats: ['qr_code'] });
-  while (!done) {
-    try {
-      const found = await det.detect(video);
-      if (found.length) { stop(); ctx.go({ kind: 'asset', code: assetCodeFrom(found[0].rawValue) }); return; }
-    } catch { /* frame not ready */ }
-    await new Promise((r) => setTimeout(r, 250));
-  }
+  let raw: string | null;
+  try { raw = await scanQr(t('close')); } catch (e) { toast(cameraErr(e), 'err'); return; }
+  if (raw) ctx.go({ kind: 'asset', code: assetCodeFrom(raw) });
 }
+
+const cameraErr = (e: unknown) => {
+  const n = (e as { name?: string })?.name ?? '';
+  return n === 'NotAllowedError' || n === 'SecurityError' ? t('cameraBlocked') : n === 'NotFoundError' || (e as Error)?.message === 'no-camera' ? t('scanUnsupported') : errText(e);
+};
 
 /** QR codes hold https://…/field/#asset=CODE; a bare code works too. */
 export function assetCodeFrom(raw: string) {

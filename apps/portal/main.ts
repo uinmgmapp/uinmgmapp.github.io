@@ -95,6 +95,7 @@ async function profileView(me: Whoami) {
         : h('button', { class: 'btn sm', onclick: async () => { if (await ensureMfa(root, () => render(me))) render(await whoami()); } }, t('mfaSetup'))),
       await passkeyBlock(me),
     ]),
+    await devicesCard(me),
     card(t('display'), h('div', { class: 'row' },
       h('button', { class: 'btn sm', onclick: () => { toggleLang(); render(me); } }, t('language')),
       h('span', { class: 'mut sm' }, t('theme') + ':'),
@@ -102,6 +103,26 @@ async function profileView(me: Whoami) {
         h('button', { class: `btn sm ${theme === v ? 'p' : ''}`, onclick: () => setTheme(v) }, l)))),
     card(null, h('div', { class: 'row' }, h('button', { class: 'btn d', onclick: signOut }, t('signOut')))),
   ];
+}
+
+type Dev = { session_id: string; kind: string; label: string | null; signed_in: string; last_seen: string; this_device: boolean };
+async function devicesCard(me: Whoami) {
+  const [{ data }, { data: pol }] = await Promise.all([sb.rpc('device_list'), sb.rpc('device_policy')]);
+  const list = (data ?? []) as Dev[];
+  const p = (pol ?? {}) as { one_web?: boolean; one_field?: boolean; one_total?: boolean };
+  const rules = p.one_total ? [t('oneTotal')] : [p.one_web !== false ? t('oneWeb') : null, p.one_field !== false ? t('oneField') : null].filter(Boolean) as string[];
+  return card(t('devices'), [
+    list.length ? h('ul', { class: 'list' }, list.map((d) => h('li', null,
+      h('div', { class: 'grow' }, h('div', null, d.label || '—', ' ', d.this_device ? h('span', { class: 'pill grn' }, t('thisDevice')) : null),
+        h('div', { class: 'xs mut' }, `${d.kind === 'field' ? t('fieldApp') : t('webApp')} · ${t('signedInAt')} ${fmtDateTime(d.signed_in, lang)} · ${t('lastSeen')} ${fmtDateTime(d.last_seen, lang)}`)),
+      h('button', { class: 'btn sm d', onclick: async () => {
+        if (d.this_device) { await signOut(); return; }
+        const { error } = await sb.rpc('device_signout', { p_session: d.session_id });
+        if (error) toast(errText(error), 'err'); else toast(t('saved'));
+        render(me);
+      } }, t('signOutDevice'))))) : h('div', { class: 'mut sm' }, t('noDevices')),
+    rules.length ? h('div', { class: 'xs mut' }, rules.join(' · ') + '. ' + t('devPolicyHelp')) : null,
+  ].filter(Boolean) as Node[], { flush: false });
 }
 
 async function passkeyBlock(me: Whoami) {

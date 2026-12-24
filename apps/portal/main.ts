@@ -6,7 +6,6 @@ import { h, mount } from '../../packages/shared/ui';
 import { t } from '../../packages/shared/i18n';
 import { shell, card } from '../../packages/shared/shell';
 import { navGroups } from '../../packages/shared/nav';
-import { isPhone } from '../../packages/shared/device';
 import { CONFIG } from '../../packages/shared/config';
 
 const root = document.getElementById('app')!;
@@ -40,7 +39,6 @@ async function render(me: Whoami) {
       : null,
     h('div', { class: 'secttl' }, t('yourApps')),
     h('div', { class: 'mods' },
-      a.field ? mod('./field/', 'FA', t('tileField'), isPhone() ? t('tileFieldSub') : `${t('tileFieldSub')} · ${t('onPhone')}`) : null,
       a.admin || a.portal === 'grc' ? mod(CONFIG.egrcUrl, 'GRC', t('tileEgrc'), t('tileEgrcSub')) : null,
       a.admin ? mod('./admin/', 'AD', t('tileAdmin'), t('tileAdminSub')) : null,
       mod('#', 'EP', t('tileEmp'), `${t('tileEmpSub')} · ${t('tileSoon')}`, true),

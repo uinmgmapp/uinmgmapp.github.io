@@ -14,7 +14,9 @@ import { relock, canLock } from './lock';
 import { type Sub, type Ctx, downloadOps, todayExtras, reportExtras, workView, jobView, assetView, faultForm, incidentForm, logForm, teamExtras, assetCodeFrom } from './ops';
 
 type Punch = { id: string; employee_id: string; employee_name?: string; kind: 'in' | 'out'; site_name?: string | null; method: string;
-  distance_m: number | null; inside_fence: boolean; device_time: string; offline: boolean; voided: boolean; void_reason?: string | null };
+  distance_m: number | null; inside_fence: boolean; device_time: string; offline: boolean; voided: boolean; void_reason?: string | null;
+  work_date?: string | null; late_min?: number | null; early_min?: number | null };
+type Shift = { id: string; code: string; name: string; name_th: string | null; start_time: string; end_time: string; grace_min: number; early_min: number; days: number[] };
 type Leave = { id: string; employee_id: string; employee_name?: string; leave_type: string; start_date: string; end_date: string;
   part: string; days: number; reason: string | null; status: string; decision_note?: string | null; decided_at?: string | null };
 type LeaveType = { code: string; name: string; name_th: string | null; sensitive: boolean };
@@ -182,14 +184,16 @@ async function refresh() {
 async function refreshSelf(w: Whoami) {
   const id = w.employee!.id;
   const isSup = w.access.field === 'supervisor' || w.access.admin || w.reports > 0;
-  const [bal, as, ho, tl, emp, sup] = await Promise.all([
+  const [bal, as, ho, tl, emp, sup, shift] = await Promise.all([
     sb.rpc('leave_balance', { p_employee: null, p_year: null }),
     sb.from('assets').select('id, code, name, name_th, asset_type, group_name, serial_no').eq('assigned_to', id).neq('status', 'retired').order('code'),
     sb.from('asset_handovers').select('id', { count: 'exact', head: true }).eq('to_id', id).eq('status', 'pending'),
     isSup ? sb.from('leave_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending').neq('employee_id', id) : Promise.resolve({ count: 0, error: null }),
     sb.from('employees').select('*').eq('id', id).maybeSingle(),
     sb.rpc('my_supervisor'),
+    sb.rpc('my_shift'),
   ]);
+  if (!shift.error) await cache.set('shift', shift.data ?? null);
   if (!bal.error) await cache.set('balance', bal.data);
   if (!as.error) await cache.set('myassets', as.data);
   await cache.set('counts', { handovers: ho.count ?? 0, team: tl.count ?? 0 });
@@ -266,9 +270,12 @@ async function homeView() {
     ...local.filter((p) => !sentIds.has(p.id)).map((p) => ({ id: p.id, kind: p.args.p_kind as 'in' | 'out', time: p.args.p_device_time as string, item: p })),
     ...sent.map((p) => ({ id: p.id, kind: p.kind, time: p.device_time, punch: p })),
   ].sort((a, b) => b.time.localeCompare(a.time));
-  const todays = rows.filter((r) => new Date(r.time).toLocaleDateString('en-CA') === today);
-  const last = rows.find((r) => !('punch' in r && r.punch?.voided));
-  const nextKind: 'in' | 'out' = last && last.kind === 'in' && new Date(last.time).toLocaleDateString('en-CA') === today ? 'out' : 'in';
+  const shift = await cache.get<Shift>('shift');
+  const wd = currentWorkDate(shift);
+  // this shift day's entries: the server's shift day where known, else worked out on the phone
+  const todays = rows.filter((r) => !('punch' in r && r.punch?.voided) && (('punch' in r && r.punch?.work_date) ? r.punch.work_date === wd : workDateOf(r.time, r.kind, shift) === wd));
+  const hasIn = todays.some((r) => r.kind === 'in'), hasOut = todays.some((r) => r.kind === 'out');
+  const nextKind: 'in' | 'out' = hasIn ? 'out' : 'in';
   const code = h('input', { autocapitalize: 'characters', autocomplete: 'off', maxlength: 8, placeholder: 'A1B2C3D4' });
   const msg = h('p', { class: 'muted small' });
 
@@ -293,7 +300,9 @@ async function homeView() {
   };
 
   const b = (kind: 'in' | 'out') => {
-    const btn: HTMLButtonElement = h('button', { class: kind === nextKind ? 'btn p lg' : 'btn lg', onclick: () => doPunch(kind, btn) }, t(kind === 'in' ? 'checkIn' : 'checkOut'));
+    const done = kind === 'in' ? hasIn : hasOut || !hasIn;
+    const btn: HTMLButtonElement = h('button', { class: kind === nextKind && !done ? 'btn p lg' : 'btn lg', disabled: done || undefined,
+      onclick: () => doPunch(kind, btn) }, t(kind === 'in' ? 'checkIn' : 'checkOut'));
     return btn;
   };
   const clock = h('div', { class: 'clock' }, new Date().toLocaleTimeString(lang === 'th' ? 'th-TH' : 'en-GB', { hour: '2-digit', minute: '2-digit' }));
@@ -309,6 +318,9 @@ async function homeView() {
     await homeBar(),
     card(null, [
       h('div', { class: 'mut sm' }, fmtDate(today, lang)), clock,
+      shift ? h('div', { class: 'shiftline' }, h('span', { class: 'pill acc' }, shift.code), ' ',
+        `${lang === 'th' && shift.name_th ? shift.name_th : shift.name} · ${shift.start_time.slice(0, 5)}–${shift.end_time.slice(0, 5)}`,
+        shift.days.includes(isoDow(wd)) ? null : h('span', { class: 'pill' }, t('fDayOff'))) : h('div', { class: 'shiftline mut' }, t('fNoShift')),
       todayTimes(todays),
       h('div', { class: 'punch' }, b('in'), b('out')),
       h('div', { class: 'fl' }, h('label', null, t('siteCode')), code), msg,
@@ -322,7 +334,8 @@ function punchLine(r: { kind: 'in' | 'out'; time: string; item?: OutboxItem; pun
   return h('li', null,
     h('div', { class: 'grow' }, h('div', { class: 'b' }, t(r.kind === 'in' ? 'checkIn' : 'checkOut'), ' ',
       h('span', { class: 'mono' }, new Date(r.time).toLocaleTimeString(lang === 'th' ? 'th-TH' : 'en-GB', { hour: '2-digit', minute: '2-digit' }))),
-      h('div', { class: 'xs mut' }, [p?.site_name, where, p?.distance_m != null && p.method === 'gps' ? `${Math.round(p.distance_m)} m` : ''].filter(Boolean).join(' · '))),
+      h('div', { class: 'xs mut' }, [p?.site_name, where, p?.distance_m != null && p.method === 'gps' ? `${Math.round(p.distance_m)} m` : '',
+        p?.late_min ? `${t('fLate')} ${p.late_min} ${t('fMin')}` : '', p?.early_min ? `${t('fEarly')} ${p.early_min} ${t('fMin')}` : ''].filter(Boolean).join(' · '))),
     p?.voided ? h('span', { class: 'pill red' }, t('voided'))
       : r.item ? h('span', { class: r.item.error ? 'pill red' : 'pill amb' }, r.item.error ? t('failed') : t('waiting'))
       : h('span', { class: p?.inside_fence ? 'pill grn' : 'pill amb' }, p?.inside_fence ? t('sent') : where));
@@ -472,15 +485,27 @@ async function showIdCard() {
   dlg.showModal();
 }
 
+const bkk = (d: Date) => new Date(d.getTime() + 7 * 3600e3); // Bangkok wall clock, as the server counts shift days
+const isoDow = (ymd: string) => { const d = new Date(ymd + 'T00:00:00Z').getUTCDay(); return d === 0 ? 7 : d; };
+/** The shift day an entry belongs to: an overnight shift's early-morning entries count for the day before. */
+function workDateOf(iso: string, _kind: 'in' | 'out', shift: Shift | null | undefined) {
+  const b = bkk(new Date(iso));
+  const hhmm = b.toISOString().slice(11, 16);
+  if (shift && shift.end_time < shift.start_time && hhmm < shift.end_time.slice(0, 5)) b.setUTCDate(b.getUTCDate() - 1);
+  return b.toISOString().slice(0, 10);
+}
+const currentWorkDate = (shift: Shift | null | undefined) => workDateOf(new Date().toISOString(), 'in', shift);
+
 /** Today's first clock-in and last clock-out, shown under the clock. */
 function todayTimes(todays: { kind: 'in' | 'out'; time: string; punch?: Punch }[]) {
   const ok = todays.filter((r) => !r.punch?.voided);
   const ins = ok.filter((r) => r.kind === 'in').map((r) => r.time).sort();
   const outs = ok.filter((r) => r.kind === 'out').map((r) => r.time).sort();
+  const late = ok.find((r) => r.kind === 'in')?.punch?.late_min ?? 0, early = ok.find((r) => r.kind === 'out')?.punch?.early_min ?? 0;
   const hm = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString(lang === 'th' ? 'th-TH' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) : '—');
   return h('div', { class: 'todaytimes' },
-    h('div', null, h('label', null, t('checkIn')), h('b', { class: 'mono' }, hm(ins[0]))),
-    h('div', null, h('label', null, t('checkOut')), h('b', { class: 'mono' }, hm(outs[outs.length - 1]))));
+    h('div', null, h('label', null, t('checkIn')), h('b', { class: 'mono' }, hm(ins[0])), late ? h('div', { class: 'pill amb' }, `${t('fLate')} ${late} ${t('fMin')}`) : null),
+    h('div', null, h('label', null, t('checkOut')), h('b', { class: 'mono' }, hm(outs[outs.length - 1])), early ? h('div', { class: 'pill amb' }, `${t('fEarly')} ${early} ${t('fMin')}`) : null));
 }
 
 /** Things that wait on you or changed for you. Returns the rows and how many need action. */

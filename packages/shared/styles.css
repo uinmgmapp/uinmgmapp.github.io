@@ -271,3 +271,6 @@ img.idphoto{object-fit:cover;display:block}
 .todaytimes b{font-size:20px;font-weight:500}
 .dayhd{padding:8px 14px 4px;font-size:12px;font-weight:600;color:var(--mut);background:var(--panel2);border-top:1px solid var(--line)}
 .dayhd:first-child{border-top:0}
+
+.shiftline{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;font-size:13px;margin-top:4px}
+.todaytimes .pill{margin-top:4px;font-size:11px}

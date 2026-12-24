@@ -151,7 +151,7 @@ dialog.sheet .ft{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px
 .dsec{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--mut);font-weight:600;margin:16px 0 8px}
 
 /* ---------- sign-in screens (same as eGRC's) ---------- */
-.auth{min-height:100%;display:flex;align-items:center;justify-content:center;padding:16px}
+.auth{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:16px}
 .auth .box{width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:26px}
 .auth .tag{display:inline-block;font:700 11px var(--f-sans);letter-spacing:.08em;background:var(--acc);color:var(--acc-ink);border-radius:5px;padding:4px 7px;margin-bottom:12px}
 .auth .langb{float:right;padding:3px 9px;font-size:12px;background:none;border:1px solid var(--line);border-radius:5px;cursor:pointer}

@@ -159,6 +159,9 @@ function unitTree(): { u: Unit; d: number }[] {
   return out;
 }
 
+// The page's security policy blocks style attributes, so indent through the style object.
+function indent<T extends HTMLElement>(el: T, depth: number): T { el.style.paddingLeft = `${depth * 16}px`; return el; }
+
 function syncCard() {
   const msg = h('div', { class: 'sm mut' }, t('loading'));
   sb.rpc('admin_egrc_sync_status').then(({ data, error }) => {
@@ -178,7 +181,7 @@ function unitsView() {
     h('thead', null, h('tr', null, h('th', null, t('code')), h('th', null, t('name')), h('th', null, t('docCode')), h('th', null, t('unitEmail')))),
     h('tbody', null, tree.map(({ u, d }) => h('tr', { class: 'r', onclick: () => editUnit(u) },
       h('td', null, h('span', { class: 'ref' }, u.code)),
-      h('td', null, h('span', { style: `padding-left:${d * 16}px` }, lang === 'th' && u.name_th ? u.name_th : u.name)),
+      h('td', null, indent(h('span', null, lang === 'th' && u.name_th ? u.name_th : u.name), d)),
       h('td', { class: 'mono sm' }, u.doc_code ?? ''),
       h('td', { class: 'sm mut' }, u.email ?? '')))))) :
     h('div', { class: 'empty' }, t('nothing')), { flush: true })];

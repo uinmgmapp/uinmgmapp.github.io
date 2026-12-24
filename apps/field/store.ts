@@ -5,12 +5,14 @@ const VERSION = 1;
 
 export type OutboxItem = {
   id: string;                 // same id the server stores, so a retry never doubles
-  kind: 'punch' | 'leave';
+  kind: 'punch' | 'leave' | 'fault' | 'start' | 'work' | 'log' | 'incident' | 'photo';
   user_id: string;            // only sent while this same person is signed in
   args: Record<string, unknown>;
   created_at: string;
   tries: number;
   error?: string;             // set when the server refused it (a rule, not the network)
+  blob?: Blob;                // a photo waiting to upload
+  label?: string;             // what the person sees in the waiting list
 };
 
 function open(): Promise<IDBDatabase> {
@@ -36,7 +38,9 @@ async function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectS
 }
 
 export const outbox = {
-  all: () => tx<OutboxItem[]>('outbox', 'readonly', (s) => s.getAll() as IDBRequest<OutboxItem[]>),
+  // oldest first, so a photo is sent after the job or report it belongs to
+  all: async () => (await tx<OutboxItem[]>('outbox', 'readonly', (s) => s.getAll() as IDBRequest<OutboxItem[]>))
+    .sort((a, b) => a.created_at.localeCompare(b.created_at)),
   put: (item: OutboxItem) => tx('outbox', 'readwrite', (s) => s.put(item)),
   remove: (id: string) => tx('outbox', 'readwrite', (s) => s.delete(id)),
 };

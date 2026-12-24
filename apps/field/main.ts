@@ -8,6 +8,7 @@ import { h, mount, toast, fmtDateTime, fmtDate, todayIso } from '../../packages/
 import { t, toggleLang, lang, type Key } from '../../packages/shared/i18n';
 import { CONFIG } from '../../packages/shared/config';
 import { outbox, cache, type OutboxItem } from './store';
+import { type Sub, type Ctx, downloadOps, todayExtras, workView, jobView, assetView, faultForm, incidentForm, logForm, teamExtras, assetCodeFrom } from './ops';
 
 type Punch = { id: string; employee_id: string; employee_name?: string; kind: 'in' | 'out'; site_name?: string | null; method: string;
   distance_m: number | null; inside_fence: boolean; device_time: string; offline: boolean; voided: boolean; void_reason?: string | null };
@@ -17,7 +18,10 @@ type LeaveType = { code: string; name: string; name_th: string | null; sensitive
 
 const root = document.getElementById('app')!;
 const TOKEN_KEY = `sb-${new URL(CONFIG.supabaseUrl).hostname.split('.')[0]}-auth-token`;
-let view: 'home' | 'leave' | 'team' | 'more' = 'home';
+let view: 'home' | 'work' | 'leave' | 'team' | 'more' = 'home';
+// a screen opened on top of a tab: a job, an asset, or a report form
+let sub: Sub | null = location.hash.includes('asset=') ? { kind: 'asset', code: assetCodeFrom(location.hash) } : null;
+if (sub) { view = 'work'; history.replaceState(null, '', location.pathname); }
 let me: Whoami | undefined;
 let pending: OutboxItem[] = [];
 let syncing = false;
@@ -71,14 +75,38 @@ async function start() {
 }
 
 // ---------- sync ----------
+const RPC: Record<string, string> = { punch: 'punch', leave: 'request_leave', fault: 'report_fault', start: 'start_work',
+  work: 'save_work', log: 'add_log', incident: 'report_incident' };
+
+/** Sends one waiting action. Photos upload the file first, then record it. */
+async function send(item: OutboxItem): Promise<unknown> {
+  if (item.kind === 'photo') {
+    if (!item.blob) return new Error('The photo is missing on this phone.');
+    const path = `${me!.employee!.id}/${item.id}.jpg`;
+    const up = await sb.storage.from('field-photos').upload(path, item.blob, { contentType: 'image/jpeg', upsert: false });
+    if (up.error && !/exists|duplicate/i.test(up.error.message)) return up.error;
+    return (await sb.rpc('add_photo', item.args)).error;
+  }
+  return (await sb.rpc(RPC[item.kind], item.args)).error;
+}
+
+async function queue(x: Omit<OutboxItem, 'user_id' | 'tries' | 'created_at'>) {
+  await outbox.put({ ...x, user_id: me!.user_id, tries: 0, created_at: new Date().toISOString() });
+  if (x.kind !== 'photo') toast(navigator.onLine ? t('sent') : t('savedOffline'));
+  if (navigator.onLine) void sync();
+}
+
+function ctx(): Ctx {
+  return { me: me!, root, pending, queue, go: (s) => { sub = s; window.scrollTo(0, 0); render(); }, render: () => { render(); } };
+}
+
 async function sync() {
   if (syncing || !navigator.onLine) return;
   syncing = true;
   try {
     for (const item of await outbox.all()) {
       if (item.error || item.user_id !== me?.user_id) continue;
-      const fn = item.kind === 'punch' ? 'punch' : 'request_leave';
-      const { error } = await sb.rpc(fn, item.args);
+      const error = await send(item);
       if (!error) { await outbox.remove(item.id); continue; }
       if (isNetworkError(error)) break;
       await outbox.put({ ...item, tries: item.tries + 1, error: errText(error) });
@@ -88,7 +116,8 @@ async function sync() {
     if (!isNetworkError(e)) console.warn(e);
   } finally {
     syncing = false;
-    render();
+    // don't redraw a form someone is filling in
+    if (!sub || sub.kind === 'job' || sub.kind === 'asset') { if (!document.querySelector('dialog[open]')) render(); }
   }
 }
 
@@ -108,6 +137,7 @@ async function refresh() {
   if (!leave.error) await cache.set('leave', leave.data);
   if (!punches.error) await cache.set('punches', punches.data);
   if (!sites.error) await cache.set('sites', sites.data);
+  await downloadOps(w).catch((e) => console.warn(e));
 }
 
 // ---------- location ----------
@@ -122,11 +152,14 @@ function locate(): Promise<GeolocationPosition | null> {
 async function render() {
   pending = (await outbox.all()).filter((p) => p.user_id === me!.user_id);
   const isSup = me!.access.field === 'supervisor' || me!.access.admin || me!.reports > 0;
-  const tabBtn = (k: typeof view, label: string) => h('button', { class: view === k ? 'on' : '', onclick: () => { view = k; render(); } }, label);
-  const body = view === 'home' ? await homeView() : view === 'leave' ? await leaveView() : view === 'team' ? await teamView() : await moreView();
+  const tabBtn = (k: typeof view, label: string) => h('button', { class: view === k && !sub ? 'on' : '', onclick: () => { view = k; sub = null; render(); } }, label);
+  const c = ctx();
+  const body = sub ? (sub.kind === 'job' ? await jobView(c, sub.id) : sub.kind === 'asset' ? await assetView(c, sub.code)
+      : sub.kind === 'fault' ? await faultForm(c, sub.asset) : sub.kind === 'incident' ? await incidentForm(c, sub.asset) : await logForm(c))
+    : view === 'home' ? await homeView() : view === 'work' ? await workView(c) : view === 'leave' ? await leaveView() : view === 'team' ? await teamView() : await moreView();
   root.className = 'field';
   mount(root, topBar(), h('div', { class: 'fview' }, syncBar(), body),
-    h('nav', { class: 'tabs' }, tabBtn('home', t('home')), tabBtn('leave', t('leave')), isSup ? tabBtn('team', t('team')) : null, tabBtn('more', t('more'))));
+    h('nav', { class: 'tabs' }, tabBtn('home', t('home')), tabBtn('work', t('work')), tabBtn('leave', t('leave')), isSup ? tabBtn('team', t('team')) : null, tabBtn('more', t('more'))));
 }
 
 function topBar() {
@@ -197,6 +230,7 @@ async function homeView() {
       h('div', { class: 'punch' }, b('in'), b('out')),
       h('div', { class: 'fl' }, h('label', null, t('siteCode')), code), msg,
     ]),
+    ...(await todayExtras(ctx())),
     card(t('home'), todays.length ? h('ul', { class: 'list' }, todays.map((r) => punchLine(r))) : h('div', { class: 'empty' }, t('noPunch')), { flush: true }),
     failedList());
 }
@@ -218,7 +252,7 @@ function failedList() {
   if (!bad.length) return null;
   return card(t('failed'), h('ul', { class: 'list' }, bad.map((p) => h('li', null,
     h('div', { class: 'grow' },
-      h('div', null, p.kind === 'punch' ? t(p.args.p_kind === 'in' ? 'checkIn' : 'checkOut') : t('leave'), ' · ', fmtDateTime(p.created_at, lang)),
+      h('div', null, p.label ?? (p.kind === 'punch' ? t(p.args.p_kind === 'in' ? 'checkIn' : 'checkOut') : t('leave')), ' · ', fmtDateTime(p.created_at, lang)),
       h('div', { class: 'xs bad' }, p.error ?? '')),
     h('button', { class: 'btn sm d', onclick: async () => { await outbox.remove(p.id); render(); } }, t('discard'))))), { flush: true });
 }
@@ -326,7 +360,8 @@ async function teamView() {
         h('div', null, h('span', { class: 'b' }, p.employee_name ?? ''), ' · ', t(p.kind === 'in' ? 'checkIn' : 'checkOut'), ' ',
           h('span', { class: 'mono' }, new Date(p.device_time).toLocaleTimeString(lang === 'th' ? 'th-TH' : 'en-GB', { hour: '2-digit', minute: '2-digit' }))),
         h('div', { class: 'xs mut' }, [p.site_name, p.method === 'code' ? t('byCode') : p.inside_fence ? t('inside') : t('outside'), p.offline ? t('offline') : ''].filter(Boolean).join(' · '))),
-      p.voided ? h('span', { class: 'pill red' }, t('voided')) : h('button', { class: 'btn sm', onclick: () => voidIt(p) }, t('voidEntry'))))), { flush: true }));
+      p.voided ? h('span', { class: 'pill red' }, t('voided')) : h('button', { class: 'btn sm', onclick: () => voidIt(p) }, t('voidEntry'))))), { flush: true }),
+    ...(await teamExtras(ctx())));
 }
 
 async function addPasskey() {

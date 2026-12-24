@@ -190,3 +190,15 @@ dialog.sheet .ft{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px
 .toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:8px 14px;border-radius:8px;font-size:13px;box-shadow:var(--shadow);max-width:90vw;z-index:60}
 .toast.err{background:var(--red);color:#fff}
 .auth .go.alt{background:var(--panel);color:var(--acc);border:1px solid var(--acc-line);margin-top:6px}
+
+/* field operations */
+.qa{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0 0 14px}
+.qa .btn{justify-content:center;padding:10px 8px}
+.thumbs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+.thumbs img{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.list>li.r{cursor:pointer}
+.jt{margin:6px 0 4px;font-size:16px;font-weight:600}
+.chk .row{gap:8px}
+.chkline{flex-direction:row!important;align-items:center;gap:8px;font-size:13px}
+.scanv{width:100%;border-radius:8px;background:#000;aspect-ratio:3/4;object-fit:cover}
+.fl.grow{flex:1}

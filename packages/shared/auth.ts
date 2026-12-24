@@ -3,6 +3,15 @@ import { h, mount, toast } from './ui';
 import { t, toggleLang } from './i18n';
 import type { Session } from '@supabase/supabase-js';
 
+/** The eGRC sign-in card: tag, language button, title, then the form. */
+function screen(root: HTMLElement, title: string, sub: string | null, ...body: (Node | null)[]) {
+  root.className = '';
+  mount(root, h('div', { class: 'auth' }, h('div', { class: 'box' },
+    h('button', { type: 'button', class: 'langb', onclick: () => { toggleLang(); location.reload(); } }, t('language')),
+    h('div', { class: 'tag' }, 'UIN'),
+    h('h1', null, title), sub ? h('p', null, sub) : null, body)));
+}
+
 /**
  * Shows the sign-in screen until there is a session, and the set-password
  * screen after an invitation or reset link. Resolves with the session.
@@ -11,7 +20,7 @@ export async function requireSession(root: HTMLElement): Promise<Session> {
   const hash = new URLSearchParams(location.hash.slice(1));
   const fromLink = hash.get('type');            // invite | recovery | signup
   const linkError = hash.get('error_description');
-  let { data: { session } } = await sb.auth.getSession();
+  const { data: { session } } = await sb.auth.getSession();
   if (session && (fromLink === 'invite' || fromLink === 'recovery')) {
     await setPassword(root);
     history.replaceState(null, '', location.pathname);
@@ -21,41 +30,40 @@ export async function requireSession(root: HTMLElement): Promise<Session> {
   return new Promise((resolve) => {
     const email = h('input', { type: 'email', autocomplete: 'username', required: true });
     const pw = h('input', { type: 'password', autocomplete: 'current-password', required: true });
-    const msg = h('p', { class: 'muted' }, linkError || '');
+    const msg = h('div', { class: 'msg bad' }, linkError || '');
+    const go = h('button', { class: 'go', type: 'submit' }, t('signIn'));
     const form = h('form', {
-      class: 'card narrow',
       onsubmit: async (e: Event) => {
         e.preventDefault();
-        msg.textContent = '';
+        msg.className = 'msg bad'; msg.textContent = ''; go.disabled = true;
         const { data, error } = await sb.auth.signInWithPassword({ email: email.value.trim(), password: pw.value });
+        go.disabled = false;
         if (error) { msg.textContent = errText(error); return; }
         resolve(data.session!);
       },
     },
-      h('h1', null, t('appName')),
-      h('label', null, t('email'), email),
-      h('label', null, t('password'), pw),
-      h('button', { class: 'primary', type: 'submit' }, t('signIn')),
-      h('button', {
-        type: 'button', class: 'link', onclick: async () => {
-          if (!email.value) { email.focus(); return; }
-          await sb.auth.resetPasswordForEmail(email.value.trim(), { redirectTo: location.origin + location.pathname });
-          msg.textContent = t('resetSent');
-        },
-      }, t('forgot')),
-      msg,
-      h('button', { type: 'button', class: 'link', onclick: () => { toggleLang(); location.reload(); } }, t('language')),
-    );
-    mount(root, form);
+      h('label', null, t('email')), email,
+      h('label', null, t('password')), pw,
+      go);
+    screen(root, t('signIn'), `${t('appName')}. ${t('signInSub')}`, form,
+      h('div', { class: 'links' }, h('span', null, t('byInvite')),
+        h('button', {
+          type: 'button', class: 'lnk', onclick: async () => {
+            if (!email.value) { email.focus(); return; }
+            await sb.auth.resetPasswordForEmail(email.value.trim(), { redirectTo: location.origin + location.pathname });
+            msg.className = 'msg ok'; msg.textContent = t('resetSent');
+          },
+        }, t('forgot'))),
+      msg);
+    email.focus();
   });
 }
 
 function setPassword(root: HTMLElement): Promise<void> {
   return new Promise((resolve) => {
     const pw = h('input', { type: 'password', autocomplete: 'new-password', minlength: 10, required: true });
-    const msg = h('p', { class: 'muted' });
-    mount(root, h('form', {
-      class: 'card narrow',
+    const msg = h('div', { class: 'msg bad' });
+    screen(root, t('setPassword'), null, h('form', {
       onsubmit: async (e: Event) => {
         e.preventDefault();
         const { error } = await sb.auth.updateUser({ password: pw.value });
@@ -63,7 +71,7 @@ function setPassword(root: HTMLElement): Promise<void> {
         toast(t('saved'));
         resolve();
       },
-    }, h('h1', null, t('setPassword')), h('label', null, t('newPassword'), pw), h('button', { class: 'primary' }, t('save')), msg));
+    }, h('label', null, t('newPassword')), pw, h('button', { class: 'go' }, t('save'))), msg);
   });
 }
 
@@ -84,26 +92,23 @@ export async function ensureMfa(root: HTMLElement, onCancel?: () => void): Promi
   const totp = factors?.totp?.find((f) => f.status === 'verified');
   return new Promise((resolve) => {
     const code = h('input', { inputmode: 'numeric', autocomplete: 'one-time-code', pattern: '[0-9]{6}', maxlength: 6, required: true });
-    const msg = h('p', { class: 'muted' });
-    const back = onCancel ? h('button', { type: 'button', class: 'link', onclick: () => { onCancel(); resolve(false); } }, t('close')) : null;
+    const msg = h('div', { class: 'msg bad' });
+    const back = onCancel ? h('div', { class: 'links' }, h('button', { type: 'button', class: 'lnk', onclick: () => { onCancel(); resolve(false); } }, '← ' + t('close'))) : null;
     const show = (factorId: string, qr?: string, secret?: string) => {
-      mount(root, h('form', {
-        class: 'card narrow',
-        onsubmit: async (e: Event) => {
-          e.preventDefault();
-          const { error } = await sb.auth.mfa.challengeAndVerify({ factorId, code: code.value.trim() });
-          if (error) { msg.textContent = errText(error); return; }
-          await sb.auth.refreshSession();
-          toast(t('mfaOn'));
-          resolve(true);
-        },
-      },
-        h('h1', null, qr ? t('mfaSetup') : t('mfaTitle')),
-        qr ? h('p', null, t('mfaScan')) : null,
+      screen(root, qr ? t('mfaSetup') : t('mfaTitle'), qr ? t('mfaScan') : t('mfaCode'),
         qr ? h('img', { src: qr, alt: 'QR', class: 'qr' }) : null,
-        secret ? h('p', { class: 'mono small' }, secret) : null,
-        h('label', null, t('mfaCode'), code),
-        h('button', { class: 'primary' }, t('verify')), msg, back));
+        secret ? h('div', { class: 'key' }, t('mfaKey'), ' ', secret) : null,
+        h('form', {
+          onsubmit: async (e: Event) => {
+            e.preventDefault();
+            const { error } = await sb.auth.mfa.challengeAndVerify({ factorId, code: code.value.trim() });
+            if (error) { msg.textContent = errText(error); return; }
+            await sb.auth.refreshSession();
+            toast(t('mfaOn'));
+            resolve(true);
+          },
+        }, h('label', null, t('mfaCode')), code, h('button', { class: 'go' }, t('verify'))),
+        msg, back);
       code.focus();
     };
     if (totp) { show(totp.id); return; }
@@ -111,10 +116,15 @@ export async function ensureMfa(root: HTMLElement, onCancel?: () => void): Promi
       // remove a half-finished enrolment, then start again
       for (const f of factors?.all ?? []) if (f.status === 'unverified') await sb.auth.mfa.unenroll({ factorId: f.id });
       const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Authenticator ' + new Date().toISOString().slice(0, 10) });
-      if (error || !data) { msg.textContent = errText(error); mount(root, h('div', { class: 'card narrow' }, msg, back)); return; }
+      if (error || !data) { msg.textContent = errText(error); screen(root, t('mfaSetup'), null, msg, back); return; }
       show(data.id, data.totp.qr_code, data.totp.secret);
     })();
   });
+}
+
+/** A plain message card, in the sign-in style. */
+export function notice(root: HTMLElement, title: string, text: string, ...extra: Node[]) {
+  screen(root, title, text, ...extra);
 }
 
 export async function signOut() {

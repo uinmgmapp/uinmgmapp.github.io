@@ -11,7 +11,7 @@ function fieldServiceWorker(): Plugin {
     name: 'field-service-worker',
     apply: 'build',
     generateBundle(_opts, bundle) {
-      const files = Object.keys(bundle).filter((f) => !f.endsWith('.map') && f !== 'field/sw.js');
+      const files = Object.keys(bundle).filter((f) => !f.endsWith('.map') && !f.endsWith('.woff') && f !== 'field/sw.js');
       const precache = ['/field/', '/field/manifest.webmanifest', '/field/icon-192.png', ...files.map((f) => '/' + f)];
       const version = createHash('sha256').update(precache.join('|')).digest('hex').slice(0, 12);
       const code = `// Generated at build time. Do not edit.

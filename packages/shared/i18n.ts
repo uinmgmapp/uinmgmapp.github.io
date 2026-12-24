@@ -36,6 +36,10 @@ const en = {
   inviteSent: 'Invitation sent.', lat: 'Latitude', lng: 'Longitude', radius: 'Radius (m)', gateCode: 'Gate code',
   newCode: 'New code', members: 'People at this site', saved: 'Saved', close: 'Close',
   useMyLocation: 'Use my location', loading: 'Loading...', retry: 'Try again',
+  menu: 'Menu', home2: 'Home', apps: 'Apps', platform: 'Workplace', platformSub: 'Employee portal',
+  signInSub: 'Use the email your admin knows you by.', byInvite: 'Access is by invitation.', backToSignIn: 'Back to sign in',
+  mfaKey: 'Or enter this key by hand:', people: 'People', reportsTo: 'Direct reports', pendingLeave: 'Leave to decide',
+  waitingCount: 'Waiting to send', search: 'Search',
 };
 type Dict = typeof en;
 const th: Dict = {
@@ -76,10 +80,15 @@ const th: Dict = {
   inviteSent: 'ส่งคำเชิญแล้ว', lat: 'ละติจูด', lng: 'ลองจิจูด', radius: 'รัศมี (ม.)', gateCode: 'รหัสประตู',
   newCode: 'สร้างรหัสใหม่', members: 'พนักงานที่สถานที่นี้', saved: 'บันทึกแล้ว', close: 'ปิด',
   useMyLocation: 'ใช้ตำแหน่งของฉัน', loading: 'กำลังโหลด...', retry: 'ลองอีกครั้ง',
+  menu: 'เมนู', home2: 'หน้าหลัก', apps: 'แอป', platform: 'Workplace', platformSub: 'พอร์ทัลพนักงาน',
+  signInSub: 'ใช้อีเมลที่ผู้ดูแลระบบลงทะเบียนให้คุณ', byInvite: 'เข้าใช้ได้เฉพาะผู้ที่ได้รับเชิญ', backToSignIn: 'กลับไปหน้าเข้าสู่ระบบ',
+  mfaKey: 'หรือกรอกคีย์นี้เอง:', people: 'บุคลากร', reportsTo: 'ลูกทีม', pendingLeave: 'คำขอลารอพิจารณา',
+  waitingCount: 'รอส่ง', search: 'ค้นหา',
 };
 
 export type Key = keyof Dict;
-const KEY = 'uinmgm-lang';
+// Shared with eGRC, so switching language in one app switches it in the other.
+const KEY = 'egrc-lang';
 export let lang: 'en' | 'th' = (localStorage.getItem(KEY) as 'en' | 'th') || (navigator.language.startsWith('th') ? 'th' : 'en');
 export function t(k: Key): string { return (lang === 'th' ? th : en)[k]; }
 export function toggleLang() {
@@ -88,3 +97,9 @@ export function toggleLang() {
   document.documentElement.lang = lang;
 }
 document.documentElement.lang = lang;
+
+// Light or dark theme: the same setting eGRC uses ('egrc-theme'), or the device setting.
+try {
+  const th = localStorage.getItem('egrc-theme');
+  if (th === 'light' || th === 'dark') document.documentElement.dataset.theme = th;
+} catch { /* storage blocked */ }

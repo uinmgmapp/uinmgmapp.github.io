@@ -11,6 +11,7 @@ import { h, mount, toast, fmtDateTime, fmtDate, todayIso } from '../../packages/
 import { t, toggleLang, lang, type Key } from '../../packages/shared/i18n';
 import { CONFIG } from '../../packages/shared/config';
 import { outbox, cache, type OutboxItem } from './store';
+import { profileApp, itApp, visitorsApp, handoversCard, learnApp, openCourse, leaveLearning } from './self';
 import { relock, canLock } from './lock';
 import { type Sub, type Ctx, downloadOps, todayExtras, reportExtras, workView, jobView, assetView, faultForm, incidentForm, logForm, teamExtras, assetCodeFrom, patrolView, patrolOn } from './ops';
 
@@ -579,7 +580,7 @@ async function alertItems(close: () => void) {
   if (counts.team) rows.push(h('li', { class: 'r', onclick: go(() => { view = 'work'; workApp = 'team'; sub = null; }) },
     h('div', { class: 'grow' }, `${t('fTeamLeave')} (${counts.team})`), h('span', { class: 'pill amb' }, t('fForYou'))));
   if (counts.handovers) rows.push(h('li', null, h('div', { class: 'grow' }, `${t('kToAccept')} (${counts.handovers})`),
-    h('a', { class: 'btn sm', href: '../assets/#mine' }, t('wOpenAssets'))));
+    h('button', { class: 'btn sm', onclick: go(() => { view = 'self'; goSelf('assets'); }) }, t('wOpenAssets'))));
   decided.slice(0, 5).forEach((r) => rows.push(h('li', null,
     h('div', { class: 'grow' }, h('div', { class: 'sm' }, `${t('leave')} ${fmtDate(r.start_date, lang)}${r.end_date !== r.start_date ? ' → ' + fmtDate(r.end_date, lang) : ''}`),
       r.decision_note ? h('div', { class: 'xs mut' }, r.decision_note) : null),
@@ -606,11 +607,13 @@ async function homeBar() {
 }
 
 // ---------- self: my leave, assets, attendance, training ----------
-type SelfApp = 'leave' | 'assets' | 'time' | 'supplies' | 'training';
+type SelfApp = 'leave' | 'assets' | 'time' | 'supplies' | 'training' | 'profile' | 'itaccess' | 'visitors' | 'learn';
 type SItem = { id: string; code: string; name: string; name_th: string | null; variant: string | null; unit: string; category: string };
 type SReq = { id: string; ref: string; status: string; site_code: string; created_at: string; reason: string | null;
   lines: { name: string; name_th: string | null; variant: string | null; qty: number; issued_qty: number }[] };
 let selfApp: SelfApp | null = null;
+/** Open a Self page (used from training to reach the learning center, all inside this app). */
+function goSelf(k: SelfApp | null, courseId: string | null = null) { selfApp = k; openCourse(courseId); window.scrollTo(0, 0); render(); }
 
 /** Self: one tile per function (icon over label, two per row); a tile opens that function, with a way back. */
 async function selfView() {
@@ -618,22 +621,26 @@ async function selfView() {
   const mine = (await cache.get<MyAsset[]>('myassets')) ?? [];
   const counts = (await cache.get<{ handovers: number; team: number }>('counts')) ?? { handovers: 0, team: 0 };
   const trn = (await cache.get<MyTrn[]>('training')) ?? [];
-  const open = (k: SelfApp | null) => () => { selfApp = k; window.scrollTo(0, 0); render(); };
+  const open = (k: SelfApp | null) => () => { if (k !== 'learn') leaveLearning(); selfApp = k; window.scrollTo(0, 0); render(); };
   if (selfApp) {
-    const back = h('button', { class: 'backbtn', onclick: open(null) }, icon('back'), t('fBackSelf'));
+    const back = h('button', { class: 'backbtn', onclick: open(selfApp === 'learn' ? 'training' : null) }, icon('back'), selfApp === 'learn' ? t('fTraining') : t('fBackSelf'));
+    const again = () => render();
     const body = selfApp === 'leave' ? [
         bal.length ? card(t('fBalance'), h('div', { class: 'balgrid' }, bal.map((b) => h('div', { class: 'bal' },
           h('div', { class: 'v' }, b.remaining), h('div', { class: 'l' }, lang === 'th' && b.name_th ? b.name_th : b.name),
           h('div', { class: 's' }, `${b.used}/${b.allowance}${b.pending ? ` · ${b.pending} ${t('waiting')}` : ''}`))))) : null,
         await leaveView()]
       : selfApp === 'assets' ? [
-        counts.handovers ? h('div', { class: 'banner warn' }, h('div', { class: 'grow' }, `${t('kToAccept')} (${counts.handovers})`),
-          h('a', { class: 'btn sm', href: '../assets/#mine' }, t('wOpenAssets'))) : null,
+        counts.handovers ? await handoversCard(me!, async () => { await refreshSelf(me!).catch(() => undefined); render(); }) : null,
         card(`${t('kHeld')} (${mine.length})`, mine.length ? h('ul', { class: 'list' }, mine.map((a) => h('li', { class: 'r', onclick: () => ctx().go({ kind: 'asset', code: a.code.toUpperCase() }) },
           h('div', { class: 'grow' }, h('div', null, h('span', { class: 'ref' }, a.code), ' ', lang === 'th' && a.name_th ? a.name_th : a.name),
             h('div', { class: 'xs mut' }, [a.group_name, a.asset_type, a.serial_no].filter(Boolean).join(' · ')))))) : h('div', { class: 'empty' }, t('wNothing')), { flush: true })]
       : selfApp === 'time' ? [await attendanceCard()]
       : selfApp === 'supplies' ? await suppliesView()
+      : selfApp === 'profile' ? await profileApp(me!, again)
+      : selfApp === 'itaccess' ? await itApp(me!, again)
+      : selfApp === 'visitors' ? await visitorsApp(me!, again)
+      : selfApp === 'learn' ? await learnApp(me!, async () => { await refreshSelf(me!).catch(() => undefined); render(); })
       : trainingView(trn, (await cache.get<MyLic[]>('licences')) ?? [], (await cache.get<MySes[]>('sessions')) ?? [], (await cache.get<MyAck[]>('acks')) ?? []);
     return h('div', null, back, ...body);
   }
@@ -650,12 +657,12 @@ async function selfView() {
     // Same set and order as the portal's Self Apps (packages/shared/nav.ts selfApps); My phone stays on the portal.
     tile('leave', 'calendar', t('fLeaveTile'), main ? `${main.remaining} ${t('fDaysLeft')}` : '', leaveWait),
     tile('time', 'clock', t('fTimeTile'), ''),
-    tile(null, 'user', t('saProfile'), '', 0, '../employee/#details'),
+    tile('profile', 'user', t('saProfile'), ''),
     tile('supplies', 'bag', t('fSupplies'), myReqWait ? `${myReqWait} ${t('waiting')}` : '', pending.filter((p) => p.kind === 'stock').length),
     tile('assets', 'box', t('fAssetsTile'), mine.length ? String(mine.length) : t('fNoneYet'), counts.handovers),
     tile('training', 'book', t('fTraining'), trnOpen.length ? `${trnOpen.length} ${t('fTrnToDo')}` : t('fTrnNone'), trnLate),
-    tile(null, 'key', t('saIt'), '', 0, '../it/#requests'),
-    tile(null, 'idcard', t('saVisitors'), '', 0, '../employee/#visitors'),
+    tile('itaccess', 'key', t('saIt'), ''),
+    tile('visitors', 'idcard', t('saVisitors'), ''),
     h('button', { class: 'stile', onclick: () => { sub = { kind: 'incident' }; window.scrollTo(0, 0); render(); } },
       h('span', { class: 'sti' }, icon('alert')), h('span', { class: 'stl' }, t('saIncident'))));
 }
@@ -682,10 +689,10 @@ function trainingView(list: MyTrn[], lics: MyLic[], sess: MySes[] = [], acks: My
   const name = (x: MyTrn) => (lang === 'th' && x.course_title_th ? x.course_title_th : x.course_title);
   const open = list.filter((x) => x.status === 'assigned'), done = list.filter((x) => x.status === 'done').sort((a, b) => (b.completed_on ?? '').localeCompare(a.completed_on ?? ''));
   return [
-    h('div', { class: 'row' }, h('button', { class: 'btn p', onclick: () => trainingCheckIn() }, '▣ ' + t('fTrnCheckIn')), h('a', { class: 'btn', href: '../training/#center' }, t('fTrnBrowse'))),
+    h('div', { class: 'row' }, h('button', { class: 'btn p', onclick: () => trainingCheckIn() }, '▣ ' + t('fTrnCheckIn')), h('button', { class: 'btn', onclick: () => goSelf('learn') }, t('fTrnBrowse'))),
     acks.length ? card(`${t('fTrnToConfirm')} (${acks.length})`, h('ul', { class: 'list' }, acks.map((a) => h('li', null,
       h('div', { class: 'grow' }, h('div', null, lang === 'th' && a.title_th ? a.title_th : a.title), h('div', { class: 'xs mut' }, `${t('fTrnConfirmBy')} ${fmtDate(a.ack_due_on, lang)}`)),
-      h('a', { class: 'btn sm', href: '../training/#center' }, t('fTrnRead'))))), { flush: true }) : null,
+      h('button', { class: 'btn sm', onclick: () => goSelf('learn') }, t('fTrnRead'))))), { flush: true }) : null,
     up.length ? card(t('fTrnSessions'), h('ul', { class: 'list' }, up.map((s) => h('li', null,
       h('div', { class: 'grow' }, h('div', null, lang === 'th' && s.course_title_th ? s.course_title_th : s.course_title),
         h('div', { class: 'xs mut' }, [fmtDateTime(s.starts_at, lang), s.place, s.site_name, s.trainer].filter(Boolean).join(' · '))),
@@ -693,7 +700,7 @@ function trainingView(list: MyTrn[], lics: MyLic[], sess: MySes[] = [], acks: My
       s.checked_in_at ? h('span', { class: 'pill grn' }, t('fTrnIn')) : null))), { flush: true }) : null,
     card(`${t('fTrnToDoTitle')} (${open.length})`, open.length ? h('ul', { class: 'list' }, open.map((x) => h('li', null,
       h('div', { class: 'grow' }, h('div', null, name(x)), h('div', { class: 'xs mut' }, [x.course_code, x.hours ? `${x.hours} h` : null, `${t('fTrnDue')} ${fmtDate(x.due_on, lang)}`].filter(Boolean).join(' · '))),
-      h('a', { class: 'btn sm', href: `../training/#learn-${x.course_id}` }, t('fTrnOpen')),
+      h('button', { class: 'btn sm', onclick: () => goSelf('learn', x.course_id) }, t('fTrnOpen')),
       x.due_on < todayStr() ? h('span', { class: 'pill red' }, t('fTrnLate')) : null))) : h('div', { class: 'empty' }, t('fTrnNothing')), { flush: true }),
     done.length ? card(t('fTrnDone'), h('ul', { class: 'list' }, done.map((x) => h('li', null,
       h('div', { class: 'grow' }, h('div', null, name(x)), h('div', { class: 'xs mut' }, [x.course_code, x.completed_on ? fmtDate(x.completed_on, lang) : null, x.score != null ? `${x.score}%` : null].filter(Boolean).join(' · '))),

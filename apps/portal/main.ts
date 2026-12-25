@@ -54,11 +54,7 @@ async function render(me: Whoami) {
     h('div', { class: 'secttl' }, t('selfApps'), h('span', { class: 'secsub' }, t('selfAppsSub'))),
     h('div', { class: 'mods' }, selfApps(me, './').map((x) => mod(x.href, x.abbr, x.label, x.sub))),
     funcApps(me, './').length ? h('div', { class: 'secttl' }, t('funcApps'), h('span', { class: 'secsub' }, t('funcAppsSub'))) : null,
-    funcApps(me, './').length ? h('div', { class: 'mods' }, funcApps(me, './').map((x) => mod(x.href, x.abbr, x.label, x.sub))) : null,
-    h('div', { class: 'secttl' }, t('tileSoon')),
-    h('div', { class: 'mods' }, [
-      [t('tileProc'), mod('#', 'PR', t('tileProc'), t('tileSoon'), true)],
-    ].sort((x, y) => (x[0] as string).localeCompare(y[0] as string)).map((x) => x[1] as HTMLAnchorElement)));
+    funcApps(me, './').length ? h('div', { class: 'mods' }, funcApps(me, './').map((x) => mod(x.href, x.abbr, x.label, x.sub))) : null);
 }
 
 // ---------- profile ----------

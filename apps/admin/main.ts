@@ -49,6 +49,8 @@ const PLATFORMS: Record<string, string[]> = {
   bizdev: ['sales', 'implementation', 'salesadmin', 'head'],
   training: ['admin', 'trainer'],
   projects: ['admin', 'salesadmin', 'member'],
+  procurement: ['admin', 'accounting', 'viewer'],
+  suppliers: ['admin', 'manager', 'viewer'],
 };
 
 async function start() {

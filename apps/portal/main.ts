@@ -145,7 +145,7 @@ async function passkeyBlock(me: Whoami) {
 
 // ---------- dashboard and my work, across the platforms ----------
 type Row = Record<string, any>;
-type Work = { held: Row[]; toMe: Row[]; jobs: Row[]; approvals: Row[]; myLeave: Row[]; verify: Row[]; invited: Row[]; pmReviews: Row[];
+type Work = { held: Row[]; toMe: Row[]; jobs: Row[]; approvals: Row[]; myLeave: Row[]; verify: Row[]; invited: Row[]; pmReviews: Row[]; pcApprovals: Row[]; pcGoods: Row[]; pcIntake: Row[];
   admin: { active: number; invited: number; openJobs: number; overduePlans: number; openIncidents: number } | null; count: number };
 
 async function loadWork(me: Whoami): Promise<Work> {
@@ -163,14 +163,24 @@ async function loadWork(me: Whoami): Promise<Work> {
     isAdm ? sb.from('pm_plans').select('id', { count: 'exact', head: true }).eq('active', true).lt('next_due', today) : null,
     isAdm ? sb.from('incidents').select('id', { count: 'exact', head: true }).neq('status', 'closed') : null,
     sb.from('pm_reviews').select('id, request_id, dept_name').eq('mine', true).eq('open_now', true),
+    sb.from('pc_requisitions').select('id, ref, employee_name, total, waiting_on').eq('can_decide', true),
+    sb.from('pc_order_lines').select('id, order_id, description, qty, received_qty, unit').eq('mine', true),
+    me.access.admin || me.access.it || me.access.facility ? sb.from('pc_asset_intake').select('id, description, qty, team, order_ref').eq('status', 'waiting') : null,
   ]);
   const d = (i: number) => ((q[i] as { data?: Row[] } | null)?.data ?? []) as Row[];
   const n = (i: number) => (q[i] as { count?: number } | null)?.count ?? 0;
   const emps = d(6);
-  const w: Work = { held: d(0), toMe: d(1), jobs: d(2), approvals: d(3), myLeave: d(4), verify: d(5), invited: emps.filter((e) => e.status === 'invited'), pmReviews: d(10),
+  const w: Work = { held: d(0), toMe: d(1), jobs: d(2), approvals: d(3), myLeave: d(4), verify: d(5), invited: emps.filter((e) => e.status === 'invited'), pmReviews: d(10), pcApprovals: d(11), pcGoods: [], pcIntake: d(13),
     admin: isAdm ? { active: emps.filter((e) => e.status === 'active').length, invited: emps.filter((e) => e.status === 'invited').length,
       openJobs: n(7), overduePlans: n(8), openIncidents: n(9) } : null, count: 0 };
-  w.count = w.toMe.length + w.jobs.length + w.approvals.length + w.verify.length + w.pmReviews.length;
+  // goods on issued orders that I asked for and have not all arrived (the order view shows only issued orders to requesters)
+  const lines = d(12).filter((l) => Number(l.received_qty) < Number(l.qty));
+  if (lines.length) {
+    const os = await sb.from('pc_orders').select('id, ref, supplier_name, status').in('id', [...new Set(lines.map((l) => l.order_id))]).in('status', ['issued', 'partly_received']);
+    const ok = new Map(((os.data ?? []) as Row[]).map((o) => [o.id, o]));
+    w.pcGoods = lines.filter((l) => ok.has(l.order_id)).map((l) => ({ ...l, ref: ok.get(l.order_id)!.ref, supplier_name: ok.get(l.order_id)!.supplier_name }));
+  }
+  w.count = w.toMe.length + w.jobs.length + w.approvals.length + w.verify.length + w.pmReviews.length + w.pcApprovals.length + w.pcGoods.length + w.pcIntake.length;
   return w;
 }
 
@@ -210,6 +220,12 @@ function workView(w: Work) {
     w.verify.length ? list(t('kToVerify'), w.verify, (r) => h('div', null, h('span', { class: 'ref' }, r.ref), ' ', r.title,
       h('div', { class: 'xs mut' }, r.site_name ?? '')), ['./admin/#jobs', t('wOpenAdmin')]) : null,
     w.invited.length ? list(t('wInvited'), w.invited, (r) => h('div', null, r.full_name, h('div', { class: 'xs mut' }, r.email)), ['./admin/#employees', t('wOpenAdmin')]) : null,
+    w.pcApprovals.length ? list(t('wPcApprovals'), w.pcApprovals, (r) => h('div', null, h('span', { class: 'ref' }, r.ref), ' ', r.employee_name,
+      h('div', { class: 'xs mut' }, [Number(r.total).toLocaleString(), r.waiting_on].filter(Boolean).join(' · '))), ['./procurement/#approvals', t('wOpenPc')]) : null,
+    w.pcGoods.length ? list(t('wPcGoods'), w.pcGoods, (r) => h('div', null, h('span', { class: 'ref' }, r.ref), ' ', r.description,
+      h('div', { class: 'xs mut' }, `${r.received_qty}/${r.qty} ${r.unit} · ${r.supplier_name}`)), ['./procurement/#mine', t('wOpenPc')]) : null,
+    w.pcIntake.length ? list(t('wPcIntake'), w.pcIntake, (r) => h('div', null, `${r.description} × ${r.qty}`, h('div', { class: 'xs mut' }, [String(r.team).toUpperCase(), r.order_ref].filter(Boolean).join(' · '))),
+      ['./procurement/#intake', t('wOpenPc')]) : null,
     w.pmReviews.length ? list(t('wPmReviews'), w.pmReviews, (r) => h('div', null, r.dept_name), ['./projects/#work', t('wOpenPm')]) : null,
     w.myLeave.length ? list(t('kMyLeave'), w.myLeave, (r) => h('div', null, r.leave_type, h('div', { class: 'xs mut' }, `${dt(r.start_date)} – ${dt(r.end_date)} · ${r.days}`))) : null,
   ];

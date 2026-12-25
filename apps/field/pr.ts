@@ -1,0 +1,227 @@
+// Purchase Requisition, the Self App part of Procurement: ask for something to be bought, follow its approval,
+// approve other people's requisitions, and confirm goods when they arrive. Used by the Procurement site and,
+// copied unchanged, by the field app (apps/field/pr.ts in the portal repository), so it imports only shared code.
+import { sb, errText } from '../../packages/shared/supabase';
+import { h, toast, fmtDate, fmtDateTime } from '../../packages/shared/ui';
+import { lang } from '../../packages/shared/i18n';
+import { card, field, sheet } from '../../packages/shared/shell';
+
+const T = {
+  en: {
+    newReq: 'New purchase requisition', myReqs: 'My purchase requisitions', none: 'No requisitions yet.', reason: 'Why it is needed', neededBy: 'Needed by', deliverTo: 'Deliver to',
+    supplierHint: 'Supplier you suggest (optional)', files: 'Quote or photo (optional, PDF or picture)', items: 'Items', addItem: '+ Item', description: 'What to buy', category: 'Category',
+    stockItem: 'Stock item', pickStock: 'Pick the stock item', isAsset: 'Equipment to register as an asset', qty: 'Quantity', unit: 'Unit', price: 'Rough price each', total: 'Rough total',
+    send: 'Send to approval', sent: 'Sent. Your supervisor approves first.', cancel: 'Cancel requisition', cancelQ: 'Cancel this requisition?', why: 'Why', back: 'Back',
+    approvals: 'Approvals', waitingOn: 'Waiting for', toApprove: 'Waiting for your approval', approve: 'Approve', reject: 'Turn down', rejectWhy: 'Why it is turned down',
+    approved: 'Approved.', rejected: 'Turned down.', notAssigned: 'not assigned yet (Procurement admin decides)', by: 'by', goods: 'Goods to confirm', goodsHelp: 'Confirm when the items reach you. Part deliveries are fine.',
+    confirm: 'Confirm received', arrivedOn: 'Arrived on', received: 'received', ordered: 'Ordered', onOrder: 'on order', recorded: 'Recorded. Thank you.', nothingArrived: 'Enter how many arrived.',
+    needSignal: 'This page needs a signal. Try again when you are online.', requester: 'Requested by', lineOf: 'of',
+    s_pending: 'Waiting for approval', s_approved: 'Approved, with Accounting', s_rejected: 'Turned down', s_cancelled: 'Cancelled', s_ordered: 'Ordered', s_received: 'Received',
+    a_waiting: 'Not yet', a_pending: 'Now', a_approved: 'Approved', a_rejected: 'Turned down', a_skipped: 'Skipped',
+  },
+  th: {
+    newReq: 'สร้างใบขอซื้อ', myReqs: 'ใบขอซื้อของฉัน', none: 'ยังไม่มีใบขอซื้อ', reason: 'เหตุผลที่ต้องใช้', neededBy: 'ต้องการภายใน', deliverTo: 'ส่งที่',
+    supplierHint: 'ผู้ขายที่แนะนำ (ไม่บังคับ)', files: 'ใบเสนอราคาหรือรูป (ไม่บังคับ PDF หรือรูปภาพ)', items: 'รายการ', addItem: '+ รายการ', description: 'สิ่งที่ต้องการซื้อ', category: 'หมวด',
+    stockItem: 'รายการในสต็อก', pickStock: 'เลือกรายการในสต็อก', isAsset: 'เป็นอุปกรณ์ที่ต้องลงทะเบียนทรัพย์สิน', qty: 'จำนวน', unit: 'หน่วย', price: 'ราคาประมาณต่อหน่วย', total: 'รวมประมาณ',
+    send: 'ส่งขออนุมัติ', sent: 'ส่งแล้ว หัวหน้างานของคุณอนุมัติก่อน', cancel: 'ยกเลิกใบขอซื้อ', cancelQ: 'ยกเลิกใบขอซื้อนี้?', why: 'เหตุผล', back: 'กลับ',
+    approvals: 'การอนุมัติ', waitingOn: 'รอ', toApprove: 'รอคุณอนุมัติ', approve: 'อนุมัติ', reject: 'ไม่อนุมัติ', rejectWhy: 'เหตุผลที่ไม่อนุมัติ',
+    approved: 'อนุมัติแล้ว', rejected: 'ไม่อนุมัติแล้ว', notAssigned: 'ยังไม่กำหนด (ผู้ดูแลระบบจัดซื้อเป็นผู้ตัดสิน)', by: 'โดย', goods: 'สินค้าที่รอยืนยันการรับ', goodsHelp: 'ยืนยันเมื่อได้รับของ รับบางส่วนก็ได้',
+    confirm: 'ยืนยันการรับ', arrivedOn: 'ได้รับเมื่อ', received: 'ได้รับแล้ว', ordered: 'สั่งซื้อแล้ว', onOrder: 'อยู่ในใบสั่งซื้อ', recorded: 'บันทึกแล้ว ขอบคุณ', nothingArrived: 'กรอกจำนวนที่ได้รับ',
+    needSignal: 'หน้านี้ต้องใช้สัญญาณ ลองอีกครั้งเมื่อออนไลน์', requester: 'ผู้ขอ', lineOf: 'จาก',
+    s_pending: 'รออนุมัติ', s_approved: 'อนุมัติแล้ว อยู่ที่ฝ่ายบัญชี', s_rejected: 'ไม่อนุมัติ', s_cancelled: 'ยกเลิก', s_ordered: 'สั่งซื้อแล้ว', s_received: 'ได้รับแล้ว',
+    a_waiting: 'ยังไม่ถึง', a_pending: 'ตอนนี้', a_approved: 'อนุมัติ', a_rejected: 'ไม่อนุมัติ', a_skipped: 'ข้าม',
+  },
+} as const;
+type K = keyof typeof T.en;
+export const px = (k: K) => T[lang][k];
+const pk = (k: string) => (T[lang] as Record<string, string>)[k] ?? k;
+
+export type Cat = { key: string; en: string; th: string };
+export type Req = { id: string; ref: string; employee_id: string; employee_name: string; unit_name: string | null; site_id: string | null; site_name: string | null; needed_by: string | null;
+  reason: string; supplier_hint: string | null; files: string[]; total: number; status: string; note: string | null; created_at: string; lines_n: number; waiting_on: string | null; can_decide: boolean };
+export type Line = { id: string; req_id: string; line_no: number; description: string; category: string; stock_item_id: string | null; stock_code: string | null; is_asset: boolean;
+  qty: number; unit: string; est_price: number; order_id: string | null; order_ref: string | null; order_status: string | null };
+export type Approval = { id: string; req_id: string; step: number; kind: string; label: string; label_th: string | null; approver_name: string | null; backup_name: string | null;
+  status: string; decided_by_name: string | null; decided_at: string | null; note: string | null; can_decide: boolean };
+type OLine = { id: string; order_id: string; description: string; qty: number; unit: string; received_qty: number; mine: boolean; req_ref: string | null };
+type Order = { id: string; ref: string | null; supplier_name: string; status: string; deliver_by: string | null };
+type Site = { id: string; code: string; name: string };
+type Item = { id: string; code: string; name: string; name_th: string | null; variant: string | null; unit: string };
+
+const num = (v: number) => Number(v).toLocaleString(lang === 'th' ? 'th-TH' : 'en-GB', { maximumFractionDigits: 2 });
+const d = (iso: string | null | undefined) => (iso ? fmtDate(iso.slice(0, 10), lang) : '');
+const opt = (v: string, label: string, sel = false) => h('option', { value: v, selected: sel || undefined }, label);
+const tone = (s: string) => (['approved', 'ordered', 'received'].includes(s) ? 'grn' : s === 'pending' ? 'amb' : s === 'rejected' ? 'red' : '');
+export const reqPill = (s: string) => h('span', { class: `pill ${tone(s)}` }, pk('s_' + s));
+const today = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+
+async function rpc<T = unknown>(fn: string, args: Record<string, unknown>): Promise<T> {
+  const { data, error } = await sb.rpc(fn, args);
+  if (error) { toast(errText(error), 'err'); throw error; }
+  return data as T;
+}
+
+/** Everything the Self App shows for the signed-in person. Null when there is no signal. */
+export type Mine = { reqs: Req[]; lines: Line[]; approvals: Approval[]; toApprove: Req[]; goods: { order: Order; lines: OLine[] }[]; cats: Cat[] };
+export async function loadMine(myId: string): Promise<Mine | null> {
+  try {
+    const [rq, st, ap, ol] = await Promise.all([
+      sb.from('pc_requisitions').select('*').or(`employee_id.eq.${myId},can_decide.eq.true`).order('created_at', { ascending: false }).limit(200),
+      sb.rpc('pc_settings'),
+      sb.from('pc_approvals').select('*').order('step'),
+      sb.from('pc_order_lines').select('id, order_id, description, qty, unit, received_qty, mine, req_ref').eq('mine', true),
+    ]);
+    if (rq.error || st.error) return null;
+    const all = rq.data as Req[];
+    const reqs = all.filter((r) => r.employee_id === myId);
+    const ids = all.map((r) => r.id);
+    const ln = ids.length ? await sb.from('pc_req_lines').select('*').in('req_id', ids).order('line_no') : { data: [], error: null };
+    const open = ((ol.data ?? []) as OLine[]).filter((l) => Number(l.received_qty) < Number(l.qty));
+    const os = open.length ? await sb.from('pc_orders').select('id, ref, supplier_name, status, deliver_by').in('id', [...new Set(open.map((l) => l.order_id))]).in('status', ['issued', 'partly_received']) : { data: [] };
+    const goods = ((os.data ?? []) as Order[]).map((o) => ({ order: o, lines: open.filter((l) => l.order_id === o.id) }));
+    return { reqs, lines: (ln.data ?? []) as Line[], approvals: ((ap.data ?? []) as Approval[]).filter((a) => ids.includes(a.req_id)), toApprove: all.filter((r) => r.can_decide),
+      goods, cats: ((st.data as { categories?: Cat[] }).categories ?? []) };
+  } catch { return null; }
+}
+
+const catName = (cats: Cat[], k: string) => { const c = cats.find((x) => x.key === k); return c ? (lang === 'th' ? c.th : c.en) : k; };
+
+/** The page body: goods to confirm, requisitions to approve, my requisitions. open(r) shows one requisition. */
+export function mineView(m: Mine | null, o: { open: (r: Req) => void; again: () => void; newReq: () => void }): Node[] {
+  if (!m) return [h('div', { class: 'empty' }, px('needSignal'))];
+  const reqLi = (r: Req, who = false) => h('li', { class: 'r', onclick: () => o.open(r) },
+    h('div', { class: 'grow' }, h('div', null, h('span', { class: 'ref' }, r.ref), ' ', who ? r.employee_name : r.reason.slice(0, 60)),
+      h('div', { class: 'xs mut' }, [num(r.total), `${r.lines_n} ${px('items')}`, d(r.created_at), r.status === 'pending' && r.waiting_on ? `${px('waitingOn')} ${r.waiting_on}` : null].filter(Boolean).join(' · '))),
+    reqPill(r.status));
+  return [
+    h('div', { class: 'row' }, h('button', { class: 'btn p', onclick: o.newReq }, '+ ' + px('newReq'))),
+    m.goods.length ? card(`${px('goods')} (${m.goods.reduce((n, g) => n + g.lines.length, 0)})`, [h('div', { class: 'mut sm' }, px('goodsHelp')),
+      h('ul', { class: 'list' }, m.goods.map((g) => h('li', null,
+        h('div', { class: 'grow' }, h('div', null, h('span', { class: 'ref' }, g.order.ref ?? ''), ' ', g.order.supplier_name),
+          h('div', { class: 'xs mut' }, g.lines.map((l) => `${l.description} ${num(l.received_qty)}/${num(l.qty)} ${l.unit}`).join(' · '))),
+        h('button', { class: 'btn sm p', onclick: () => receiveSheet(g.order, g.lines, o.again) }, px('confirm')))))] as Node[], { flush: true }) : null,
+    m.toApprove.length ? card(`${px('toApprove')} (${m.toApprove.length})`, h('ul', { class: 'list' }, m.toApprove.map((r) => reqLi(r, true))), { flush: true }) : null,
+    card(`${px('myReqs')} (${m.reqs.length})`, m.reqs.length ? h('ul', { class: 'list' }, m.reqs.map((r) => reqLi(r))) : h('div', { class: 'empty' }, px('none')), { flush: true }),
+  ].filter(Boolean) as Node[];
+}
+
+/** One requisition: items, approvals in order, and what the viewer can do. */
+export function reqView(r: Req, m: Mine, o: { back: () => void; again: () => void; myId: string; ensureMfa: () => Promise<boolean> }): Node[] {
+  const lines = m.lines.filter((l) => l.req_id === r.id), aps = m.approvals.filter((a) => a.req_id === r.id);
+  const mineNow = aps.find((a) => a.can_decide);
+  const decide = (a: Approval, ok: boolean) => {
+    const note = h('textarea', { rows: 2, required: !ok || undefined }) as HTMLTextAreaElement;
+    const { close } = sheet(`${ok ? px('approve') : px('reject')} · ${r.ref}`, [field(ok ? px('why') : px('rejectWhy'), note, { full: true })],
+      [h('button', { type: 'submit', class: ok ? 'btn p' : 'btn d' }, ok ? px('approve') : px('reject'))], async () => {
+        if (!(await o.ensureMfa())) return;
+        try { await rpc('pc_decide', { p_approval: a.id, p_approve: ok, p_note: note.value }); close(); toast(ok ? px('approved') : px('rejected')); o.again(); } catch { /* shown */ }
+      });
+  };
+  const files = r.files.length ? h('div', { class: 'row' }, r.files.map((f, i) => h('button', { class: 'btn sm', onclick: () => openFile(f) }, `📎 ${i + 1}`))) : null;
+  return [
+    h('button', { class: 'backbtn', onclick: o.back }, '← ' + px('back')),
+    card(`${r.ref} · ${num(r.total)}`, [
+      h('div', { class: 'row' }, reqPill(r.status), r.status === 'pending' && r.waiting_on ? h('span', { class: 'mut sm' }, `${px('waitingOn')} ${r.waiting_on}`) : null),
+      h('div', { class: 'fg' },
+        h('div', { class: 'fl' }, h('label', null, px('requester')), h('div', null, [r.employee_name, r.unit_name].filter(Boolean).join(' · '))),
+        h('div', { class: 'fl' }, h('label', null, px('reason')), h('div', { class: 'pre' }, r.reason)),
+        h('div', { class: 'fl' }, h('label', null, px('neededBy')), h('div', null, d(r.needed_by) || '—')),
+        h('div', { class: 'fl' }, h('label', null, px('deliverTo')), h('div', null, r.site_name ?? '—')),
+        r.supplier_hint ? h('div', { class: 'fl' }, h('label', null, px('supplierHint')), h('div', null, r.supplier_hint)) : null,
+        r.note ? h('div', { class: 'fl' }, h('label', null, px('why')), h('div', null, r.note)) : null),
+      files,
+    ] as Node[]),
+    card(px('items'), h('ul', { class: 'list' }, lines.map((l) => h('li', null,
+      h('div', { class: 'grow' }, h('div', null, `${l.line_no}. ${l.description}`),
+        h('div', { class: 'xs mut' }, [catName(m.cats, l.category), l.stock_code, `${num(l.qty)} ${l.unit} × ${num(l.est_price)}`, l.order_ref ? `${px('onOrder')} ${l.order_ref}` : null].filter(Boolean).join(' · '))),
+      h('span', { class: 'mut sm' }, num(l.qty * l.est_price))))), { flush: true }),
+    card(px('approvals'), h('ul', { class: 'list' }, aps.map((a) => h('li', null,
+      h('div', { class: 'grow' }, h('div', null, lang === 'th' && a.label_th ? a.label_th : a.label),
+        h('div', { class: 'xs mut' }, a.decided_by_name ? `${px('by')} ${a.decided_by_name} · ${fmtDateTime(a.decided_at!, lang)}${a.note ? ' · ' + a.note : ''}`
+          : ['supervisor', 'ladder'].includes(a.kind) ? (a.approver_name ? [a.approver_name, a.backup_name].filter(Boolean).join(' / ') : px('notAssigned')) : '')),
+      h('span', { class: `pill ${a.status === 'approved' ? 'grn' : a.status === 'pending' ? 'amb' : a.status === 'rejected' ? 'red' : ''}` }, pk('a_' + a.status))))), { flush: true }),
+    mineNow ? h('div', { class: 'row' }, h('button', { class: 'btn p', onclick: () => decide(mineNow, true) }, px('approve')), h('button', { class: 'btn d', onclick: () => decide(mineNow, false) }, px('reject'))) : null,
+    r.employee_id === o.myId && ['pending', 'approved'].includes(r.status) && !lines.some((l) => l.order_id) ? h('div', { class: 'row' },
+      h('button', { class: 'btn ghost d', onclick: async () => { if (!confirm(px('cancelQ'))) return; try { await rpc('pc_requisition_cancel', { p_id: r.id, p_note: null }); o.again(); } catch { /* shown */ } } }, px('cancel'))) : null,
+  ].filter(Boolean) as Node[];
+}
+
+async function openFile(path: string) {
+  const w = window.open('', '_blank');
+  const { data, error } = await sb.storage.from('pc-files').createSignedUrl(path, 600);
+  if (error || !data) { w?.close(); toast(errText(error), 'err'); return; }
+  if (w) { w.opener = null; w.location.href = data.signedUrl; } else window.location.href = data.signedUrl;
+}
+
+/** New requisition form. home is the person's home site; done() runs after it is sent. */
+export async function newReqSheet(cats: Cat[], home: string | null, done: () => void) {
+  const [st, it] = await Promise.all([sb.from('sites').select('id, code, name').eq('active', true).order('code'), sb.from('stock_items').select('id, code, name, name_th, variant, unit').eq('active', true).order('name')]);
+  const sites = (st.data ?? []) as Site[], items = (it.data ?? []) as Item[];
+  const id = crypto.randomUUID();
+  const reason = h('textarea', { rows: 2, required: true }) as HTMLTextAreaElement;
+  const need = h('input', { type: 'date', min: today() }) as HTMLInputElement;
+  const site = h('select', null, opt('', '—'), sites.map((s) => opt(s.id, `${s.code} · ${s.name}`, s.id === home))) as HTMLSelectElement;
+  const hint = h('input') as HTMLInputElement;
+  const file = h('input', { type: 'file', accept: 'application/pdf,image/png,image/jpeg', multiple: true }) as HTMLInputElement;
+  const box = h('div', { class: 'prl' });
+  const totalEl = h('b', null, '0');
+  const recalc = () => { let t = 0; box.querySelectorAll('.prline').forEach((x) => { const q = Number((x.querySelector('.q') as HTMLInputElement).value) || 0; const p = Number((x.querySelector('.p') as HTMLInputElement).value) || 0; t += q * p; }); totalEl.textContent = num(t); };
+  const addLine = () => {
+    const desc = h('input', { required: true, placeholder: px('description') }) as HTMLInputElement;
+    const cat = h('select', null, cats.map((c) => opt(c.key, lang === 'th' ? c.th : c.en, c.key === 'other'))) as HTMLSelectElement;
+    const stock = h('select', { hidden: true }, opt('', px('pickStock')), items.map((i) => opt(i.id, `${i.code} · ${lang === 'th' && i.name_th ? i.name_th : i.name}${i.variant ? ' (' + i.variant + ')' : ''}`))) as HTMLSelectElement;
+    const asset = h('input', { type: 'checkbox' }) as HTMLInputElement;
+    const assetL = h('label', { class: 'chk', hidden: true }, asset, ' ', px('isAsset'));
+    const qty = h('input', { class: 'q', type: 'number', min: '0.01', step: '0.01', value: '1', required: true, inputmode: 'decimal' }) as HTMLInputElement;
+    const unit = h('input', { value: 'pcs', size: 6 }) as HTMLInputElement;
+    const price = h('input', { class: 'p', type: 'number', min: '0', step: '0.01', inputmode: 'decimal', placeholder: px('price') }) as HTMLInputElement;
+    cat.addEventListener('change', () => { stock.hidden = cat.value !== 'stock'; assetL.hidden = !['it', 'facility'].includes(cat.value); asset.checked = !assetL.hidden; });
+    stock.addEventListener('change', () => { const i = items.find((x) => x.id === stock.value); if (i) { if (!desc.value) desc.value = i.name; unit.value = i.unit; } });
+    qty.addEventListener('input', recalc); price.addEventListener('input', recalc);
+    const line = h('div', { class: 'prline' }, desc, h('div', { class: 'prrow' }, cat, stock), assetL,
+      h('div', { class: 'prrow' }, field(px('qty'), qty), field(px('unit'), unit), field(px('price'), price),
+        h('button', { type: 'button', class: 'btn sm ghost', onclick: () => { line.remove(); recalc(); } }, '×')));
+    line.dataset.k = '1';
+    (line as HTMLElement & { get?: () => unknown }).get = () => ({ description: desc.value, category: cat.value, stock_item_id: stock.value || null, is_asset: asset.checked,
+      qty: Number(qty.value), unit: unit.value, est_price: Number(price.value) || 0 });
+    box.appendChild(line);
+  };
+  addLine();
+  const { close } = sheet(px('newReq'), [
+    field(px('reason'), reason, { full: true }),
+    h('div', { class: 'fg' }, field(px('neededBy'), need), field(px('deliverTo'), site), field(px('supplierHint'), hint, { full: true })),
+    h('div', { class: 'dsec' }, px('items')), box, h('button', { type: 'button', class: 'btn sm', onclick: addLine }, px('addItem')),
+    h('div', { class: 'row' }, h('span', { class: 'mut' }, px('total') + ': '), totalEl),
+    field(px('files'), file, { full: true }),
+  ] as Node[], [h('button', { type: 'submit', class: 'btn p' }, px('send'))], async () => {
+    const lines = [...box.querySelectorAll('.prline')].map((x) => (x as HTMLElement & { get: () => { category: string; stock_item_id: string | null } }).get());
+    if (lines.some((l) => l.category === 'stock' && !l.stock_item_id)) { toast(px('pickStock'), 'err'); return; }
+    const paths: string[] = [];
+    for (const f of [...(file.files ?? [])].slice(0, 5)) {
+      const path = `req/${id}/${crypto.randomUUID()}.${f.type === 'application/pdf' ? 'pdf' : f.type === 'image/png' ? 'png' : 'jpg'}`;
+      const up = await sb.storage.from('pc-files').upload(path, f, { contentType: f.type, upsert: false });
+      if (up.error) { toast(errText(up.error), 'err'); return; }
+      paths.push(path);
+    }
+    try {
+      await rpc('pc_requisition_submit', { p: { id, reason: reason.value, needed_by: need.value || null, site_id: site.value || null, supplier_hint: hint.value, files: paths, lines } });
+      close(); toast(px('sent')); done();
+    } catch { /* shown */ }
+  });
+}
+
+/** Confirm goods that reached me on one order. */
+export function receiveSheet(o: Order, lines: OLine[], done: () => void) {
+  const on = h('input', { type: 'date', value: today(), max: today(), required: true }) as HTMLInputElement;
+  const note = h('textarea', { rows: 2 }) as HTMLTextAreaElement;
+  const qs = lines.map((l) => ({ l, inp: h('input', { type: 'number', min: '0', step: '0.01', max: String(Number(l.qty) - Number(l.received_qty)), value: String(Number(l.qty) - Number(l.received_qty)), inputmode: 'decimal' }) as HTMLInputElement }));
+  const { close } = sheet(`${px('confirm')} · ${o.ref ?? ''}`, [
+    h('div', { class: 'mut sm' }, o.supplier_name),
+    ...qs.map(({ l, inp }) => field(`${l.description} (${num(l.received_qty)} ${px('received')} ${px('lineOf')} ${num(l.qty)} ${l.unit})`, inp, { full: true })),
+    h('div', { class: 'fg' }, field(px('arrivedOn'), on), field(px('why'), note, { full: true })),
+  ] as Node[], [h('button', { type: 'submit', class: 'btn p' }, px('confirm'))], async () => {
+    const p = qs.map(({ l, inp }) => ({ id: l.id, qty: Number(inp.value) || 0 })).filter((x) => x.qty > 0);
+    if (!p.length) { toast(px('nothingArrived'), 'err'); return; }
+    try { await rpc('pc_receive', { p_order: o.id, p_lines: p, p_on: on.value, p_note: note.value }); close(); toast(px('recorded')); done(); } catch { /* shown */ }
+  });
+}

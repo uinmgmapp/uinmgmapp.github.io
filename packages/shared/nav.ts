@@ -14,7 +14,6 @@ export type ModNav = { dash: Partial<NavItem>; work: Partial<NavItem> };
  */
 export function navGroups(me: Whoami, base: string, mod?: ModNav, apps = false): NavGroup[] {
   const portal = base + '#';
-  const byName = (x: NavItem, y: NavItem) => x.label.localeCompare(y.label);
   const top: NavGroup = { items: [
       { key: 'home', label: t('home2'), href: base, icon: 'home' },
       { key: 'dash', label: t('dashboard'), href: portal + 'dashboard', icon: 'chart', ...(mod?.dash ?? {}) },
@@ -26,9 +25,6 @@ export function navGroups(me: Whoami, base: string, mod?: ModNav, apps = false):
     top,
     { title: t('selfApps'), items: selfApps(me, base).map(({ key, label, href, icon }) => ({ key, label, href, icon })) },
     { title: t('funcApps'), items: funcApps(me, base).map(({ key, label, href, icon }) => ({ key, label, href, icon })) },
-    { title: t('tileSoon'), items: [
-      { key: 'proc', label: t('tileProc'), off: true, icon: 'file' },
-    ].sort(byName) },
   ];
 }
 
@@ -50,6 +46,7 @@ export function selfApps(me: Whoami, base: string): AppTile[] {
     x('mytraining', 'saTraining', 'saTrainingSub', 'training/#mine', 'book', 'TR'),
     x('itaccess', 'saIt', 'saItSub', 'it/#requests', 'key', 'IT'),
     x('visitors', 'saVisitors', 'saVisitorsSub', 'employee/#visitors', 'idcard', 'VI'),
+    x('purchase', 'saPurchase', 'saPurchaseSub', 'procurement/#mine', 'cart', 'PR'),
     x('incident', 'saIncident', 'saIncidentSub', 'employee/#incident', 'alert', 'RI'),
     x('phone', 'saPhone', 'saPhoneSub', 'employee/#phone', 'phone', 'PH'),
   ];
@@ -68,6 +65,8 @@ export function funcApps(me: Whoami, base: string): AppTile[] {
     a.admin || a.training ? x('training', 'tileTraining', 'tileTrainingSub', base + 'training/', 'book', 'TR') : null,
     a.admin || a.hr ? x('hr', 'tileHr', 'tileHrSub', base + 'hr/', 'briefcase', 'HR') : null,
     a.admin || a.projects || ['head', 'salesadmin', 'implementation'].includes(a.bizdev ?? '') ? x('projects', 'tilePm', 'tilePmSub', base + 'projects/', 'kanban', 'PM') : null,
+    a.admin || a.procurement ? x('procurement', 'tileProc', 'tileProcSub', base + 'procurement/', 'cart', 'PC') : null,
+    a.admin || a.suppliers || ['admin', 'accounting'].includes(a.procurement ?? '') ? x('suppliers', 'tileSup', 'tileSupSub', base + 'suppliers/', 'truck', 'SP') : null,
     a.admin ? x('admin', 'tileAdmin', 'tileAdminSub', base + 'admin/', 'lock', 'AD') : null,
   ].filter((v): v is AppTile => Boolean(v)).sort((p, q) => p.label.localeCompare(q.label));
 }

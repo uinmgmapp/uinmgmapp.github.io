@@ -12,6 +12,7 @@ import { t, toggleLang, lang, type Key } from '../../packages/shared/i18n';
 import { CONFIG } from '../../packages/shared/config';
 import { outbox, cache, type OutboxItem } from './store';
 import { profileApp, itApp, visitorsApp, handoversCard, learnApp, openCourse, leaveLearning } from './self';
+import { loadMine, mineView, reqView, newReqSheet, type Req } from './pr';
 import { relock, canLock } from './lock';
 import { type Sub, type Ctx, downloadOps, todayExtras, reportExtras, workView, jobView, assetView, faultForm, incidentForm, logForm, teamExtras, assetCodeFrom, patrolView, patrolOn } from './ops';
 
@@ -607,7 +608,8 @@ async function homeBar() {
 }
 
 // ---------- self: my leave, assets, attendance, training ----------
-type SelfApp = 'leave' | 'assets' | 'time' | 'supplies' | 'training' | 'profile' | 'itaccess' | 'visitors' | 'learn';
+type SelfApp = 'leave' | 'assets' | 'time' | 'supplies' | 'training' | 'profile' | 'itaccess' | 'visitors' | 'learn' | 'purchase';
+let prOpen: Req | null = null;
 type SItem = { id: string; code: string; name: string; name_th: string | null; variant: string | null; unit: string; category: string };
 type SReq = { id: string; ref: string; status: string; site_code: string; created_at: string; reason: string | null;
   lines: { name: string; name_th: string | null; variant: string | null; qty: number; issued_qty: number }[] };
@@ -615,13 +617,24 @@ let selfApp: SelfApp | null = null;
 /** Open a Self page (used from training to reach the learning center, all inside this app). */
 function goSelf(k: SelfApp | null, courseId: string | null = null) { selfApp = k; openCourse(courseId); window.scrollTo(0, 0); render(); }
 
+/** Purchase requests inside the app: my requisitions, approvals, goods to confirm (pr.ts, shared with Procurement). */
+async function purchaseApp(again: () => void): Promise<Node[]> {
+  const m = await loadMine(me!.employee!.id);
+  if (prOpen && m) {
+    const r = [...m.reqs, ...m.toApprove].find((x) => x.id === prOpen!.id);
+    if (r) return reqView(r, m, { back: () => { prOpen = null; render(); }, again, myId: me!.employee!.id, ensureMfa: () => ensureMfa(root, () => render()) });
+    prOpen = null;
+  }
+  return mineView(m, { open: (r) => { prOpen = r; window.scrollTo(0, 0); render(); }, again, newReq: () => void newReqSheet(m?.cats ?? [], null, again) });
+}
+
 /** Self: one tile per function (icon over label, two per row); a tile opens that function, with a way back. */
 async function selfView() {
   const bal = (await cache.get<Bal[]>('balance')) ?? [];
   const mine = (await cache.get<MyAsset[]>('myassets')) ?? [];
   const counts = (await cache.get<{ handovers: number; team: number }>('counts')) ?? { handovers: 0, team: 0 };
   const trn = (await cache.get<MyTrn[]>('training')) ?? [];
-  const open = (k: SelfApp | null) => () => { if (k !== 'learn') leaveLearning(); selfApp = k; window.scrollTo(0, 0); render(); };
+  const open = (k: SelfApp | null) => () => { if (k !== 'learn') leaveLearning(); prOpen = null; selfApp = k; window.scrollTo(0, 0); render(); };
   if (selfApp) {
     const back = h('button', { class: 'backbtn', onclick: open(selfApp === 'learn' ? 'training' : null) }, icon('back'), selfApp === 'learn' ? t('fTraining') : t('fBackSelf'));
     const again = () => render();
@@ -640,6 +653,7 @@ async function selfView() {
       : selfApp === 'profile' ? await profileApp(me!, again)
       : selfApp === 'itaccess' ? await itApp(me!, again)
       : selfApp === 'visitors' ? await visitorsApp(me!, again)
+      : selfApp === 'purchase' ? await purchaseApp(again)
       : selfApp === 'learn' ? await learnApp(me!, async () => { await refreshSelf(me!).catch(() => undefined); render(); })
       : trainingView(trn, (await cache.get<MyLic[]>('licences')) ?? [], (await cache.get<MySes[]>('sessions')) ?? [], (await cache.get<MyAck[]>('acks')) ?? []);
     return h('div', null, back, ...body);
@@ -663,6 +677,7 @@ async function selfView() {
     tile('training', 'book', t('fTraining'), trnOpen.length ? `${trnOpen.length} ${t('fTrnToDo')}` : t('fTrnNone'), trnLate),
     tile('itaccess', 'key', t('saIt'), ''),
     tile('visitors', 'idcard', t('saVisitors'), ''),
+    tile('purchase', 'cart', t('saPurchase'), ''),
     h('button', { class: 'stile', onclick: () => { sub = { kind: 'incident' }; window.scrollTo(0, 0); render(); } },
       h('span', { class: 'sti' }, icon('alert')), h('span', { class: 'stl' }, t('saIncident'))));
 }

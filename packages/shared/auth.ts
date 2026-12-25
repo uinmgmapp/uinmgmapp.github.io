@@ -59,16 +59,16 @@ async function phoneStop(root: HTMLElement, session: Session | null, fromLink: s
 const SITE_LICENCE: Record<string, string> = { hr: 'hr', facility: 'facility', assets: 'assets', it: 'it', training: 'training', procurement: 'procurement',
   suppliers: 'suppliers', bizdev: 'bizdev', projects: 'projects' };
 const LIC_TEXT = {
-  en: { title: 'This app is not licensed', sub: 'Your company has no active licence for this app. An admin can turn it on in Admin > App licences.', back: 'Back to the portal' },
-  th: { title: 'แอปนี้ยังไม่มีไลเซนส์', sub: 'บริษัทของคุณยังไม่มีไลเซนส์ที่ใช้งานได้สำหรับแอปนี้ ผู้ดูแลระบบเปิดได้ที่ ผู้ดูแลระบบ > ไลเซนส์แอป', back: 'กลับไปที่พอร์ทัล' },
+  en: { expTitle: 'This app\'s licence has expired', expSub: 'Your company\'s licence for this app has ended. Your data is kept. An admin can renew it in Admin > App licences.', title: 'This app is not licensed', sub: 'Your company has no active licence for this app. An admin can turn it on in Admin > App licences.', back: 'Back to the portal' },
+  th: { expTitle: 'ไลเซนส์ของแอปนี้หมดอายุแล้ว', expSub: 'ไลเซนส์ของบริษัทสำหรับแอปนี้สิ้นสุดแล้ว ข้อมูลยังเก็บไว้ ผู้ดูแลระบบต่ออายุได้ที่ ผู้ดูแลระบบ > ไลเซนส์แอป', title: 'แอปนี้ยังไม่มีไลเซนส์', sub: 'บริษัทของคุณยังไม่มีไลเซนส์ที่ใช้งานได้สำหรับแอปนี้ ผู้ดูแลระบบเปิดได้ที่ ผู้ดูแลระบบ > ไลเซนส์แอป', back: 'กลับไปที่พอร์ทัล' },
 };
 async function licenceStop(root: HTMLElement): Promise<boolean> {
   const key = SITE_LICENCE[location.pathname.split('/').filter(Boolean)[0] ?? ''];
   if (!key) return false;
-  const { data, error } = await sb.rpc('licensed_apps');
-  if (error || !Array.isArray(data) || (data as string[]).includes(key)) return false;
+  const { data, error } = await sb.rpc('app_licence_state', { p_app: key });
+  if (error || !data || data === 'ok') return false;
   const tx = LIC_TEXT[lang === 'th' ? 'th' : 'en'];
-  screen(root, tx.title, tx.sub, h('button', { type: 'button', class: 'go', onclick: () => { location.href = new URL('/', location.origin).href; } }, tx.back));
+  screen(root, data === 'expired' ? tx.expTitle : tx.title, data === 'expired' ? tx.expSub : tx.sub, h('button', { type: 'button', class: 'go', onclick: () => { location.href = new URL('/', location.origin).href; } }, tx.back));
   return true;
 }
 

@@ -285,6 +285,8 @@ img.idphoto{object-fit:cover;display:block}
 .stiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .stile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:128px;padding:16px 10px;border:1px solid var(--acc-line,var(--line));border-radius:16px;background:var(--acc-soft);color:var(--ink);font:inherit;text-align:center;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .stile:active{transform:scale(.97)}
+.stile.off{opacity:.5;cursor:default}
+.stile.off:active{transform:none}
 .stile .sti{position:relative;display:grid;place-items:center;color:var(--acc)}
 .stile .sti .ic{width:36px;height:36px;stroke-width:1.8}
 .stile .sti .badge{position:absolute;top:-6px;right:-12px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;font:600 11px/18px var(--f-sans);text-align:center}

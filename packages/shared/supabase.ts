@@ -17,6 +17,8 @@ export type Whoami = {
   reports: number;
   /** Apps with a valid licence (Admin > App licences). Missing on an old server: treat everything as licensed. */
   apps?: string[];
+  /** Apps whose licence has passed its end date: shown greyed out, not openable. Turned-off apps are in neither list. */
+  apps_expired?: string[];
 };
 
 export async function whoami(): Promise<Whoami> {

@@ -52,9 +52,9 @@ async function render(me: Whoami) {
           h('button', { class: 'btn sm', onclick: async () => { if (await ensureMfa(root, () => render(me))) render(await whoami()); } }, t('mfaSetup')))
       : null,
     h('div', { class: 'secttl' }, t('selfApps'), h('span', { class: 'secsub' }, t('selfAppsSub'))),
-    h('div', { class: 'mods' }, selfApps(me, './').map((x) => mod(x.href, x.abbr, x.label, x.sub))),
+    h('div', { class: 'mods' }, selfApps(me, './').map((x) => mod(x.href, x.abbr, x.label, x.sub, x.expired))),
     funcApps(me, './').length ? h('div', { class: 'secttl' }, t('funcApps'), h('span', { class: 'secsub' }, t('funcAppsSub'))) : null,
-    funcApps(me, './').length ? h('div', { class: 'mods' }, funcApps(me, './').map((x) => mod(x.href, x.abbr, x.label, x.sub))) : null);
+    funcApps(me, './').length ? h('div', { class: 'mods' }, funcApps(me, './').map((x) => mod(x.href, x.abbr, x.label, x.sub, x.expired))) : null);
 }
 
 // ---------- profile ----------

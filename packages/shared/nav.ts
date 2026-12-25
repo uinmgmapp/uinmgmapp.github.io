@@ -23,13 +23,17 @@ export function navGroups(me: Whoami, base: string, mod?: ModNav, apps = false):
   if (!apps) return [top];
   return [
     top,
-    { title: t('selfApps'), items: selfApps(me, base).map(({ key, label, href, icon }) => ({ key, label, href, icon })) },
-    { title: t('funcApps'), items: funcApps(me, base).map(({ key, label, href, icon }) => ({ key, label, href, icon })) },
+    { title: t('selfApps'), items: selfApps(me, base).filter((a) => !a.expired).map(({ key, label, href, icon }) => ({ key, label, href, icon })) },
+    { title: t('funcApps'), items: funcApps(me, base).filter((a) => !a.expired).map(({ key, label, href, icon }) => ({ key, label, href, icon })) },
   ];
 }
 
 /** Is this app licensed? Workplace core (no key) always is. */
 export const licensed = (me: Whoami, key: string | null) => !key || !me.apps || me.apps.includes(key);
+/** Licence passed its end date: the tile shows greyed out and does not open. */
+export const expired = (me: Whoami, key: string | null) => !licensed(me, key) && Boolean(me.apps_expired?.includes(key!));
+const showTile = (me: Whoami, k: string) => licensed(me, LICENCE_OF[k] ?? null) || expired(me, LICENCE_OF[k] ?? null);
+const mark = (me: Whoami, a: AppTile): AppTile => (expired(me, LICENCE_OF[a.key] ?? null) ? { ...a, expired: true, sub: t('licExpired' as never) } : a);
 /** Which licence each Self App and Functional App needs (null: part of the workplace core). */
 export const LICENCE_OF: Record<string, string | null> = {
   leave: 'hr', time: 'hr', profile: 'hr', supplies: 'facility', visitors: 'facility', myassets: 'assets', mytraining: 'training', itaccess: 'it', purchase: 'procurement',
@@ -37,7 +41,7 @@ export const LICENCE_OF: Record<string, string | null> = {
   procurement: 'procurement', suppliers: 'suppliers', admin: null,
 };
 
-export type AppTile = { key: string; label: string; sub: string; href: string; icon: string; abbr: string };
+export type AppTile = { key: string; label: string; sub: string; href: string; icon: string; abbr: string; expired?: boolean };
 
 /**
  * Self Apps: what every employee uses for themselves. Each opens its page in the platform that serves it.
@@ -58,7 +62,7 @@ export function selfApps(me: Whoami, base: string): AppTile[] {
     x('purchase', 'saPurchase', 'saPurchaseSub', 'procurement/#mine', 'cart', 'PR'),
     x('incident', 'saIncident', 'saIncidentSub', 'employee/#incident', 'alert', 'RI'),
     x('phone', 'saPhone', 'saPhoneSub', 'employee/#phone', 'phone', 'PH'),
-  ].filter((a) => licensed(me, LICENCE_OF[a.key] ?? null));
+  ].filter((a) => showTile(me, a.key)).map((a) => mark(me, a));
 }
 
 /** Functional Apps: each team's own platform, for the people who work in that team. Sorted by name. */
@@ -77,5 +81,5 @@ export function funcApps(me: Whoami, base: string): AppTile[] {
     a.admin || a.procurement ? x('procurement', 'tileProc', 'tileProcSub', base + 'procurement/', 'cart', 'PC') : null,
     a.admin || a.suppliers || ['admin', 'accounting'].includes(a.procurement ?? '') ? x('suppliers', 'tileSup', 'tileSupSub', base + 'suppliers/', 'truck', 'SP') : null,
     a.admin ? x('admin', 'tileAdmin', 'tileAdminSub', base + 'admin/', 'lock', 'AD') : null,
-  ].filter((v): v is AppTile => Boolean(v) && licensed(me, LICENCE_OF[v!.key] ?? null)).sort((p, q) => p.label.localeCompare(q.label));
+  ].filter((v): v is AppTile => Boolean(v) && showTile(me, v!.key)).map((a) => mark(me, a)).sort((p, q) => p.label.localeCompare(q.label));
 }

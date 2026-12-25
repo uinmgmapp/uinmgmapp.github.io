@@ -12,7 +12,7 @@ type Lic = { app: string; plan: string; licence_key: string; seats: number | nul
 
 const T = {
   en: {
-    help: 'A mock of selling the workplace as a subscription. Each app below needs an active licence. Without one, the app and its Self Apps are hidden from staff on the portal, the field app and the Employee portal, and its site says it is not licensed. Nothing is deleted: turning a licence on again brings everything back. There is no payment here.',
+    help: 'A mock of selling the workplace as a subscription. Each app below needs an active licence. If a licence was never bought or is turned off, the app and its Self Apps are hidden from staff. If it has expired, they show greyed out and cannot be opened. Either way the app\'s own site says so. Nothing is deleted: turning a licence on again brings everything back. There is no payment here.',
     core: 'Workplace core, always included', coreList: 'Application portal, Admin, Field app, Employee portal, Report an incident, My phone, Profile',
     app: 'App', covers: 'Self Apps it includes', plan: 'Plan', seats: 'Seats', seatsHelp: 'Leave empty for unlimited. Used counts people given access to the app in Admin > Employees > Access.',
     period: 'Period', key: 'Licence key', keyHelp: 'Leave empty to make a new one.', starts: 'Starts', ends: 'Ends', endsHelp: 'Leave empty for no end date.', note: 'Note',
@@ -23,7 +23,7 @@ const T = {
     egrcNote: 'eGRC is its own site: the licence hides its tile on the portal. Core keeps sending eGRC its events either way.',
   },
   th: {
-    help: 'จำลองการขายระบบแบบสมัครสมาชิก แต่ละแอปด้านล่างต้องมีไลเซนส์ที่ใช้งานได้ ถ้าไม่มี แอปและ Self App ของแอปนั้นจะถูกซ่อนจากพนักงานในพอร์ทัล แอปภาคสนาม และพอร์ทัลพนักงาน และเว็บของแอปจะแจ้งว่าไม่มีไลเซนส์ ข้อมูลไม่ถูกลบ เปิดไลเซนส์อีกครั้งทุกอย่างจะกลับมา ไม่มีการชำระเงินในหน้านี้',
+    help: 'จำลองการขายระบบแบบสมัครสมาชิก แต่ละแอปด้านล่างต้องมีไลเซนส์ที่ใช้งานได้ ถ้าไม่เคยซื้อหรือถูกปิด แอปและ Self App ของแอปจะถูกซ่อนจากพนักงาน ถ้าหมดอายุ จะแสดงเป็นสีจางและเปิดไม่ได้ เว็บของแอปจะแจ้งไว้เช่นกัน ข้อมูลไม่ถูกลบ เปิดไลเซนส์อีกครั้งทุกอย่างจะกลับมา ไม่มีการชำระเงินในหน้านี้',
     core: 'ส่วนหลักของระบบ รวมอยู่เสมอ', coreList: 'พอร์ทัลแอปพลิเคชัน ผู้ดูแลระบบ แอปภาคสนาม พอร์ทัลพนักงาน แจ้งเหตุการณ์ โทรศัพท์ของฉัน โปรไฟล์',
     app: 'แอป', covers: 'Self App ที่รวมอยู่', plan: 'แพ็กเกจ', seats: 'จำนวนผู้ใช้', seatsHelp: 'เว้นว่างถ้าไม่จำกัด จำนวนที่ใช้คือผู้ที่ได้รับสิทธิ์แอปนี้ใน ผู้ดูแลระบบ > พนักงาน > สิทธิ์',
     period: 'ระยะเวลา', key: 'รหัสไลเซนส์', keyHelp: 'เว้นว่างเพื่อสร้างรหัสใหม่', starts: 'เริ่ม', ends: 'สิ้นสุด', endsHelp: 'เว้นว่างถ้าไม่มีวันสิ้นสุด', note: 'หมายเหตุ',

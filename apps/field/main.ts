@@ -13,7 +13,7 @@ import { CONFIG } from '../../packages/shared/config';
 import { outbox, cache, type OutboxItem } from './store';
 import { profileApp, itApp, visitorsApp, handoversCard, learnApp, openCourse, leaveLearning } from './self';
 import { loadMine, mineView, reqView, newReqSheet, type Req } from './pr';
-import { licensed } from '../../packages/shared/nav';
+import { licensed, expired } from '../../packages/shared/nav';
 /** Licence each Self tile needs (Admin > App licences). */
 const TILE_LICENCE: Record<string, string> = { leave: 'hr', time: 'hr', profile: 'hr', supplies: 'facility', visitors: 'facility', assets: 'assets', training: 'training', itaccess: 'it', purchase: 'procurement' };
 const lic = (k: string) => licensed(me!, TILE_LICENCE[k] ?? k);
@@ -667,7 +667,8 @@ async function selfView() {
   const trnOpen = trn.filter((x) => x.status === 'assigned'), trnLate = trnOpen.filter((x) => x.due_on < todayStr()).length + licWarn + ((await cache.get<MyAck[]>('acks')) ?? []).length;
   const leaveWait = pending.filter((p) => p.kind === 'leave').length;
   const myReqWait = ((await cache.get<SReq[]>('myreqs')) ?? []).filter((r) => r.status === 'pending').length;
-  const tile = (k: SelfApp | null, ic: string, label: string, sub: string, badge = 0, href?: string) => k && !lic(k) ? null :
+  const tile = (k: SelfApp | null, ic: string, label: string, sub: string, badge = 0, href?: string) => k && !lic(k)
+    ? (expired(me!, TILE_LICENCE[k] ?? k) ? h('button', { class: 'stile off', disabled: true }, h('span', { class: 'sti' }, icon(ic)), h('span', { class: 'stl' }, label), h('span', { class: 'sts' }, t('licExpired'))) : null) :
     h(href ? 'a' : 'button', { class: 'stile', onclick: href ? undefined : open(k), href },
       h('span', { class: 'sti' }, icon(ic), badge ? h('span', { class: 'badge' }, badge > 9 ? '9+' : badge) : null),
       h('span', { class: 'stl' }, label), sub ? h('span', { class: 'sts' }, sub) : null);

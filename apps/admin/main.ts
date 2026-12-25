@@ -22,7 +22,7 @@ const SITE_STATUS: [string, 'stActive' | 'stPlanned' | 'stRenovation' | 'stClose
 
 const root = document.getElementById('app')!;
 let me: Whoami;
-const TABS = ['employees', 'units', 'sites', 'plans', 'jobs', 'fieldapp', 'devices'] as const;
+const TABS = ['employees', 'units', 'sites', 'plans', 'jobs', 'fieldapp', 'devices', 'data'] as const;
 let tab: typeof TABS[number] = (TABS as readonly string[]).includes(location.hash.slice(1)) ? location.hash.slice(1) as typeof TABS[number] : 'employees';
 let units: Unit[] = [], emps: Emp[] = [], access: Acc[] = [], sites: Site[] = [];
 type Asset = { id: string; code: string; name: string; name_th: string | null; category: string; site_id: string | null; site_name: string | null;
@@ -90,14 +90,14 @@ async function rpc(fn: string, args: Record<string, unknown>) {
 function render() {
   const addBtn = h('button', { class: 'btn p', onclick: () => (tab === 'employees' ? editEmployee() : tab === 'units' ? editUnit() : tab === 'sites' ? editSite()
     : tab === 'plans' ? editPlan() : newJob()) }, '+ ' + (tab === 'jobs' ? t('newJob') : t('add')));
-  if (tab === 'fieldapp' || tab === 'devices' || tab === 'plans' || tab === 'jobs') addBtn.hidden = true;
+  if (tab === 'fieldapp' || tab === 'devices' || tab === 'plans' || tab === 'jobs' || tab === 'data') addBtn.hidden = true;
   const view = shell({
-    root, active: 'admin', groups: navGroups(me, '../'), brand: t('tileAdmin'), title: tab === 'fieldapp' ? t('tileField') : tab === 'devices' ? t('devices') : t(tab), crumb: t('admin'), user: me.employee?.email ?? '',
+    root, active: 'admin', groups: navGroups(me, '../'), brand: t('tileAdmin'), title: tab === 'fieldapp' ? t('tileField') : tab === 'devices' ? t('devices') : tab === 'data' ? t('clearData') : t(tab), crumb: t('admin'), user: me.employee?.email ?? '',
     acts: [addBtn], onLang: render, tab,
-    tabs: TABS.map((k) => ({ key: k, label: k === 'fieldapp' ? t('tileField') : k === 'devices' ? t('devices') : t(k), onclick: () => { tab = k; history.replaceState(null, '', '#' + k); render(); } })),
+    tabs: TABS.map((k) => ({ key: k, label: k === 'fieldapp' ? t('tileField') : k === 'devices' ? t('devices') : k === 'data' ? t('clearData') : t(k), onclick: () => { tab = k; history.replaceState(null, '', '#' + k); render(); } })),
   });
   mount(view, tab === 'employees' ? employeesView() : tab === 'units' ? unitsView() : tab === 'sites' ? sitesView()
-    : tab === 'plans' || tab === 'jobs' ? movedView() : tab === 'devices' ? devicesView() : fieldAppView());
+    : tab === 'plans' || tab === 'jobs' ? movedView() : tab === 'devices' ? devicesView() : tab === 'data' ? clearView() : fieldAppView());
 }
 
 // ---------- employees ----------
@@ -513,6 +513,65 @@ function devicesView() {
         h('div', { class: 'mut sm' }, t('devPolicyHelp')),
         h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn p' }, t('save'))))),
       card(`${t('allDevices')} (${list.length})`, devTable(list, devs.error), { flush: true }));
+  })();
+  return box;
+}
+
+// ---------- clear data (like eGRC's Clear data) ----------
+type CGroup = { key: string; area: string; label: string; label_th: string; needs: string[]; master: boolean; rows: number };
+function clearView() {
+  const box = h('div', null, h('div', { class: 'empty' }, '…'));
+  (async () => {
+    const { data, error } = await sb.rpc('admin_clear_counts');
+    if (error) { mount(box, h('div', { class: 'empty' }, errText(error))); return; }
+    const gs = data as CGroup[];
+    const boxes = new Map<string, HTMLInputElement>();
+    const picked = new Set<string>();
+    const word = h('input', { autocomplete: 'off', placeholder: 'DELETE' });
+    const warn = h('div'), sumEl = h('div', { class: 'sm' });
+    const go = h('button', { type: 'button', class: 'btn d', disabled: true }, t('clearBtn'));
+    const bak = h('button', { type: 'button', class: 'btn', disabled: true }, t('backupSel'));
+    // a group someone ticked, plus the groups it needs (ticked for them and locked)
+    const need = () => { const all = new Set(picked); let grew = true;
+      while (grew) { grew = false; for (const g of gs) if (all.has(g.key)) for (const n of g.needs) if (!all.has(n)) { all.add(n); grew = true; } }
+      return all; };
+    const upd = () => {
+      const all = need();
+      for (const g of gs) { const b = boxes.get(g.key)!; const forced = all.has(g.key) && !picked.has(g.key);
+        b.checked = all.has(g.key); b.disabled = forced || (!g.rows && !all.has(g.key)); b.title = forced ? t('clearNeeded') : ''; }
+      const n = gs.filter((g) => all.has(g.key)).reduce((a, g) => a + Number(g.rows), 0);
+      sumEl.textContent = all.size ? `${t('clearWill')}: ${n}` : '';
+      warn.replaceChildren(...(gs.some((g) => g.master && all.has(g.key)) ? [h('div', { class: 'banner warn' }, t('clearMaster'))] : []));
+      bak.disabled = !all.size; go.disabled = !all.size || word.value !== 'DELETE';
+    };
+    word.addEventListener('input', upd);
+    const areas = [...new Set(gs.map((g) => g.area))];
+    bak.onclick = async () => {
+      const r = await sb.rpc('admin_clear_backup', { p_groups: [...need()] });
+      if (r.error) { toast(errText(r.error), 'err'); return; }
+      const url = URL.createObjectURL(new Blob([JSON.stringify(r.data, null, 1)], { type: 'application/json' }));
+      const a = h('a', { href: url, download: `uinmgm-core-backup-${new Date().toISOString().slice(0, 10)}.json` }); document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000); toast(t('backupDone'));
+    };
+    go.onclick = async () => {
+      go.disabled = true;
+      try { const r = await rpc('admin_clear_data', { p_groups: [...picked], p_confirm: word.value }) as { total: number };
+        toast(`${t('clearDone')}: ${r.total}`); await load(); render(); } catch { go.disabled = false; }
+    };
+    mount(box,
+      card(t('clearData'), [
+        h('div', { class: 'mut sm' }, t('clearHelp')),
+        ...areas.map((ar) => [h('div', { class: 'dsec' }, ar), ...gs.filter((g) => g.area === ar).map((g) => {
+          const b = h('input', { type: 'checkbox' }) as HTMLInputElement; boxes.set(g.key, b);
+          b.addEventListener('change', () => { if (b.checked) picked.add(g.key); else picked.delete(g.key); upd(); });
+          return h('label', { class: 'chkline row' }, b, h('span', { class: 'grow' }, lang === 'th' ? g.label_th : g.label), h('span', { class: 'mono sm' }, String(g.rows)));
+        })]).flat(),
+        warn, sumEl,
+        h('div', { class: 'fg' }, field(t('typeDelete'), word)),
+        h('div', { class: 'mut sm' }, t('clearKept')),
+        h('div', { class: 'row' }, bak, go),
+      ]));
+    upd();
   })();
   return box;
 }

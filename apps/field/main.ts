@@ -203,7 +203,7 @@ async function refreshSelf(w: Whoami) {
   ]);
   if (!se.error) {
     const ids = (se.data as { session_id: string }[]).map((x) => x.session_id);
-    const ss = ids.length ? await sb.from('trn_sessions').select('id, ref, course_title, course_title_th, starts_at, ends_at, place, site_name, trainer, status').in('id', ids).neq('status', 'cancelled') : { data: [], error: null };
+    const ss = ids.length ? await sb.from('trn_sessions').select('id, ref, course_title, course_title_th, starts_at, ends_at, place, site_name, trainer, status, mode, meeting_link').in('id', ids).neq('status', 'cancelled') : { data: [], error: null };
     if (!ss.error) await cache.set('sessions', (ss.data as MySes[]).map((x) => ({ ...x, checked_in_at: (se.data as { session_id: string; checked_in_at: string | null }[]).find((y) => y.session_id === x.id)?.checked_in_at ?? null })));
   }
   if (!tr.error) await cache.set('training', tr.data);
@@ -659,7 +659,7 @@ const todayStr = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 
 /** My training: what is still to do (with due dates) and what I have finished. HR's Training Team records results. */
 type MyLic = { id: string; name: string; name_th: string | null; issuer: string | null; expires_on: string | null; live_status: string };
 type MySes = { id: string; ref: string; course_title: string; course_title_th: string | null; starts_at: string; ends_at: string; place: string | null; site_name: string | null;
-  trainer: string | null; status: string; checked_in_at: string | null };
+  trainer: string | null; status: string; checked_in_at: string | null; mode?: string; meeting_link?: string | null };
 /** Scan the trainer's QR to check in to a session. It waits on this phone if there is no signal. */
 export async function trainingCheckIn(raw?: string) {
   let code = raw ?? null;
@@ -678,6 +678,7 @@ function trainingView(list: MyTrn[], lics: MyLic[], sess: MySes[] = []) {
     up.length ? card(t('fTrnSessions'), h('ul', { class: 'list' }, up.map((s) => h('li', null,
       h('div', { class: 'grow' }, h('div', null, lang === 'th' && s.course_title_th ? s.course_title_th : s.course_title),
         h('div', { class: 'xs mut' }, [fmtDateTime(s.starts_at, lang), s.place, s.site_name, s.trainer].filter(Boolean).join(' · '))),
+      s.mode && s.mode !== 'onsite' && s.meeting_link && /^https:\/\//i.test(s.meeting_link) && Date.parse(s.starts_at) - 30 * 60e3 <= Date.now() ? h('a', { class: 'btn sm', href: s.meeting_link, target: '_blank', rel: 'noopener noreferrer' }, t('fTrnJoin')) : null,
       s.checked_in_at ? h('span', { class: 'pill grn' }, t('fTrnIn')) : null))), { flush: true }) : null,
     card(`${t('fTrnToDoTitle')} (${open.length})`, open.length ? h('ul', { class: 'list' }, open.map((x) => h('li', null,
       h('div', { class: 'grow' }, h('div', null, name(x)), h('div', { class: 'xs mut' }, [x.course_code, x.hours ? `${x.hours} h` : null, `${t('fTrnDue')} ${fmtDate(x.due_on, lang)}`].filter(Boolean).join(' · '))),

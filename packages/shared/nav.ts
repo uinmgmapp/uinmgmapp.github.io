@@ -32,6 +32,7 @@ export function navGroups(me: Whoami, base: string, mod?: ModNav, apps = false):
       ...(me.employee ? [{ key: 'it', label: t('tileIt'), href: base + 'it/', icon: 'monitor' }] : []),
       ...(a.admin || a.facility ? [{ key: 'facility', label: t('tileFac'), href: base + 'facility/', icon: 'building' }] : []),
       ...(a.admin || a.bizdev ? [{ key: 'bizdev', label: t('tileBizdev'), href: base + 'bizdev/', icon: 'target' }] : []),
+      ...(me.employee ? [{ key: 'training', label: t('tileTraining'), href: base + 'training/', icon: 'book' }] : []),
       ...(a.admin || a.hr ? [{ key: 'hr', label: t('tileHr'), href: base + 'hr/', icon: 'briefcase' }] : []),
       ...(a.admin ? [{ key: 'admin', label: t('tileAdmin'), href: base + 'admin/', icon: 'lock' }] : []),
     ].sort(byName) },

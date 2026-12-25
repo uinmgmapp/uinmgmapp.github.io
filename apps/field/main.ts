@@ -193,10 +193,12 @@ async function refreshSelf(w: Whoami) {
     sb.rpc('my_supervisor'),
     sb.rpc('my_shift'),
   ]);
-  const [si, sr] = await Promise.all([
+  const [si, sr, tr] = await Promise.all([
     sb.from('stock_items').select('id, code, name, name_th, variant, unit, category').eq('active', true).eq('can_request', true).order('category').order('name').order('variant'),
     sb.from('stock_requests').select('id, ref, status, site_code, created_at, reason, lines').eq('employee_id', id).order('created_at', { ascending: false }).limit(30),
+    sb.from('trn_assignments').select('id, course_code, course_title, course_title_th, course_kind, course_link, hours, due_on, status, completed_on, result, score').eq('employee_id', id).in('status', ['assigned', 'done']).order('due_on').limit(100),
   ]);
+  if (!tr.error) await cache.set('training', tr.data);
   if (!si.error) await cache.set('stock_items', si.data);
   if (!sr.error) await cache.set('myreqs', sr.data);
   if (!shift.error) await cache.set('shift', shift.data ?? null);
@@ -604,6 +606,7 @@ async function selfView() {
   const bal = (await cache.get<Bal[]>('balance')) ?? [];
   const mine = (await cache.get<MyAsset[]>('myassets')) ?? [];
   const counts = (await cache.get<{ handovers: number; team: number }>('counts')) ?? { handovers: 0, team: 0 };
+  const trn = (await cache.get<MyTrn[]>('training')) ?? [];
   const open = (k: SelfApp | null) => () => { selfApp = k; window.scrollTo(0, 0); render(); };
   if (selfApp) {
     const back = h('button', { class: 'backbtn', onclick: open(null) }, icon('back'), t('fBackSelf'));
@@ -620,10 +623,11 @@ async function selfView() {
             h('div', { class: 'xs mut' }, [a.group_name, a.asset_type, a.serial_no].filter(Boolean).join(' · ')))))) : h('div', { class: 'empty' }, t('wNothing')), { flush: true })]
       : selfApp === 'time' ? [await attendanceCard()]
       : selfApp === 'supplies' ? await suppliesView()
-      : [card(t('fTraining'), h('div', { class: 'mut sm' }, t('fTrainingSoon')))];
+      : trainingView(trn);
     return h('div', null, back, ...body);
   }
   const main = bal[0];
+  const trnOpen = trn.filter((x) => x.status === 'assigned'), trnLate = trnOpen.filter((x) => x.due_on < todayStr()).length;
   const leaveWait = pending.filter((p) => p.kind === 'leave').length;
   const myReqWait = ((await cache.get<SReq[]>('myreqs')) ?? []).filter((r) => r.status === 'pending').length;
   const tile = (k: SelfApp | null, ic: string, label: string, sub: string, badge = 0, href?: string) =>
@@ -635,8 +639,27 @@ async function selfView() {
     tile('assets', 'box', t('fAssetsTile'), mine.length ? String(mine.length) : t('fNoneYet'), counts.handovers),
     tile('time', 'clock', t('fTimeTile'), ''),
     tile('supplies', 'bag', t('fSupplies'), myReqWait ? `${myReqWait} ${t('waiting')}` : '', pending.filter((p) => p.kind === 'stock').length),
-    tile('training', 'book', t('fTraining'), t('fSoon')),
+    tile('training', 'book', t('fTraining'), trnOpen.length ? `${trnOpen.length} ${t('fTrnToDo')}` : t('fTrnNone'), trnLate),
     tile(null, 'idcard', t('tileEmp'), '', 0, '../employee/'));
+}
+
+type MyTrn = { id: string; course_code: string; course_title: string; course_title_th: string | null; course_kind: string; course_link: string | null; hours: number | null;
+  due_on: string; status: 'assigned' | 'done'; completed_on: string | null; result: string | null; score: number | null };
+const todayStr = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+/** My training: what is still to do (with due dates) and what I have finished. HR's Training Team records results. */
+function trainingView(list: MyTrn[]) {
+  const name = (x: MyTrn) => (lang === 'th' && x.course_title_th ? x.course_title_th : x.course_title);
+  const open = list.filter((x) => x.status === 'assigned'), done = list.filter((x) => x.status === 'done').sort((a, b) => (b.completed_on ?? '').localeCompare(a.completed_on ?? ''));
+  return [
+    card(`${t('fTrnToDoTitle')} (${open.length})`, open.length ? h('ul', { class: 'list' }, open.map((x) => h('li', null,
+      h('div', { class: 'grow' }, h('div', null, name(x)), h('div', { class: 'xs mut' }, [x.course_code, x.hours ? `${x.hours} h` : null, `${t('fTrnDue')} ${fmtDate(x.due_on, lang)}`].filter(Boolean).join(' · '))),
+      x.course_link && /^https:\/\//i.test(x.course_link) ? h('a', { class: 'btn sm', href: x.course_link, target: '_blank', rel: 'noopener noreferrer' }, t('fTrnOpen')) : null,
+      x.due_on < todayStr() ? h('span', { class: 'pill red' }, t('fTrnLate')) : null))) : h('div', { class: 'empty' }, t('fTrnNothing')), { flush: true }),
+    done.length ? card(t('fTrnDone'), h('ul', { class: 'list' }, done.map((x) => h('li', null,
+      h('div', { class: 'grow' }, h('div', null, name(x)), h('div', { class: 'xs mut' }, [x.course_code, x.completed_on ? fmtDate(x.completed_on, lang) : null, x.score != null ? `${x.score}%` : null].filter(Boolean).join(' · '))),
+      h('span', { class: 'pill grn' }, x.result === 'attended' ? t('fTrnAttended') : t('fTrnPassed'))))), { flush: true }) : null,
+    h('div', { class: 'mut sm' }, t('fTrnHelp')),
+  ];
 }
 
 // ---------- supplies: ask Facility for polo shirts, stationery and other items ----------

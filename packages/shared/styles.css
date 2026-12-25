@@ -46,6 +46,7 @@ html:lang(th) #side .grp{letter-spacing:0;font-size:11px}
 #side .ni.on{background:var(--side2);color:#fff;box-shadow:inset 2px 0 0 #3fc1ad}
 #side .ni.off{opacity:.45;pointer-events:none}
 #side .ni svg.ic{width:16px;height:16px;flex:none;opacity:.75}
+#side .ni.sub:not(:has(svg)){padding-left:33px}
 #side .ni .lbl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #side .ni .cnt{font:500 10.5px var(--f-mono);background:#c4731b;color:#fff;border-radius:8px;padding:0 6px}
 #side .ni i{font-style:normal;font-size:10.5px;color:var(--side-mut)}

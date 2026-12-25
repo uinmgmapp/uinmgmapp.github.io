@@ -193,12 +193,14 @@ async function refreshSelf(w: Whoami) {
     sb.rpc('my_supervisor'),
     sb.rpc('my_shift'),
   ]);
-  const [si, sr, tr] = await Promise.all([
+  const [si, sr, tr, lc] = await Promise.all([
     sb.from('stock_items').select('id, code, name, name_th, variant, unit, category').eq('active', true).eq('can_request', true).order('category').order('name').order('variant'),
     sb.from('stock_requests').select('id, ref, status, site_code, created_at, reason, lines').eq('employee_id', id).order('created_at', { ascending: false }).limit(30),
     sb.from('trn_assignments').select('id, course_code, course_title, course_title_th, course_kind, course_link, hours, due_on, status, completed_on, result, score').eq('employee_id', id).in('status', ['assigned', 'done']).order('due_on').limit(100),
+    sb.from('trn_licences').select('id, name, name_th, issuer, expires_on, live_status').eq('employee_id', id).in('status', ['to_check', 'verified', 'rejected']).order('expires_on'),
   ]);
   if (!tr.error) await cache.set('training', tr.data);
+  if (!lc.error) await cache.set('licences', lc.data);
   if (!si.error) await cache.set('stock_items', si.data);
   if (!sr.error) await cache.set('myreqs', sr.data);
   if (!shift.error) await cache.set('shift', shift.data ?? null);
@@ -623,11 +625,12 @@ async function selfView() {
             h('div', { class: 'xs mut' }, [a.group_name, a.asset_type, a.serial_no].filter(Boolean).join(' · ')))))) : h('div', { class: 'empty' }, t('wNothing')), { flush: true })]
       : selfApp === 'time' ? [await attendanceCard()]
       : selfApp === 'supplies' ? await suppliesView()
-      : trainingView(trn);
+      : trainingView(trn, (await cache.get<MyLic[]>('licences')) ?? []);
     return h('div', null, back, ...body);
   }
   const main = bal[0];
-  const trnOpen = trn.filter((x) => x.status === 'assigned'), trnLate = trnOpen.filter((x) => x.due_on < todayStr()).length;
+  const licWarn = ((await cache.get<MyLic[]>('licences')) ?? []).filter((l) => ['expiring', 'expired', 'rejected'].includes(l.live_status)).length;
+  const trnOpen = trn.filter((x) => x.status === 'assigned'), trnLate = trnOpen.filter((x) => x.due_on < todayStr()).length + licWarn;
   const leaveWait = pending.filter((p) => p.kind === 'leave').length;
   const myReqWait = ((await cache.get<SReq[]>('myreqs')) ?? []).filter((r) => r.status === 'pending').length;
   const tile = (k: SelfApp | null, ic: string, label: string, sub: string, badge = 0, href?: string) =>
@@ -647,7 +650,8 @@ type MyTrn = { id: string; course_code: string; course_title: string; course_tit
   due_on: string; status: 'assigned' | 'done'; completed_on: string | null; result: string | null; score: number | null };
 const todayStr = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
 /** My training: what is still to do (with due dates) and what I have finished. HR's Training Team records results. */
-function trainingView(list: MyTrn[]) {
+type MyLic = { id: string; name: string; name_th: string | null; issuer: string | null; expires_on: string | null; live_status: string };
+function trainingView(list: MyTrn[], lics: MyLic[]) {
   const name = (x: MyTrn) => (lang === 'th' && x.course_title_th ? x.course_title_th : x.course_title);
   const open = list.filter((x) => x.status === 'assigned'), done = list.filter((x) => x.status === 'done').sort((a, b) => (b.completed_on ?? '').localeCompare(a.completed_on ?? ''));
   return [
@@ -658,6 +662,10 @@ function trainingView(list: MyTrn[]) {
     done.length ? card(t('fTrnDone'), h('ul', { class: 'list' }, done.map((x) => h('li', null,
       h('div', { class: 'grow' }, h('div', null, name(x)), h('div', { class: 'xs mut' }, [x.course_code, x.completed_on ? fmtDate(x.completed_on, lang) : null, x.score != null ? `${x.score}%` : null].filter(Boolean).join(' · '))),
       h('span', { class: 'pill grn' }, x.result === 'attended' ? t('fTrnAttended') : t('fTrnPassed'))))), { flush: true }) : null,
+    card(t('fLicTitle'), lics.length ? h('ul', { class: 'list' }, lics.map((l) => h('li', null,
+      h('div', { class: 'grow' }, h('div', null, lang === 'th' && l.name_th ? l.name_th : l.name),
+        h('div', { class: 'xs mut' }, [l.issuer, l.expires_on ? `${t('fLicExp')} ${fmtDate(l.expires_on, lang)}` : t('fLicNoExp')].filter(Boolean).join(' · '))),
+      h('span', { class: `pill ${l.live_status === 'valid' ? 'grn' : ['expired', 'rejected'].includes(l.live_status) ? 'red' : 'amb'}` }, t(('fLs_' + l.live_status) as Key))))) : h('div', { class: 'empty' }, t('fLicNone')), { flush: true }),
     h('div', { class: 'mut sm' }, t('fTrnHelp')),
   ];
 }

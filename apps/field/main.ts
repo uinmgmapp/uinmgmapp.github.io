@@ -194,12 +194,13 @@ async function refreshSelf(w: Whoami) {
     sb.rpc('my_supervisor'),
     sb.rpc('my_shift'),
   ]);
-  const [si, sr, tr, lc, se] = await Promise.all([
+  const [si, sr, tr, lc, se, ak] = await Promise.all([
     sb.from('stock_items').select('id, code, name, name_th, variant, unit, category').eq('active', true).eq('can_request', true).order('category').order('name').order('variant'),
     sb.from('stock_requests').select('id, ref, status, site_code, created_at, reason, lines').eq('employee_id', id).order('created_at', { ascending: false }).limit(30),
     sb.from('trn_assignments').select('id, course_id, course_code, course_title, course_title_th, course_kind, course_link, hours, due_on, status, completed_on, result, score').eq('employee_id', id).in('status', ['assigned', 'done']).order('due_on').limit(100),
     sb.from('trn_licences').select('id, name, name_th, issuer, expires_on, live_status').eq('employee_id', id).in('status', ['to_check', 'verified', 'rejected']).order('expires_on'),
     sb.from('trn_session_people').select('session_id, checked_in_at, result').eq('employee_id', id).order('added_at', { ascending: false }).limit(30),
+    sb.from('trn_resources').select('id, title, title_th, ack_due_on').eq('needs_my_ack', true).order('ack_due_on'),
   ]);
   if (!se.error) {
     const ids = (se.data as { session_id: string }[]).map((x) => x.session_id);
@@ -207,6 +208,7 @@ async function refreshSelf(w: Whoami) {
     if (!ss.error) await cache.set('sessions', (ss.data as MySes[]).map((x) => ({ ...x, checked_in_at: (se.data as { session_id: string; checked_in_at: string | null }[]).find((y) => y.session_id === x.id)?.checked_in_at ?? null })));
   }
   if (!tr.error) await cache.set('training', tr.data);
+  if (!ak.error) await cache.set('acks', ak.data);
   if (!lc.error) await cache.set('licences', lc.data);
   if (!si.error) await cache.set('stock_items', si.data);
   if (!sr.error) await cache.set('myreqs', sr.data);
@@ -632,12 +634,12 @@ async function selfView() {
             h('div', { class: 'xs mut' }, [a.group_name, a.asset_type, a.serial_no].filter(Boolean).join(' · ')))))) : h('div', { class: 'empty' }, t('wNothing')), { flush: true })]
       : selfApp === 'time' ? [await attendanceCard()]
       : selfApp === 'supplies' ? await suppliesView()
-      : trainingView(trn, (await cache.get<MyLic[]>('licences')) ?? [], (await cache.get<MySes[]>('sessions')) ?? []);
+      : trainingView(trn, (await cache.get<MyLic[]>('licences')) ?? [], (await cache.get<MySes[]>('sessions')) ?? [], (await cache.get<MyAck[]>('acks')) ?? []);
     return h('div', null, back, ...body);
   }
   const main = bal[0];
   const licWarn = ((await cache.get<MyLic[]>('licences')) ?? []).filter((l) => ['expiring', 'expired', 'rejected'].includes(l.live_status)).length;
-  const trnOpen = trn.filter((x) => x.status === 'assigned'), trnLate = trnOpen.filter((x) => x.due_on < todayStr()).length + licWarn;
+  const trnOpen = trn.filter((x) => x.status === 'assigned'), trnLate = trnOpen.filter((x) => x.due_on < todayStr()).length + licWarn + ((await cache.get<MyAck[]>('acks')) ?? []).length;
   const leaveWait = pending.filter((p) => p.kind === 'leave').length;
   const myReqWait = ((await cache.get<SReq[]>('myreqs')) ?? []).filter((r) => r.status === 'pending').length;
   const tile = (k: SelfApp | null, ic: string, label: string, sub: string, badge = 0, href?: string) =>
@@ -669,12 +671,16 @@ export async function trainingCheckIn(raw?: string) {
   const id = crypto.randomUUID();
   await queue({ id, kind: 'checkin', label: t('fTrnCheckedLabel'), args: { p_id: id, p_code: code.trim(), p_device_time: new Date().toISOString() } });
 }
-function trainingView(list: MyTrn[], lics: MyLic[], sess: MySes[] = []) {
+type MyAck = { id: string; title: string; title_th: string | null; ack_due_on: string };
+function trainingView(list: MyTrn[], lics: MyLic[], sess: MySes[] = [], acks: MyAck[] = []) {
   const up = sess.filter((s) => s.status === 'planned' && s.ends_at >= new Date().toISOString()).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   const name = (x: MyTrn) => (lang === 'th' && x.course_title_th ? x.course_title_th : x.course_title);
   const open = list.filter((x) => x.status === 'assigned'), done = list.filter((x) => x.status === 'done').sort((a, b) => (b.completed_on ?? '').localeCompare(a.completed_on ?? ''));
   return [
-    h('div', { class: 'row' }, h('button', { class: 'btn p', onclick: () => trainingCheckIn() }, '▣ ' + t('fTrnCheckIn'))),
+    h('div', { class: 'row' }, h('button', { class: 'btn p', onclick: () => trainingCheckIn() }, '▣ ' + t('fTrnCheckIn')), h('a', { class: 'btn', href: '../training/#center' }, t('fTrnBrowse'))),
+    acks.length ? card(`${t('fTrnToConfirm')} (${acks.length})`, h('ul', { class: 'list' }, acks.map((a) => h('li', null,
+      h('div', { class: 'grow' }, h('div', null, lang === 'th' && a.title_th ? a.title_th : a.title), h('div', { class: 'xs mut' }, `${t('fTrnConfirmBy')} ${fmtDate(a.ack_due_on, lang)}`)),
+      h('a', { class: 'btn sm', href: '../training/#center' }, t('fTrnRead'))))), { flush: true }) : null,
     up.length ? card(t('fTrnSessions'), h('ul', { class: 'list' }, up.map((s) => h('li', null,
       h('div', { class: 'grow' }, h('div', null, lang === 'th' && s.course_title_th ? s.course_title_th : s.course_title),
         h('div', { class: 'xs mut' }, [fmtDateTime(s.starts_at, lang), s.place, s.site_name, s.trainer].filter(Boolean).join(' · '))),

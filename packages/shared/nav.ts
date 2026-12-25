@@ -38,7 +38,7 @@ const mark = (me: Whoami, a: AppTile): AppTile => (expired(me, LICENCE_OF[a.key]
 export const LICENCE_OF: Record<string, string | null> = {
   leave: 'hr', time: 'hr', profile: 'hr', supplies: 'facility', visitors: 'facility', myassets: 'assets', mytraining: 'training', itaccess: 'it', purchase: 'procurement',
   incident: null, phone: null, egrc: 'egrc', assets: 'assets', it: 'it', facility: 'facility', bizdev: 'bizdev', training: 'training', hr: 'hr', projects: 'projects',
-  procurement: 'procurement', suppliers: 'suppliers', admin: null,
+  procurement: 'procurement', suppliers: 'suppliers', admin: null, counter: 'counter', mailroom: 'mailroom', delivery: 'delivery',
 };
 
 export type AppTile = { key: string; label: string; sub: string; href: string; icon: string; abbr: string; expired?: boolean };
@@ -66,6 +66,17 @@ export function selfApps(me: Whoami, base: string): AppTile[] {
 }
 
 /** Functional Apps: each team's own platform, for the people who work in that team. Sorted by name. */
+/** Business Apps: services the company sells or runs for customers. Placeholders for now (they open a "coming soon" note on Home), not in the field app. */
+export function bizApps(me: Whoami): AppTile[] {
+  if (!me.employee) return [];
+  const x = (key: string, label: string, sub: string, icon: string, abbr: string): AppTile => ({ key, label: t(label as never), sub: t(sub as never), href: '', icon, abbr });
+  return [
+    x('counter', 'tileCounter', 'tileCounterSub', 'users', 'CS'),
+    x('delivery', 'tileDelivery', 'tileDeliverySub', 'truck', 'DL'),
+    x('mailroom', 'tileMailroom', 'tileMailroomSub', 'bag', 'MR'),
+  ].filter((a) => showTile(me, a.key)).map((a) => mark(me, a)).sort((p, q) => p.label.localeCompare(q.label));
+}
+
 export function funcApps(me: Whoami, base: string): AppTile[] {
   const a = me.access;
   const x = (key: string, label: string, sub: string, href: string, icon: string, abbr: string): AppTile => ({ key, label: t(label as never), sub: t(sub as never), href, icon, abbr });

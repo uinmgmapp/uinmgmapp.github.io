@@ -4,8 +4,8 @@ import { sb, whoami, errText, type Whoami } from '../../packages/shared/supabase
 import { requireSession, aal, ensureMfa, signOut, notice, passkeysAvailable, savePasskey } from '../../packages/shared/auth';
 import { h, mount, fmtDate, fmtDateTime, toast } from '../../packages/shared/ui';
 import { t, lang, toggleLang } from '../../packages/shared/i18n';
-import { shell, card } from '../../packages/shared/shell';
-import { navGroups, selfApps, funcApps } from '../../packages/shared/nav';
+import { shell, card, sheet } from '../../packages/shared/shell';
+import { navGroups, selfApps, funcApps, bizApps } from '../../packages/shared/nav';
 import { CONFIG } from '../../packages/shared/config';
 
 const root = document.getElementById('app')!;
@@ -54,7 +54,11 @@ async function render(me: Whoami) {
     h('div', { class: 'secttl' }, t('selfApps'), h('span', { class: 'secsub' }, t('selfAppsSub'))),
     h('div', { class: 'mods' }, selfApps(me, './').map((x) => mod(x.href, x.abbr, x.label, x.sub, x.expired))),
     funcApps(me, './').length ? h('div', { class: 'secttl' }, t('funcApps'), h('span', { class: 'secsub' }, t('funcAppsSub'))) : null,
-    funcApps(me, './').length ? h('div', { class: 'mods' }, funcApps(me, './').map((x) => mod(x.href, x.abbr, x.label, x.sub, x.expired))) : null);
+    funcApps(me, './').length ? h('div', { class: 'mods' }, funcApps(me, './').map((x) => mod(x.href, x.abbr, x.label, x.sub, x.expired))) : null,
+    bizApps(me).length ? h('div', { class: 'secttl' }, t('bizApps'), h('span', { class: 'secsub' }, t('bizAppsSub'))) : null,
+    bizApps(me).length ? h('div', { class: 'mods' }, bizApps(me).map((x) => h('a', { class: x.expired ? 'mod off' : 'mod', href: '#',
+      onclick: (e: Event) => { e.preventDefault(); sheet(x.label, [h('div', { class: 'banner info' }, t('comingSoonText'))], []); } },
+      h('div', { class: 't' }, h('span', { class: 'ic' }, x.abbr), x.label), h('div', { class: 'st' }, x.expired ? x.sub : `${x.sub} · ${t('comingSoon')}`)))) : null);
 }
 
 // ---------- profile ----------

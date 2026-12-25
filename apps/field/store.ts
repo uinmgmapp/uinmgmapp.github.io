@@ -5,7 +5,7 @@ const VERSION = 1;
 
 export type OutboxItem = {
   id: string;                 // same id the server stores, so a retry never doubles
-  kind: 'punch' | 'leave' | 'fault' | 'start' | 'work' | 'log' | 'incident' | 'photo' | 'patrol' | 'stock';
+  kind: 'punch' | 'leave' | 'fault' | 'start' | 'work' | 'log' | 'incident' | 'photo' | 'patrol' | 'stock' | 'checkin';
   user_id: string;            // only sent while this same person is signed in
   args: Record<string, unknown>;
   created_at: string;

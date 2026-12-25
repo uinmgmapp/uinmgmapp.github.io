@@ -5,6 +5,7 @@ import { requireSession, ensureMfa, signOut, notice, passkeysAvailable, savePass
 import { card, sheet } from '../../packages/shared/shell';
 import { icon } from '../../packages/shared/icons';
 import { code128 } from '../../packages/shared/barcode';
+import { scanQr } from '../../packages/shared/qrscan';
 import { isPhone } from '../../packages/shared/device';
 import { h, mount, toast, fmtDateTime, fmtDate, todayIso } from '../../packages/shared/ui';
 import { t, toggleLang, lang, type Key } from '../../packages/shared/i18n';
@@ -113,7 +114,7 @@ async function start() {
 
 // ---------- sync ----------
 const RPC: Record<string, string> = { punch: 'punch', leave: 'request_leave', fault: 'report_fault', start: 'start_work',
-  work: 'save_work', log: 'add_log', incident: 'report_incident', patrol: 'patrol_scan', stock: 'stock_request' };
+  work: 'save_work', log: 'add_log', incident: 'report_incident', patrol: 'patrol_scan', stock: 'stock_request', checkin: 'trn_check_in' };
 
 /** Sends one waiting action. Photos upload the file first, then record it. */
 async function send(item: OutboxItem): Promise<unknown> {
@@ -134,7 +135,7 @@ async function queue(x: Omit<OutboxItem, 'user_id' | 'tries' | 'created_at'>) {
 }
 
 function ctx(): Ctx {
-  return { me: me!, root, pending, queue, go: (s) => { sub = s; window.scrollTo(0, 0); render(); }, render: () => { render(); } };
+  return { me: me!, root, pending, queue, checkIn: (raw: string) => trainingCheckIn(raw), go: (s) => { sub = s; window.scrollTo(0, 0); render(); }, render: () => { render(); } };
 }
 
 async function sync() {
@@ -193,12 +194,18 @@ async function refreshSelf(w: Whoami) {
     sb.rpc('my_supervisor'),
     sb.rpc('my_shift'),
   ]);
-  const [si, sr, tr, lc] = await Promise.all([
+  const [si, sr, tr, lc, se] = await Promise.all([
     sb.from('stock_items').select('id, code, name, name_th, variant, unit, category').eq('active', true).eq('can_request', true).order('category').order('name').order('variant'),
     sb.from('stock_requests').select('id, ref, status, site_code, created_at, reason, lines').eq('employee_id', id).order('created_at', { ascending: false }).limit(30),
     sb.from('trn_assignments').select('id, course_code, course_title, course_title_th, course_kind, course_link, hours, due_on, status, completed_on, result, score').eq('employee_id', id).in('status', ['assigned', 'done']).order('due_on').limit(100),
     sb.from('trn_licences').select('id, name, name_th, issuer, expires_on, live_status').eq('employee_id', id).in('status', ['to_check', 'verified', 'rejected']).order('expires_on'),
+    sb.from('trn_session_people').select('session_id, checked_in_at, result').eq('employee_id', id).order('added_at', { ascending: false }).limit(30),
   ]);
+  if (!se.error) {
+    const ids = (se.data as { session_id: string }[]).map((x) => x.session_id);
+    const ss = ids.length ? await sb.from('trn_sessions').select('id, ref, course_title, course_title_th, starts_at, ends_at, place, site_name, trainer, status').in('id', ids).neq('status', 'cancelled') : { data: [], error: null };
+    if (!ss.error) await cache.set('sessions', (ss.data as MySes[]).map((x) => ({ ...x, checked_in_at: (se.data as { session_id: string; checked_in_at: string | null }[]).find((y) => y.session_id === x.id)?.checked_in_at ?? null })));
+  }
   if (!tr.error) await cache.set('training', tr.data);
   if (!lc.error) await cache.set('licences', lc.data);
   if (!si.error) await cache.set('stock_items', si.data);
@@ -625,7 +632,7 @@ async function selfView() {
             h('div', { class: 'xs mut' }, [a.group_name, a.asset_type, a.serial_no].filter(Boolean).join(' · ')))))) : h('div', { class: 'empty' }, t('wNothing')), { flush: true })]
       : selfApp === 'time' ? [await attendanceCard()]
       : selfApp === 'supplies' ? await suppliesView()
-      : trainingView(trn, (await cache.get<MyLic[]>('licences')) ?? []);
+      : trainingView(trn, (await cache.get<MyLic[]>('licences')) ?? [], (await cache.get<MySes[]>('sessions')) ?? []);
     return h('div', null, back, ...body);
   }
   const main = bal[0];
@@ -651,10 +658,27 @@ type MyTrn = { id: string; course_code: string; course_title: string; course_tit
 const todayStr = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
 /** My training: what is still to do (with due dates) and what I have finished. HR's Training Team records results. */
 type MyLic = { id: string; name: string; name_th: string | null; issuer: string | null; expires_on: string | null; live_status: string };
-function trainingView(list: MyTrn[], lics: MyLic[]) {
+type MySes = { id: string; ref: string; course_title: string; course_title_th: string | null; starts_at: string; ends_at: string; place: string | null; site_name: string | null;
+  trainer: string | null; status: string; checked_in_at: string | null };
+/** Scan the trainer's QR to check in to a session. It waits on this phone if there is no signal. */
+export async function trainingCheckIn(raw?: string) {
+  let code = raw ?? null;
+  if (!code) { try { code = await scanQr(t('close')); } catch (e) { toast(errText(e), 'err'); return; } }
+  if (!code) return;
+  if (!code.trim().startsWith('TRN:')) { toast(t('fTrnNotCode'), 'err'); return; }
+  const id = crypto.randomUUID();
+  await queue({ id, kind: 'checkin', label: t('fTrnCheckedLabel'), args: { p_id: id, p_code: code.trim(), p_device_time: new Date().toISOString() } });
+}
+function trainingView(list: MyTrn[], lics: MyLic[], sess: MySes[] = []) {
+  const up = sess.filter((s) => s.status === 'planned' && s.ends_at >= new Date().toISOString()).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   const name = (x: MyTrn) => (lang === 'th' && x.course_title_th ? x.course_title_th : x.course_title);
   const open = list.filter((x) => x.status === 'assigned'), done = list.filter((x) => x.status === 'done').sort((a, b) => (b.completed_on ?? '').localeCompare(a.completed_on ?? ''));
   return [
+    h('div', { class: 'row' }, h('button', { class: 'btn p', onclick: () => trainingCheckIn() }, '▣ ' + t('fTrnCheckIn'))),
+    up.length ? card(t('fTrnSessions'), h('ul', { class: 'list' }, up.map((s) => h('li', null,
+      h('div', { class: 'grow' }, h('div', null, lang === 'th' && s.course_title_th ? s.course_title_th : s.course_title),
+        h('div', { class: 'xs mut' }, [fmtDateTime(s.starts_at, lang), s.place, s.site_name, s.trainer].filter(Boolean).join(' · '))),
+      s.checked_in_at ? h('span', { class: 'pill grn' }, t('fTrnIn')) : null))), { flush: true }) : null,
     card(`${t('fTrnToDoTitle')} (${open.length})`, open.length ? h('ul', { class: 'list' }, open.map((x) => h('li', null,
       h('div', { class: 'grow' }, h('div', null, name(x)), h('div', { class: 'xs mut' }, [x.course_code, x.hours ? `${x.hours} h` : null, `${t('fTrnDue')} ${fmtDate(x.due_on, lang)}`].filter(Boolean).join(' · '))),
       x.course_link && /^https:\/\//i.test(x.course_link) ? h('a', { class: 'btn sm', href: x.course_link, target: '_blank', rel: 'noopener noreferrer' }, t('fTrnOpen')) : null,

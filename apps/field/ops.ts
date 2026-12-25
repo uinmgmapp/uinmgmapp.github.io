@@ -33,6 +33,7 @@ export type Ctx = {
   pending: OutboxItem[];
   /** Put an action in the outbox and try to send it now. */
   queue: (item: Omit<OutboxItem, 'user_id' | 'tries' | 'created_at'>) => Promise<void>;
+  checkIn: (raw: string) => Promise<void>;
   go: (s: Sub | null) => void;
   render: () => void;
 };
@@ -193,6 +194,7 @@ async function scan(ctx: Ctx) {
   try { raw = await scanQr(t('close')); } catch (e) { toast(cameraErr(e), 'err'); return; }
   if (!raw) return;
   const cp = checkpointCode(raw);
+  if (raw.trim().startsWith('TRN:')) { await ctx.checkIn(raw); return; }
   if (cp) await patrolScan(ctx, cp); else ctx.go({ kind: 'asset', code: assetCodeFrom(raw) });
 }
 

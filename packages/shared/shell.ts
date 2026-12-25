@@ -8,7 +8,7 @@ const TAB_ICONS: Record<string, string> = {
   employees: 'users', units: 'list', sites: 'pin', plans: 'calendar', jobs: 'wrench', fieldapp: 'phone', devices: 'monitor', data: 'trash',
   register: 'box', handovers: 'swap', counts: 'check', mine: 'user', settings: 'gear', team: 'users',
   people: 'users', leave: 'calendar', lifecycle: 'clipboard', requests: 'file', attendance: 'clock',
-  details: 'idcard', supplies: 'bag', phone: 'phone', access: 'lock', reviews: 'shield', leavers: 'door', systems: 'monitor',
+  details: 'idcard', supplies: 'bag', phone: 'phone', access: 'lock', reviews: 'shield', leavers: 'door', systems: 'monitor', changes: 'wrench',
   equipment: 'gear', visitors: 'idcard', keys: 'key', patrols: 'route', stock: 'bag',
 };
 

@@ -10,7 +10,7 @@ const TAB_ICONS: Record<string, string> = {
   people: 'users', leave: 'calendar', lifecycle: 'clipboard', requests: 'file', attendance: 'clock',
   details: 'idcard', supplies: 'bag', phone: 'phone', access: 'lock', reviews: 'shield', leavers: 'door', systems: 'monitor', changes: 'wrench',
   equipment: 'gear', visitors: 'idcard', keys: 'key', patrols: 'route', stock: 'bag',
-  leads: 'target', customers: 'building', activities: 'list',
+  leads: 'target', customers: 'building', activities: 'list', quotes: 'file',
 };
 
 export type NavItem = { key: string; label: string; href?: string; onclick?: () => void; off?: boolean; hint?: string; count?: number; icon?: string };

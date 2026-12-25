@@ -21,6 +21,7 @@ export const ICONS: Record<string, string> = {
   clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 3',
   book: 'M4 4h6a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H4zM20 4h-6a3 3 0 0 0-3 3v14a2 2 0 0 1 2-2h7z',
   back: 'M15 5l-7 7 7 7',
+  building: 'M4 21V4h11v17M15 9h5v12M2 21h20M7 8h2M11 8h1M7 12h2M11 12h1M7 16h2M11 16h1M17 13h1M17 17h1',
 };
 
 export function icon(name: string): SVGSVGElement {

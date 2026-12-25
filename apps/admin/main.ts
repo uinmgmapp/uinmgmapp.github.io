@@ -43,6 +43,9 @@ const PLATFORMS: Record<string, string[]> = {
   portal: ['member', 'grc'],
   field: ['technician', 'supervisor'],
   admin: ['admin'],
+  hr: ['member'],
+  it: ['member'],
+  facility: ['member'],
 };
 
 async function start() {
@@ -87,14 +90,14 @@ async function rpc(fn: string, args: Record<string, unknown>) {
 function render() {
   const addBtn = h('button', { class: 'btn p', onclick: () => (tab === 'employees' ? editEmployee() : tab === 'units' ? editUnit() : tab === 'sites' ? editSite()
     : tab === 'plans' ? editPlan() : newJob()) }, '+ ' + (tab === 'jobs' ? t('newJob') : t('add')));
-  if (tab === 'fieldapp' || tab === 'devices') addBtn.hidden = true;
+  if (tab === 'fieldapp' || tab === 'devices' || tab === 'plans' || tab === 'jobs') addBtn.hidden = true;
   const view = shell({
     root, active: 'admin', groups: navGroups(me, '../'), brand: t('tileAdmin'), title: tab === 'fieldapp' ? t('tileField') : tab === 'devices' ? t('devices') : t(tab), crumb: t('admin'), user: me.employee?.email ?? '',
     acts: [addBtn], onLang: render, tab,
     tabs: TABS.map((k) => ({ key: k, label: k === 'fieldapp' ? t('tileField') : k === 'devices' ? t('devices') : t(k), onclick: () => { tab = k; history.replaceState(null, '', '#' + k); render(); } })),
   });
   mount(view, tab === 'employees' ? employeesView() : tab === 'units' ? unitsView() : tab === 'sites' ? sitesView()
-    : tab === 'plans' ? plansView() : tab === 'jobs' ? jobsView() : tab === 'devices' ? devicesView() : fieldAppView());
+    : tab === 'plans' || tab === 'jobs' ? movedView() : tab === 'devices' ? devicesView() : fieldAppView());
 }
 
 // ---------- employees ----------
@@ -312,6 +315,12 @@ async function siteMembers(siteId: string): Promise<string[]> {
 // ---------- assets ----------
 // Assets are added and changed in the Assets platform (/assets/); PM plans below still pick from them.
 const siteOpts = (sel?: string | null) => [opt('', t('none'), !sel), ...sites.map((x) => opt(x.id, `${x.code} · ${x.name}`, x.id === sel))];
+
+// ---------- maintenance moved to Facility ----------
+function movedView() {
+  return h('div', { class: 'banner info row' }, h('span', { class: 'grow' }, t('facMoved')),
+    h('a', { class: 'btn sm', href: `../facility/#${tab}` }, t('tileFac')));
+}
 
 // ---------- PM plans and checklists ----------
 const everyKey = (u: string) => ({ day: 'unitDay', week: 'unitWeek', month: 'unitMonth', year: 'unitYear' } as Record<string, Key>)[u] ?? 'unitMonth';

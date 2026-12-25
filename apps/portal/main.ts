@@ -57,6 +57,7 @@ async function render(me: Whoami) {
       [t('tileAssets'), mod('./assets/', 'AS', t('tileAssets'), t('tileAssetsSub'))],
       [t('tileEmp'), mod('./employee/', 'EP', t('tileEmp'), t('tileEmpSub'))],
       [t('tileIt'), mod('./it/', 'IT', t('tileIt'), t('tileItSub'))],
+      a.admin || a.facility ? [t('tileFac'), mod('./facility/', 'FM', t('tileFac'), t('tileFacSub'))] : null,
       a.admin || a.hr ? [t('tileHr'), mod('./hr/', 'HR', t('tileHr'), t('tileHrSub'))] : null,
       a.admin ? [t('tileAdmin'), mod('./admin/', 'AD', t('tileAdmin'), t('tileAdminSub'))] : null,
     ].filter((x): x is [string, HTMLAnchorElement] => Boolean(x)).sort((x, y) => x[0].localeCompare(y[0])).map((x) => x[1])),

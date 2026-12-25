@@ -290,3 +290,4 @@ img.idphoto{object-fit:cover;display:block}
 .stile .sts{font-size:12px;color:var(--mut)}
 .backbtn{display:inline-flex;align-items:center;gap:4px;margin:0 0 10px;padding:6px 8px 6px 2px;border:0;background:none;color:var(--acc);font:inherit;font-weight:600;cursor:pointer}
 .backbtn .ic{width:20px;height:20px}
+.qtyin{width:80px}.slines{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}

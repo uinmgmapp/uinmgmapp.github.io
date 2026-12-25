@@ -2,7 +2,7 @@ import '../../packages/shared/fonts';
 import '../../packages/shared/styles.css';
 import { sb, whoami, errText, isNetworkError, type Whoami } from '../../packages/shared/supabase';
 import { requireSession, ensureMfa, signOut, notice, passkeysAvailable, savePasskey, aal } from '../../packages/shared/auth';
-import { card } from '../../packages/shared/shell';
+import { card, sheet } from '../../packages/shared/shell';
 import { icon } from '../../packages/shared/icons';
 import { code128 } from '../../packages/shared/barcode';
 import { isPhone } from '../../packages/shared/device';
@@ -113,7 +113,7 @@ async function start() {
 
 // ---------- sync ----------
 const RPC: Record<string, string> = { punch: 'punch', leave: 'request_leave', fault: 'report_fault', start: 'start_work',
-  work: 'save_work', log: 'add_log', incident: 'report_incident', patrol: 'patrol_scan' };
+  work: 'save_work', log: 'add_log', incident: 'report_incident', patrol: 'patrol_scan', stock: 'stock_request' };
 
 /** Sends one waiting action. Photos upload the file first, then record it. */
 async function send(item: OutboxItem): Promise<unknown> {
@@ -193,6 +193,12 @@ async function refreshSelf(w: Whoami) {
     sb.rpc('my_supervisor'),
     sb.rpc('my_shift'),
   ]);
+  const [si, sr] = await Promise.all([
+    sb.from('stock_items').select('id, code, name, name_th, variant, unit, category').eq('active', true).eq('can_request', true).order('category').order('name').order('variant'),
+    sb.from('stock_requests').select('id, ref, status, site_code, created_at, reason, lines').eq('employee_id', id).order('created_at', { ascending: false }).limit(30),
+  ]);
+  if (!si.error) await cache.set('stock_items', si.data);
+  if (!sr.error) await cache.set('myreqs', sr.data);
   if (!shift.error) await cache.set('shift', shift.data ?? null);
   if (!bal.error) await cache.set('balance', bal.data);
   if (!as.error) await cache.set('myassets', as.data);
@@ -578,7 +584,10 @@ async function homeBar() {
 }
 
 // ---------- self: my leave, assets, attendance, training ----------
-type SelfApp = 'leave' | 'assets' | 'time' | 'training';
+type SelfApp = 'leave' | 'assets' | 'time' | 'supplies' | 'training';
+type SItem = { id: string; code: string; name: string; name_th: string | null; variant: string | null; unit: string; category: string };
+type SReq = { id: string; ref: string; status: string; site_code: string; created_at: string; reason: string | null;
+  lines: { name: string; name_th: string | null; variant: string | null; qty: number; issued_qty: number }[] };
 let selfApp: SelfApp | null = null;
 
 /** Self: one tile per function (icon over label, two per row); a tile opens that function, with a way back. */
@@ -601,11 +610,13 @@ async function selfView() {
           h('div', { class: 'grow' }, h('div', null, h('span', { class: 'ref' }, a.code), ' ', lang === 'th' && a.name_th ? a.name_th : a.name),
             h('div', { class: 'xs mut' }, [a.group_name, a.asset_type, a.serial_no].filter(Boolean).join(' · ')))))) : h('div', { class: 'empty' }, t('wNothing')), { flush: true })]
       : selfApp === 'time' ? [await attendanceCard()]
+      : selfApp === 'supplies' ? await suppliesView()
       : [card(t('fTraining'), h('div', { class: 'mut sm' }, t('fTrainingSoon')))];
     return h('div', null, back, ...body);
   }
   const main = bal[0];
   const leaveWait = pending.filter((p) => p.kind === 'leave').length;
+  const myReqWait = ((await cache.get<SReq[]>('myreqs')) ?? []).filter((r) => r.status === 'pending').length;
   const tile = (k: SelfApp | null, ic: string, label: string, sub: string, badge = 0, href?: string) =>
     h(href ? 'a' : 'button', { class: 'stile', onclick: href ? undefined : open(k), href },
       h('span', { class: 'sti' }, icon(ic), badge ? h('span', { class: 'badge' }, badge > 9 ? '9+' : badge) : null),
@@ -614,8 +625,60 @@ async function selfView() {
     tile('leave', 'calendar', t('fLeaveTile'), main ? `${main.remaining} ${t('fDaysLeft')}` : '', leaveWait),
     tile('assets', 'box', t('fAssetsTile'), mine.length ? String(mine.length) : t('fNoneYet'), counts.handovers),
     tile('time', 'clock', t('fTimeTile'), ''),
+    tile('supplies', 'bag', t('fSupplies'), myReqWait ? `${myReqWait} ${t('waiting')}` : '', pending.filter((p) => p.kind === 'stock').length),
     tile('training', 'book', t('fTraining'), t('fSoon')),
     tile(null, 'idcard', t('tileEmp'), '', 0, '../employee/'));
+}
+
+// ---------- supplies: ask Facility for polo shirts, stationery and other items ----------
+const itemName = (i: { name: string; name_th: string | null; variant: string | null }) => `${lang === 'th' && i.name_th ? i.name_th : i.name}${i.variant ? ' · ' + i.variant : ''}`;
+async function suppliesView() {
+  const items = (await cache.get<SItem[]>('stock_items')) ?? [];
+  const reqs = (await cache.get<SReq[]>('myreqs')) ?? [];
+  const sites = (await cache.get<{ id: string; code: string; name: string; name_th: string | null }[]>('sites')) ?? [];
+  const waiting = pending.filter((p) => p.kind === 'stock');
+  const pill = (s: string) => h('span', { class: `pill ${s === 'pending' ? 'amb' : s === 'issued' ? 'grn' : s === 'rejected' ? 'red' : ''}` },
+    t(({ pending: 'waiting', issued: 'sIssued', rejected: 'sRejected', cancelled: 'sCancelled' } as Record<string, Key>)[s] ?? 'waiting'));
+  return [
+    h('div', { class: 'row' }, h('button', { class: 'btn p', disabled: !items.length || !sites.length, onclick: () => supplyForm(items, sites) }, '+ ' + t('sNew'))),
+    !items.length ? h('div', { class: 'mut sm' }, t('sNoItems')) : !sites.length ? h('div', { class: 'mut sm' }, t('sNoSite')) : null,
+    waiting.length ? card(t('savedOffline'), h('ul', { class: 'list' }, waiting.map((w) => h('li', null, h('div', { class: 'grow' }, w.label ?? ''),
+      h('span', { class: 'pill amb' }, w.error ? t('failed') : t('waitingSend'))))), { flush: true }) : null,
+    card(t('sMine'), reqs.length ? h('ul', { class: 'list' }, reqs.map((r) => h('li', null,
+      h('div', { class: 'grow' }, h('div', null, r.lines.map((l) => `${itemName(l)} × ${r.status === 'issued' ? l.issued_qty : l.qty}`).join(', ')),
+        h('div', { class: 'xs mut' }, [r.ref, r.site_code, fmtDateTime(r.created_at, lang), r.reason].filter(Boolean).join(' · '))),
+      pill(r.status),
+      r.status === 'pending' ? h('button', { class: 'btn sm ghost', onclick: async () => {
+        const { error } = await sb.rpc('stock_request_cancel', { p_id: r.id });
+        if (error) { toast(errText(error), 'err'); return; }
+        await cache.set('myreqs', reqs.map((x) => (x.id === r.id ? { ...x, status: 'cancelled' } : x))); render(); } }, t('cancel')) : null))) : h('div', { class: 'empty' }, t('sNone')), { flush: true }),
+  ];
+}
+
+function supplyForm(items: SItem[], sites: { id: string; code: string; name: string; name_th: string | null }[]) {
+  const site = h('select', null, sites.map((s) => h('option', { value: s.id }, `${s.code} · ${lang === 'th' && s.name_th ? s.name_th : s.name}`)));
+  const note = h('input', { placeholder: t('sNoteHint') });
+  const linesBox = h('div', { class: 'slines' });
+  const addLine = () => linesBox.appendChild(h('div', { class: 'row sline' },
+    h('select', { class: 'grow' }, items.map((i) => h('option', { value: i.id }, itemName(i)))),
+    h('input', { type: 'number', min: 1, max: 500, value: 1, class: 'qtyin', inputmode: 'numeric' })));
+  addLine();
+  const { close } = sheet(t('sNew'), [
+    h('label', { class: 'fl' }, t('sCollect'), site),
+    h('div', { class: 'dsec' }, t('sItems')), linesBox,
+    h('button', { type: 'button', class: 'btn sm', onclick: addLine }, '+ ' + t('sAddItem')),
+    h('label', { class: 'fl' }, t('note'), note),
+  ], [h('button', { type: 'submit', class: 'btn p' }, t('send'))], async () => {
+    const lines = Array.from(linesBox.querySelectorAll('.sline')).map((row) => ({ item_id: (row.querySelector('select') as HTMLSelectElement).value,
+      qty: Number((row.querySelector('input') as HTMLInputElement).value) })).filter((l) => l.qty > 0);
+    if (!lines.length) return;
+    const id = crypto.randomUUID();
+    const label = lines.map((l) => { const i = items.find((x) => x.id === l.item_id); return `${i ? itemName(i) : ''} × ${l.qty}`; }).join(', ');
+    close();
+    await queue({ id, kind: 'stock', label: `${t('fSupplies')} · ${label}`, args: { p: { id, site_id: site.value, note: note.value.trim(), lines } } });
+    render();
+  });
+  void close;
 }
 
 /** Time attendance: every clock-in and clock-out of the last 14 days, newest first, including ones still waiting to send. */

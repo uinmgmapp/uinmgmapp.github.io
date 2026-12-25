@@ -50,12 +50,16 @@ const fl = (label: string, el: HTMLElement, full = true) => h('div', { class: fu
 
 export async function downloadOps(me: Whoami) {
   const day = new Date(); day.setHours(0, 0, 0, 0);
-  const [w, a, l] = await Promise.all([
+  const [w, a, l, pr, cp] = await Promise.all([
     sb.from('work_orders').select('*').in('status', OPEN).order('due_on', { ascending: true, nullsFirst: false }).limit(300),
     sb.from('assets').select('id, code, name, name_th, category, site_id, site_name, location, status').neq('status', 'retired').order('code').limit(3000),
     sb.from('log_entries').select('id, employee_name, site_name, kind, body, device_time').gte('device_time', day.toISOString())
       .order('device_time', { ascending: false }).limit(100),
+    sb.rpc('patrol_today'),
+    sb.from('checkpoints').select('id, site_id, code, name, location').eq('active', true).limit(2000),
   ]);
+  if (!pr.error) await cache.set('patrol', pr.data);
+  if (!cp.error) await cache.set('checkpoints', cp.data);
   if (!w.error) await cache.set('work', w.data);
   if (!a.error) await cache.set('assets', a.data);
   if (!l.error) await cache.set('log', l.data);
@@ -187,7 +191,51 @@ export async function workView(ctx: Ctx) {
 async function scan(ctx: Ctx) {
   let raw: string | null;
   try { raw = await scanQr(t('close')); } catch (e) { toast(cameraErr(e), 'err'); return; }
-  if (raw) ctx.go({ kind: 'asset', code: assetCodeFrom(raw) });
+  if (!raw) return;
+  const cp = checkpointCode(raw);
+  if (cp) await patrolScan(ctx, cp); else ctx.go({ kind: 'asset', code: assetCodeFrom(raw) });
+}
+
+// ---------- security patrols ----------
+type Round = { route_id: string; route_name: string; site_id: string; site_code: string; round_at: string; total: number; scanned: number; state: 'done' | 'missed' | 'now' | 'later' };
+type Checkpoint = { id: string; site_id: string; code: string; name: string; location: string | null };
+/** Checkpoint stickers hold "CP:" and the code; a bare CP- code works too. */
+const checkpointCode = (raw: string) => { const s = raw.trim().toUpperCase(); return s.startsWith('CP:') ? s.slice(3).trim() : /^CP-[A-Z0-9-]+$/.test(s) ? s : null; };
+
+/** Shows the Patrol app only where the person's sites have checkpoints. */
+export async function patrolOn() { return ((await cache.get<Checkpoint[]>('checkpoints')) ?? []).length > 0; }
+
+async function patrolScan(ctx: Ctx, code: string) {
+  const cps = (await cache.get<Checkpoint[]>('checkpoints')) ?? [];
+  const cp = cps.find((c) => c.code.toUpperCase() === code);
+  if (!cp) { toast(t('cpUnknown'), 'err'); return; }
+  const id = crypto.randomUUID(), at = new Date().toISOString();
+  await ctx.queue({ id, kind: 'patrol', label: `${t('fPatrol')} · ${cp.code} ${cp.name}`,
+    args: { p_id: id, p_code: cp.code, p_device_time: at, p_lat: null, p_lng: null, p_note: null } });
+  // count it on this phone at once, so the round shows progress before the server answers
+  const mine = (await cache.get<{ code: string; at: string }[]>('patrol_mine')) ?? [];
+  await cache.set('patrol_mine', [{ code: cp.code, at }, ...mine].slice(0, 100));
+  toast(`${t('cpScanned')}: ${cp.name}`);
+  ctx.render();
+}
+
+export async function patrolView(ctx: Ctx) {
+  const mySites = new Set(((await cache.get<Site[]>('sites')) ?? []).map((s) => s.id));
+  const all = (await cache.get<Round[]>('patrol')) ?? [];
+  const rounds = mySites.size && all.some((r) => mySites.has(r.site_id)) ? all.filter((r) => mySites.has(r.site_id)) : all;
+  const today = new Date().toDateString();
+  const mine = ((await cache.get<{ code: string; at: string }[]>('patrol_mine')) ?? []).filter((m) => new Date(m.at).toDateString() === today);
+  const waiting = ctx.pending.filter((p) => p.kind === 'patrol');
+  const cls = (s: Round['state']) => (s === 'done' ? 'grn' : s === 'missed' ? 'red' : s === 'now' ? 'amb' : '');
+  const lbl = (s: Round['state']) => t(({ done: 'rDone', missed: 'rMissed', now: 'rNow', later: 'rLater' } as const)[s]);
+  return h('div', null,
+    card(null, [h('div', { class: 'row' }, h('button', { class: 'btn p', onclick: () => scan(ctx) }, '▣ ' + t('scanCheckpoint'))), h('div', { class: 'mut sm' }, t('cpHelp'))]),
+    card(t('fRounds'), rounds.length ? h('ul', { class: 'list' }, rounds.map((r) => h('li', null,
+      h('div', { class: 'grow' }, h('div', null, h('b', null, r.round_at), ` · ${r.route_name}`), h('div', { class: 'xs mut' }, `${r.site_code} · ${r.scanned}/${r.total}`)),
+      h('span', { class: `pill ${cls(r.state)}` }, lbl(r.state))))) : h('div', { class: 'empty' }, t('noRoundsToday')), { flush: true }),
+    mine.length ? card(t('cpMine'), h('ul', { class: 'list' }, mine.map((m) => h('li', null,
+      h('div', { class: 'grow' }, h('span', { class: 'ref' }, m.code)),
+      h('span', { class: 'xs mut' }, time(m.at), waiting.some((w) => w.args.p_code === m.code && w.args.p_device_time === m.at) ? ' · ' + t('waitingSend') : '')))), { flush: true }) : null);
 }
 
 const cameraErr = (e: unknown) => {

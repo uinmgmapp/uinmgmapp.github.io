@@ -11,7 +11,7 @@ import { t, toggleLang, lang, type Key } from '../../packages/shared/i18n';
 import { CONFIG } from '../../packages/shared/config';
 import { outbox, cache, type OutboxItem } from './store';
 import { relock, canLock } from './lock';
-import { type Sub, type Ctx, downloadOps, todayExtras, reportExtras, workView, jobView, assetView, faultForm, incidentForm, logForm, teamExtras, assetCodeFrom } from './ops';
+import { type Sub, type Ctx, downloadOps, todayExtras, reportExtras, workView, jobView, assetView, faultForm, incidentForm, logForm, teamExtras, assetCodeFrom, patrolView, patrolOn } from './ops';
 
 type Punch = { id: string; employee_id: string; employee_name?: string; kind: 'in' | 'out'; site_name?: string | null; method: string;
   distance_m: number | null; inside_fence: boolean; device_time: string; offline: boolean; voided: boolean; void_reason?: string | null;
@@ -31,7 +31,7 @@ const TOKEN_KEY = `sb-${new URL(CONFIG.supabaseUrl).hostname.split('.')[0]}-auth
 type View = 'home' | 'self' | 'work' | 'more';
 let view: View = 'home';
 // Work is a set of small apps; which ones show depends on the person's role
-type WorkApp = 'jobs' | 'report' | 'team';
+type WorkApp = 'jobs' | 'patrol' | 'report' | 'team';
 let workApp: WorkApp = 'jobs';
 // a screen opened on top of a tab: a job, an asset, or a report form
 let sub: Sub | null = location.hash.includes('asset=') ? { kind: 'asset', code: assetCodeFrom(location.hash) } : null;
@@ -113,7 +113,7 @@ async function start() {
 
 // ---------- sync ----------
 const RPC: Record<string, string> = { punch: 'punch', leave: 'request_leave', fault: 'report_fault', start: 'start_work',
-  work: 'save_work', log: 'add_log', incident: 'report_incident' };
+  work: 'save_work', log: 'add_log', incident: 'report_incident', patrol: 'patrol_scan' };
 
 /** Sends one waiting action. Photos upload the file first, then record it. */
 async function send(item: OutboxItem): Promise<unknown> {
@@ -636,10 +636,12 @@ async function attendanceCard() {
 
 // ---------- work: small apps that depend on the person's role ----------
 async function workTab(c: Ctx) {
-  const apps: [WorkApp, string][] = [['jobs', t('fJobs')], ['report', t('fReport')], ...(isSup() ? [['team', t('team')] as [WorkApp, string]] : [])];
+  const hasPatrol = await patrolOn();
+  const apps: [WorkApp, string][] = [['jobs', t('fJobs')], ...(hasPatrol ? [['patrol', t('fPatrol')] as [WorkApp, string]] : []), ['report', t('fReport')],
+    ...(isSup() ? [['team', t('team')] as [WorkApp, string]] : [])];
   if (!apps.some(([k]) => k === workApp)) workApp = 'jobs';
   const seg = h('div', { class: 'seg' }, apps.map(([k, l]) => h('button', { class: workApp === k ? 'on' : '', onclick: () => { workApp = k; render(); } }, l)));
-  const body = workApp === 'jobs' ? await workView(c) : workApp === 'report' ? h('div', null, ...(await reportExtras(c))) : await teamView();
+  const body = workApp === 'jobs' ? await workView(c) : workApp === 'patrol' ? await patrolView(c) : workApp === 'report' ? h('div', null, ...(await reportExtras(c))) : await teamView();
   return h('div', null, seg, body);
 }
 

@@ -28,7 +28,6 @@ export function navGroups(me: Whoami, base: string, mod?: ModNav, apps = false):
     { title: t('funcApps'), items: funcApps(me, base).map(({ key, label, href, icon }) => ({ key, label, href, icon })) },
     { title: t('tileSoon'), items: [
       { key: 'proc', label: t('tileProc'), off: true, icon: 'file' },
-      { key: 'pm', label: t('tilePm'), off: true, icon: 'kanban' },
     ].sort(byName) },
   ];
 }
@@ -68,6 +67,7 @@ export function funcApps(me: Whoami, base: string): AppTile[] {
     a.admin || a.bizdev ? x('bizdev', 'tileBizdev', 'tileBizdevSub', base + 'bizdev/', 'target', 'BD') : null,
     a.admin || a.training ? x('training', 'tileTraining', 'tileTrainingSub', base + 'training/', 'book', 'TR') : null,
     a.admin || a.hr ? x('hr', 'tileHr', 'tileHrSub', base + 'hr/', 'briefcase', 'HR') : null,
+    a.admin || a.projects || ['head', 'salesadmin', 'implementation'].includes(a.bizdev ?? '') ? x('projects', 'tilePm', 'tilePmSub', base + 'projects/', 'kanban', 'PM') : null,
     a.admin ? x('admin', 'tileAdmin', 'tileAdminSub', base + 'admin/', 'lock', 'AD') : null,
   ].filter((v): v is AppTile => Boolean(v)).sort((p, q) => p.label.localeCompare(q.label));
 }

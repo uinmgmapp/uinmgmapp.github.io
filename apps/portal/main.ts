@@ -58,7 +58,6 @@ async function render(me: Whoami) {
     h('div', { class: 'secttl' }, t('tileSoon')),
     h('div', { class: 'mods' }, [
       [t('tileProc'), mod('#', 'PR', t('tileProc'), t('tileSoon'), true)],
-      [t('tilePm'), mod('#', 'PM', t('tilePm'), t('tileSoon'), true)],
     ].sort((x, y) => (x[0] as string).localeCompare(y[0] as string)).map((x) => x[1] as HTMLAnchorElement)));
 }
 
@@ -146,7 +145,7 @@ async function passkeyBlock(me: Whoami) {
 
 // ---------- dashboard and my work, across the platforms ----------
 type Row = Record<string, any>;
-type Work = { held: Row[]; toMe: Row[]; jobs: Row[]; approvals: Row[]; myLeave: Row[]; verify: Row[]; invited: Row[];
+type Work = { held: Row[]; toMe: Row[]; jobs: Row[]; approvals: Row[]; myLeave: Row[]; verify: Row[]; invited: Row[]; pmReviews: Row[];
   admin: { active: number; invited: number; openJobs: number; overduePlans: number; openIncidents: number } | null; count: number };
 
 async function loadWork(me: Whoami): Promise<Work> {
@@ -163,14 +162,15 @@ async function loadWork(me: Whoami): Promise<Work> {
     isAdm ? sb.from('work_orders').select('id', { count: 'exact', head: true }).in('status', ['open', 'in_progress', 'on_hold']) : null,
     isAdm ? sb.from('pm_plans').select('id', { count: 'exact', head: true }).eq('active', true).lt('next_due', today) : null,
     isAdm ? sb.from('incidents').select('id', { count: 'exact', head: true }).neq('status', 'closed') : null,
+    sb.from('pm_reviews').select('id, request_id, dept_name').eq('mine', true).eq('open_now', true),
   ]);
   const d = (i: number) => ((q[i] as { data?: Row[] } | null)?.data ?? []) as Row[];
   const n = (i: number) => (q[i] as { count?: number } | null)?.count ?? 0;
   const emps = d(6);
-  const w: Work = { held: d(0), toMe: d(1), jobs: d(2), approvals: d(3), myLeave: d(4), verify: d(5), invited: emps.filter((e) => e.status === 'invited'),
+  const w: Work = { held: d(0), toMe: d(1), jobs: d(2), approvals: d(3), myLeave: d(4), verify: d(5), invited: emps.filter((e) => e.status === 'invited'), pmReviews: d(10),
     admin: isAdm ? { active: emps.filter((e) => e.status === 'active').length, invited: emps.filter((e) => e.status === 'invited').length,
       openJobs: n(7), overduePlans: n(8), openIncidents: n(9) } : null, count: 0 };
-  w.count = w.toMe.length + w.jobs.length + w.approvals.length + w.verify.length;
+  w.count = w.toMe.length + w.jobs.length + w.approvals.length + w.verify.length + w.pmReviews.length;
   return w;
 }
 
@@ -210,6 +210,7 @@ function workView(w: Work) {
     w.verify.length ? list(t('kToVerify'), w.verify, (r) => h('div', null, h('span', { class: 'ref' }, r.ref), ' ', r.title,
       h('div', { class: 'xs mut' }, r.site_name ?? '')), ['./admin/#jobs', t('wOpenAdmin')]) : null,
     w.invited.length ? list(t('wInvited'), w.invited, (r) => h('div', null, r.full_name, h('div', { class: 'xs mut' }, r.email)), ['./admin/#employees', t('wOpenAdmin')]) : null,
+    w.pmReviews.length ? list(t('wPmReviews'), w.pmReviews, (r) => h('div', null, r.dept_name), ['./projects/#work', t('wOpenPm')]) : null,
     w.myLeave.length ? list(t('kMyLeave'), w.myLeave, (r) => h('div', null, r.leave_type, h('div', { class: 'xs mut' }, `${dt(r.start_date)} – ${dt(r.end_date)} · ${r.days}`))) : null,
   ];
 }

@@ -33,6 +33,7 @@ export const ICONS: Record<string, string> = {
   book: 'M4 4h6a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H4zM20 4h-6a3 3 0 0 0-3 3v14a2 2 0 0 1 2-2h7z',
   back: 'M15 5l-7 7 7 7',
   building: 'M4 21V4h11v17M15 9h5v12M2 21h20M7 8h2M11 8h1M7 12h2M11 12h1M7 16h2M11 16h1M17 13h1M17 17h1',
+  alert: 'M12 3L2 21h20L12 3zM12 10v5M12 18v.5',
 };
 
 export function icon(name: string): SVGSVGElement {

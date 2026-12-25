@@ -82,6 +82,7 @@ html:lang(th) .card>.hd h3,html:lang(th) .secttl,html:lang(th) table.t th{letter
 .card>.bd.flush{padding:0}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;align-items:start}
 .secttl{font-size:11px;text-transform:uppercase;letter-spacing:.11em;color:var(--mut);margin:18px 0 8px;font-weight:600}
+.secttl .secsub{margin-left:8px;text-transform:none;letter-spacing:0;font-weight:400}
 .mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-bottom:8px}
 .mod{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:6px;min-width:0;text-decoration:none;color:inherit}
 .mod:hover{border-color:var(--acc-line);box-shadow:var(--shadow)}

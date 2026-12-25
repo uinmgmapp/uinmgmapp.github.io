@@ -647,12 +647,17 @@ async function selfView() {
       h('span', { class: 'sti' }, icon(ic), badge ? h('span', { class: 'badge' }, badge > 9 ? '9+' : badge) : null),
       h('span', { class: 'stl' }, label), sub ? h('span', { class: 'sts' }, sub) : null);
   return h('div', { class: 'stiles' },
+    // Same set and order as the portal's Self Apps (packages/shared/nav.ts selfApps); My phone stays on the portal.
     tile('leave', 'calendar', t('fLeaveTile'), main ? `${main.remaining} ${t('fDaysLeft')}` : '', leaveWait),
-    tile('assets', 'box', t('fAssetsTile'), mine.length ? String(mine.length) : t('fNoneYet'), counts.handovers),
     tile('time', 'clock', t('fTimeTile'), ''),
+    tile(null, 'user', t('saProfile'), '', 0, '../employee/#details'),
     tile('supplies', 'bag', t('fSupplies'), myReqWait ? `${myReqWait} ${t('waiting')}` : '', pending.filter((p) => p.kind === 'stock').length),
+    tile('assets', 'box', t('fAssetsTile'), mine.length ? String(mine.length) : t('fNoneYet'), counts.handovers),
     tile('training', 'book', t('fTraining'), trnOpen.length ? `${trnOpen.length} ${t('fTrnToDo')}` : t('fTrnNone'), trnLate),
-    tile(null, 'idcard', t('tileEmp'), '', 0, '../employee/'));
+    tile(null, 'key', t('saIt'), '', 0, '../it/#requests'),
+    tile(null, 'idcard', t('saVisitors'), '', 0, '../employee/#visitors'),
+    h('button', { class: 'stile', onclick: () => { sub = { kind: 'incident' }; window.scrollTo(0, 0); render(); } },
+      h('span', { class: 'sti' }, icon('alert')), h('span', { class: 'stl' }, t('saIncident'))));
 }
 
 type MyTrn = { id: string; course_id: string; course_code: string; course_title: string; course_title_th: string | null; course_kind: string; course_link: string | null; hours: number | null;

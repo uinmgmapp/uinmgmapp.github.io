@@ -16,7 +16,7 @@ import { type Sub, type Ctx, downloadOps, todayExtras, reportExtras, workView, j
 type Punch = { id: string; employee_id: string; employee_name?: string; kind: 'in' | 'out'; site_name?: string | null; method: string;
   distance_m: number | null; inside_fence: boolean; device_time: string; offline: boolean; voided: boolean; void_reason?: string | null;
   work_date?: string | null; late_min?: number | null; early_min?: number | null };
-type Shift = { id: string; code: string; name: string; name_th: string | null; start_time: string; end_time: string; grace_min: number; early_min: number; days: number[] };
+type Shift = { id: string; code: string; name: string; name_th: string | null; start_time: string; end_time: string; grace_min: number; early_min: number; days: number[]; day_times?: Record<string, { start: string; end: string }> };
 type Leave = { id: string; employee_id: string; employee_name?: string; leave_type: string; start_date: string; end_date: string;
   part: string; days: number; reason: string | null; status: string; decision_note?: string | null; decided_at?: string | null };
 type LeaveType = { code: string; name: string; name_th: string | null; sensitive: boolean };
@@ -325,8 +325,8 @@ async function homeView() {
     card(null, [
       h('div', { class: 'mut sm' }, fmtDate(today, lang)), clock,
       shift ? h('div', { class: 'shiftline' }, h('span', { class: 'pill acc' }, shift.code), ' ',
-        `${lang === 'th' && shift.name_th ? shift.name_th : shift.name} · ${shift.start_time.slice(0, 5)}–${shift.end_time.slice(0, 5)}`,
-        shift.days.includes(isoDow(wd)) ? null : h('span', { class: 'pill' }, t('fDayOff'))) : h('div', { class: 'shiftline mut' }, t('fNoShift')),
+        `${lang === 'th' && shift.name_th ? shift.name_th : shift.name}${shiftOn(shift, wd) ? ` · ${shiftOn(shift, wd)!.start}–${shiftOn(shift, wd)!.end}` : ''}`,
+        shiftOn(shift, wd) ? null : h('span', { class: 'pill' }, t('fDayOff'))) : h('div', { class: 'shiftline mut' }, t('fNoShift')),
       todayTimes(todays),
       h('div', { class: 'punch' }, b('in'), b('out')),
       h('div', { class: 'fl' }, h('label', null, t('siteCode')), code), msg,
@@ -521,10 +521,19 @@ async function showIdCard() {
 const bkk = (d: Date) => new Date(d.getTime() + 7 * 3600e3); // Bangkok wall clock, as the server counts shift days
 const isoDow = (ymd: string) => { const d = new Date(ymd + 'T00:00:00Z').getUTCDay(); return d === 0 ? 7 : d; };
 /** The shift day an entry belongs to: an overnight shift's early-morning entries count for the day before. */
+/** A shift's start and end on one date (each day can differ, e.g. a half day on Saturday); null on a day off. */
+function shiftOn(shift: Shift | null | undefined, ymd: string): { start: string; end: string } | null {
+  if (!shift) return null;
+  const dow = isoDow(ymd);
+  if (shift.day_times && Object.keys(shift.day_times).length) return shift.day_times[String(dow)] ?? null;
+  return shift.days.includes(dow) ? { start: shift.start_time.slice(0, 5), end: shift.end_time.slice(0, 5) } : null;
+}
 function workDateOf(iso: string, _kind: 'in' | 'out', shift: Shift | null | undefined) {
   const b = bkk(new Date(iso));
   const hhmm = b.toISOString().slice(11, 16);
-  if (shift && shift.end_time < shift.start_time && hhmm < shift.end_time.slice(0, 5)) b.setUTCDate(b.getUTCDate() - 1);
+  const y = new Date(b); y.setUTCDate(y.getUTCDate() - 1);
+  const prev = shiftOn(shift, y.toISOString().slice(0, 10));
+  if (prev && prev.end < prev.start && hhmm < prev.end) b.setUTCDate(b.getUTCDate() - 1);
   return b.toISOString().slice(0, 10);
 }
 const currentWorkDate = (shift: Shift | null | undefined) => workDateOf(new Date().toISOString(), 'in', shift);

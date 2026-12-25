@@ -1,9 +1,9 @@
 import { sb, errText } from './supabase';
 import { h, mount, toast } from './ui';
-import { t, toggleLang } from './i18n';
+import { t, toggleLang, lang } from './i18n';
 import type { Session } from '@supabase/supabase-js';
 import { isPhone } from './device';
-import { deviceGuard, takeEndedNotice } from './devices';
+import { deviceGuard, takeEndedNotice, appKind } from './devices';
 
 /** Passkeys (Face ID, fingerprint, screen lock) are offered on phones whose browser supports them. */
 export const passkeysAvailable = () => isPhone() && typeof window.PublicKeyCredential === 'function';
@@ -27,11 +27,40 @@ function screen(root: HTMLElement, title: string, sub: string | null, ...body: (
  * Shows the sign-in screen until there is a session, and the set-password
  * screen after an invitation or reset link. Resolves with the session.
  */
+const PHONE_TEXT = {
+  en: { title: 'Use the Field app on your phone', sub: 'On a phone, everything you need is in the Field app. The web platforms open on a computer or tablet.', go: 'Open the Field app' },
+  th: { title: 'ใช้แอปภาคสนามบนโทรศัพท์', sub: 'บนโทรศัพท์ ทุกอย่างที่คุณต้องใช้อยู่ในแอปภาคสนาม ส่วนแพลตฟอร์มเว็บเปิดได้บนคอมพิวเตอร์หรือแท็บเล็ต', go: 'เปิดแอปภาคสนาม' },
+};
+
+/**
+ * Phones use only the field app. On a phone, the web platforms show a pointer to the field app instead of signing in.
+ * A web sign-in made earlier on this phone is ended; a field app sign-in (the same browser can share it) is left alone.
+ * Invitation and reset links are passed on to the field app, so people can still set their password on a phone.
+ */
+async function phoneStop(root: HTMLElement, session: Session | null, fromLink: string | null): Promise<never> {
+  const field = new URL('/field/', location.origin).href;
+  if (fromLink === 'invite' || fromLink === 'recovery' || new URLSearchParams(location.hash.slice(1)).get('error_description')) {
+    location.replace(field + (session ? `#type=${fromLink}` : location.hash));
+    return new Promise<never>(() => {});
+  }
+  if (session) {
+    try {
+      const { data } = await sb.rpc('device_list');
+      const here = ((data ?? []) as { kind: string; this_device: boolean }[]).find((d) => d.this_device);
+      if (here?.kind === 'web') await sb.auth.signOut({ scope: 'local' });
+    } catch { /* keep going: the page still stops here */ }
+  }
+  const tx = PHONE_TEXT[lang === 'th' ? 'th' : 'en'];
+  screen(root, tx.title, tx.sub, h('button', { type: 'button', class: 'go', onclick: () => { location.href = field; } }, tx.go));
+  return new Promise<never>(() => {});
+}
+
 export async function requireSession(root: HTMLElement): Promise<Session> {
   const hash = new URLSearchParams(location.hash.slice(1));
   const fromLink = hash.get('type');            // invite | recovery | signup
   const linkError = hash.get('error_description');
   const { data: { session } } = await sb.auth.getSession();
+  if (isPhone() && appKind() === 'web') return phoneStop(root, session, fromLink);
   if (session && (fromLink === 'invite' || fromLink === 'recovery')) {
     await setPassword(root);
     history.replaceState(null, '', location.pathname);

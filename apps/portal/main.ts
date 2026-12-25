@@ -65,6 +65,7 @@ async function render(me: Whoami) {
     h('div', { class: 'mods' }, [
       [t('tileProc'), mod('#', 'PR', t('tileProc'), t('tileSoon'), true)],
       [t('tileBizdev'), mod('#', 'BD', t('tileBizdev'), t('tileSoon'), true)],
+      [t('tilePm'), mod('#', 'PM', t('tilePm'), t('tileSoon'), true)],
     ].sort((x, y) => (x[0] as string).localeCompare(y[0] as string)).map((x) => x[1] as HTMLAnchorElement)));
 }
 

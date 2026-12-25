@@ -37,6 +37,7 @@ export function navGroups(me: Whoami, base: string, mod?: ModNav, apps = false):
     { title: t('tileSoon'), items: [
       { key: 'proc', label: t('tileProc'), off: true, icon: 'file' },
       { key: 'bizdev', label: t('tileBizdev'), off: true, icon: 'target' },
+      { key: 'pm', label: t('tilePm'), off: true, icon: 'kanban' },
     ].sort(byName) },
   ];
 }

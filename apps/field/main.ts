@@ -197,7 +197,7 @@ async function refreshSelf(w: Whoami) {
   const [si, sr, tr, lc, se] = await Promise.all([
     sb.from('stock_items').select('id, code, name, name_th, variant, unit, category').eq('active', true).eq('can_request', true).order('category').order('name').order('variant'),
     sb.from('stock_requests').select('id, ref, status, site_code, created_at, reason, lines').eq('employee_id', id).order('created_at', { ascending: false }).limit(30),
-    sb.from('trn_assignments').select('id, course_code, course_title, course_title_th, course_kind, course_link, hours, due_on, status, completed_on, result, score').eq('employee_id', id).in('status', ['assigned', 'done']).order('due_on').limit(100),
+    sb.from('trn_assignments').select('id, course_id, course_code, course_title, course_title_th, course_kind, course_link, hours, due_on, status, completed_on, result, score').eq('employee_id', id).in('status', ['assigned', 'done']).order('due_on').limit(100),
     sb.from('trn_licences').select('id, name, name_th, issuer, expires_on, live_status').eq('employee_id', id).in('status', ['to_check', 'verified', 'rejected']).order('expires_on'),
     sb.from('trn_session_people').select('session_id, checked_in_at, result').eq('employee_id', id).order('added_at', { ascending: false }).limit(30),
   ]);
@@ -653,7 +653,7 @@ async function selfView() {
     tile(null, 'idcard', t('tileEmp'), '', 0, '../employee/'));
 }
 
-type MyTrn = { id: string; course_code: string; course_title: string; course_title_th: string | null; course_kind: string; course_link: string | null; hours: number | null;
+type MyTrn = { id: string; course_id: string; course_code: string; course_title: string; course_title_th: string | null; course_kind: string; course_link: string | null; hours: number | null;
   due_on: string; status: 'assigned' | 'done'; completed_on: string | null; result: string | null; score: number | null };
 const todayStr = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
 /** My training: what is still to do (with due dates) and what I have finished. HR's Training Team records results. */
@@ -681,7 +681,7 @@ function trainingView(list: MyTrn[], lics: MyLic[], sess: MySes[] = []) {
       s.checked_in_at ? h('span', { class: 'pill grn' }, t('fTrnIn')) : null))), { flush: true }) : null,
     card(`${t('fTrnToDoTitle')} (${open.length})`, open.length ? h('ul', { class: 'list' }, open.map((x) => h('li', null,
       h('div', { class: 'grow' }, h('div', null, name(x)), h('div', { class: 'xs mut' }, [x.course_code, x.hours ? `${x.hours} h` : null, `${t('fTrnDue')} ${fmtDate(x.due_on, lang)}`].filter(Boolean).join(' · '))),
-      x.course_link && /^https:\/\//i.test(x.course_link) ? h('a', { class: 'btn sm', href: x.course_link, target: '_blank', rel: 'noopener noreferrer' }, t('fTrnOpen')) : null,
+      h('a', { class: 'btn sm', href: `../training/#learn-${x.course_id}` }, t('fTrnOpen')),
       x.due_on < todayStr() ? h('span', { class: 'pill red' }, t('fTrnLate')) : null))) : h('div', { class: 'empty' }, t('fTrnNothing')), { flush: true }),
     done.length ? card(t('fTrnDone'), h('ul', { class: 'list' }, done.map((x) => h('li', null,
       h('div', { class: 'grow' }, h('div', null, name(x)), h('div', { class: 'xs mut' }, [x.course_code, x.completed_on ? fmtDate(x.completed_on, lang) : null, x.score != null ? `${x.score}%` : null].filter(Boolean).join(' · '))),

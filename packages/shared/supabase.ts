@@ -15,6 +15,8 @@ export type Whoami = {
   };
   access: Record<string, string>;
   reports: number;
+  /** Apps with a valid licence (Admin > App licences). Missing on an old server: treat everything as licensed. */
+  apps?: string[];
 };
 
 export async function whoami(): Promise<Whoami> {

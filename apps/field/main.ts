@@ -13,6 +13,10 @@ import { CONFIG } from '../../packages/shared/config';
 import { outbox, cache, type OutboxItem } from './store';
 import { profileApp, itApp, visitorsApp, handoversCard, learnApp, openCourse, leaveLearning } from './self';
 import { loadMine, mineView, reqView, newReqSheet, type Req } from './pr';
+import { licensed } from '../../packages/shared/nav';
+/** Licence each Self tile needs (Admin > App licences). */
+const TILE_LICENCE: Record<string, string> = { leave: 'hr', time: 'hr', profile: 'hr', supplies: 'facility', visitors: 'facility', assets: 'assets', training: 'training', itaccess: 'it', purchase: 'procurement' };
+const lic = (k: string) => licensed(me!, TILE_LICENCE[k] ?? k);
 import { relock, canLock } from './lock';
 import { type Sub, type Ctx, downloadOps, todayExtras, reportExtras, workView, jobView, assetView, faultForm, incidentForm, logForm, teamExtras, assetCodeFrom, patrolView, patrolOn } from './ops';
 
@@ -264,7 +268,7 @@ async function render() {
     h('nav', { class: 'tabs ios' },
       tabBtn('home', 'home', t('home'), failed),
       tabBtn('self', 'user', t('fSelf'), counts.handovers),
-      tabBtn('work', 'briefcase', t('work'), counts.team),
+      licensed(me!, 'facility') || (isSup() && licensed(me!, 'hr')) ? tabBtn('work', 'briefcase', t('work'), counts.team) : null,
       tabBtn('more', 'gear', t('more'))));
 }
 
@@ -337,7 +341,7 @@ async function homeView() {
   return h('div', null,
     offer,
     await homeBar(),
-    card(null, [
+    !licensed(me!, 'hr') ? null : card(null, [
       h('div', { class: 'mut sm' }, fmtDate(today, lang)), clock,
       shift ? h('div', { class: 'shiftline' }, h('span', { class: 'pill acc' }, shift.code), ' ',
         `${lang === 'th' && shift.name_th ? shift.name_th : shift.name}${shiftOn(shift, wd) ? ` · ${shiftOn(shift, wd)!.start}–${shiftOn(shift, wd)!.end}` : ''}`,
@@ -663,7 +667,7 @@ async function selfView() {
   const trnOpen = trn.filter((x) => x.status === 'assigned'), trnLate = trnOpen.filter((x) => x.due_on < todayStr()).length + licWarn + ((await cache.get<MyAck[]>('acks')) ?? []).length;
   const leaveWait = pending.filter((p) => p.kind === 'leave').length;
   const myReqWait = ((await cache.get<SReq[]>('myreqs')) ?? []).filter((r) => r.status === 'pending').length;
-  const tile = (k: SelfApp | null, ic: string, label: string, sub: string, badge = 0, href?: string) =>
+  const tile = (k: SelfApp | null, ic: string, label: string, sub: string, badge = 0, href?: string) => k && !lic(k) ? null :
     h(href ? 'a' : 'button', { class: 'stile', onclick: href ? undefined : open(k), href },
       h('span', { class: 'sti' }, icon(ic), badge ? h('span', { class: 'badge' }, badge > 9 ? '9+' : badge) : null),
       h('span', { class: 'stl' }, label), sub ? h('span', { class: 'sts' }, sub) : null);
@@ -798,9 +802,11 @@ async function attendanceCard() {
 // ---------- work: small apps that depend on the person's role ----------
 async function workTab(c: Ctx) {
   const hasPatrol = await patrolOn();
-  const apps: [WorkApp, string][] = [['jobs', t('fJobs')], ...(hasPatrol ? [['patrol', t('fPatrol')] as [WorkApp, string]] : []), ['report', t('fReport')],
-    ...(isSup() ? [['team', t('team')] as [WorkApp, string]] : [])];
-  if (!apps.some(([k]) => k === workApp)) workApp = 'jobs';
+  const fac = licensed(me!, 'facility');
+  const apps: [WorkApp, string][] = [...(fac ? [['jobs', t('fJobs')] as [WorkApp, string]] : []), ...(fac && hasPatrol ? [['patrol', t('fPatrol')] as [WorkApp, string]] : []),
+    ...(fac ? [['report', t('fReport')] as [WorkApp, string]] : []), ...(isSup() && licensed(me!, 'hr') ? [['team', t('team')] as [WorkApp, string]] : [])];
+  if (!apps.length) return h('div', { class: 'empty' }, t('wNothing'));
+  if (!apps.some(([k]) => k === workApp)) workApp = apps[0][0];
   const seg = h('div', { class: 'seg' }, apps.map(([k, l]) => h('button', { class: workApp === k ? 'on' : '', onclick: () => { workApp = k; render(); } }, l)));
   const body = workApp === 'jobs' ? await workView(c) : workApp === 'patrol' ? await patrolView(c) : workApp === 'report' ? h('div', null, ...(await reportExtras(c))) : await teamView();
   return h('div', null, seg, body);

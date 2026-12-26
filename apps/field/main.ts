@@ -15,7 +15,7 @@ import { profileApp, itApp, visitorsApp, handoversCard, learnApp, openCourse, le
 import { loadMine, mineView, reqView, newReqSheet, type Req } from './pr';
 import { licensed, expired } from '../../packages/shared/nav';
 /** Licence each Self tile needs (Admin > App licences). */
-const TILE_LICENCE: Record<string, string> = { leave: 'hr', time: 'hr', profile: 'hr', supplies: 'facility', visitors: 'facility', assets: 'assets', training: 'training', itaccess: 'it', purchase: 'procurement' };
+const TILE_LICENCE: Record<string, string> = { leave: 'hr', time: 'hr', profile: 'hr', supplies: 'facility', visitors: 'facility', assets: 'assets', training: 'training', itaccess: 'it', purchase: 'procurement', docs: 'documents' };
 const lic = (k: string) => licensed(me!, TILE_LICENCE[k] ?? k);
 import { relock, canLock } from './lock';
 import { type Sub, type Ctx, downloadOps, todayExtras, reportExtras, workView, jobView, assetView, faultForm, incidentForm, logForm, teamExtras, assetCodeFrom, patrolView, patrolOn } from './ops';
@@ -612,7 +612,7 @@ async function homeBar() {
 }
 
 // ---------- self: my leave, assets, attendance, training ----------
-type SelfApp = 'leave' | 'assets' | 'time' | 'supplies' | 'training' | 'profile' | 'itaccess' | 'visitors' | 'learn' | 'purchase';
+type SelfApp = 'leave' | 'assets' | 'time' | 'supplies' | 'training' | 'profile' | 'itaccess' | 'visitors' | 'learn' | 'purchase' | 'docs';
 let prOpen: Req | null = null;
 type SItem = { id: string; code: string; name: string; name_th: string | null; variant: string | null; unit: string; category: string };
 type SReq = { id: string; ref: string; status: string; site_code: string; created_at: string; reason: string | null;
@@ -630,6 +630,26 @@ async function purchaseApp(again: () => void): Promise<Node[]> {
     prOpen = null;
   }
   return mineView(m, { open: (r) => { prOpen = r; window.scrollTo(0, 0); render(); }, again, newReq: () => void newReqSheet(m?.cats ?? [], null, again) });
+}
+
+/** Documents shared with me (Document Center library): open the current PDF, confirm reading where asked. */
+async function docsApp(again: () => void): Promise<Node[]> {
+  const { data, error } = await sb.rpc('dc_library');
+  if (error) return [h('div', { class: 'banner bad' }, errText(error))];
+  const rows = (data ?? []) as { id: string; no: string; title: string; title_th: string | null; type_name: string; version: string; read_ack: boolean; acked: boolean; pdf_path: string | null }[];
+  const openPdf = async (path: string | null) => {
+    if (!path) return;
+    const r = await sb.storage.from('dc-files').createSignedUrl(path, 300);
+    if (r.error || !r.data) { toast(errText(r.error), 'err'); return; }
+    window.open(r.data.signedUrl, '_blank', 'noopener');
+  };
+  const todo = rows.filter((x) => x.read_ack && !x.acked);
+  return [card(`${t('saDocs')} (${rows.length})${todo.length ? ` · ${todo.length} ${t('fDocsToRead')}` : ''}`, rows.length ? h('ul', { class: 'list' }, rows.map((x) => h('li', null,
+    h('div', { class: 'grow' }, h('div', null, h('span', { class: 'ref' }, x.no), ' ', lang === 'th' && x.title_th ? x.title_th : x.title), h('div', { class: 'xs mut' }, `${x.type_name} · v${x.version}`)),
+    h('div', { class: 'row' },
+      x.pdf_path ? h('button', { class: 'btn sm', onclick: () => openPdf(x.pdf_path) }, t('fDocsOpen')) : null,
+      x.read_ack && !x.acked ? h('button', { class: 'btn sm p', onclick: async () => { const r = await sb.rpc('dc_ack', { p_doc: x.id }); if (r.error) { toast(errText(r.error), 'err'); return; } toast(t('saved')); again(); } }, t('fDocsRead')) : null,
+      x.read_ack && x.acked ? h('span', { class: 'pill grn' }, '✓') : null)))) : h('div', { class: 'empty' }, t('fDocsNone')), { flush: true })];
 }
 
 /** Self: one tile per function (icon over label, two per row); a tile opens that function, with a way back. */
@@ -658,6 +678,7 @@ async function selfView() {
       : selfApp === 'itaccess' ? await itApp(me!, again)
       : selfApp === 'visitors' ? await visitorsApp(me!, again)
       : selfApp === 'purchase' ? await purchaseApp(again)
+      : selfApp === 'docs' ? await docsApp(again)
       : selfApp === 'learn' ? await learnApp(me!, async () => { await refreshSelf(me!).catch(() => undefined); render(); })
       : trainingView(trn, (await cache.get<MyLic[]>('licences')) ?? [], (await cache.get<MySes[]>('sessions')) ?? [], (await cache.get<MyAck[]>('acks')) ?? []);
     return h('div', null, back, ...body);
@@ -683,6 +704,7 @@ async function selfView() {
     tile('itaccess', 'key', t('saIt'), ''),
     tile('visitors', 'idcard', t('saVisitors'), ''),
     tile('purchase', 'cart', t('saPurchase'), ''),
+    tile('docs', 'file', t('saDocs'), ''),
     h('button', { class: 'stile', onclick: () => { sub = { kind: 'incident' }; window.scrollTo(0, 0); render(); } },
       h('span', { class: 'sti' }, icon('alert')), h('span', { class: 'stl' }, t('saIncident'))));
 }

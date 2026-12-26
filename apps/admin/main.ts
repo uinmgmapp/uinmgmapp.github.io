@@ -46,6 +46,7 @@ const PLATFORMS: Record<string, string[]> = {
   field: ['technician', 'supervisor'],
   admin: ['admin'],
   hr: ['member'],
+  documents: ['admin', 'member'],
   it: ['member'],
   facility: ['member'],
   bizdev: ['sales', 'implementation', 'salesadmin', 'head'],

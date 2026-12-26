@@ -50,6 +50,7 @@ const APPS: Record<string, { en: string; th: string; self: { en: string; th: str
   suppliers: { en: 'Suppliers', th: 'ผู้ขาย', self: { en: '—', th: '—' } },
   bizdev: { en: 'Business development', th: 'พัฒนาธุรกิจ', self: { en: '—', th: '—' } },
   projects: { en: 'Project management', th: 'บริหารโครงการ', self: { en: '—', th: '—' } },
+  documents: { en: 'Document Center', th: 'ศูนย์เอกสาร', self: { en: 'Documents (library)', th: 'เอกสาร (ห้องสมุด)' } },
   counter: { en: 'Counter Service (business app, coming soon)', th: 'บริการเคาน์เตอร์ (แอปธุรกิจ เร็วๆ นี้)', self: { en: '—', th: '—' } },
   mailroom: { en: 'Mailroom Service (business app, coming soon)', th: 'บริการห้องรับส่งเอกสาร (แอปธุรกิจ เร็วๆ นี้)', self: { en: '—', th: '—' } },
   delivery: { en: 'Delivery Service (business app, coming soon)', th: 'บริการจัดส่ง (แอปธุรกิจ เร็วๆ นี้)', self: { en: '—', th: '—' } },

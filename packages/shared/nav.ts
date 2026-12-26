@@ -36,7 +36,7 @@ const showTile = (me: Whoami, k: string) => licensed(me, LICENCE_OF[k] ?? null) 
 const mark = (me: Whoami, a: AppTile): AppTile => (expired(me, LICENCE_OF[a.key] ?? null) ? { ...a, expired: true, sub: t('licExpired' as never) } : a);
 /** Which licence each Self App and Functional App needs (null: part of the workplace core). */
 export const LICENCE_OF: Record<string, string | null> = {
-  leave: 'hr', time: 'hr', profile: 'hr', supplies: 'facility', visitors: 'facility', myassets: 'assets', mytraining: 'training', itaccess: 'it', purchase: 'procurement',
+  leave: 'hr', time: 'hr', profile: 'hr', supplies: 'facility', visitors: 'facility', myassets: 'assets', mytraining: 'training', itaccess: 'it', purchase: 'procurement', docs: 'documents', documents: 'documents',
   incident: null, phone: null, egrc: 'egrc', assets: 'assets', it: 'it', facility: 'facility', bizdev: 'bizdev', training: 'training', hr: 'hr', projects: 'projects',
   procurement: 'procurement', suppliers: 'suppliers', admin: null, counter: 'counter', mailroom: 'mailroom', delivery: 'delivery',
 };
@@ -60,6 +60,7 @@ export function selfApps(me: Whoami, base: string): AppTile[] {
     x('itaccess', 'saIt', 'saItSub', 'it/#requests', 'key', 'IT'),
     x('visitors', 'saVisitors', 'saVisitorsSub', 'employee/#visitors', 'idcard', 'VI'),
     x('purchase', 'saPurchase', 'saPurchaseSub', 'procurement/#mine', 'cart', 'PR'),
+    x('docs', 'saDocs', 'saDocsSub', 'documents/#library', 'file', 'DC'),
     x('incident', 'saIncident', 'saIncidentSub', 'employee/#incident', 'alert', 'RI'),
     x('phone', 'saPhone', 'saPhoneSub', 'employee/#phone', 'phone', 'PH'),
   ].filter((a) => showTile(me, a.key)).map((a) => mark(me, a));
@@ -89,6 +90,7 @@ export function funcApps(me: Whoami, base: string): AppTile[] {
     a.admin || a.training ? x('training', 'tileTraining', 'tileTrainingSub', base + 'training/', 'book', 'TR') : null,
     a.admin || a.hr ? x('hr', 'tileHr', 'tileHrSub', base + 'hr/', 'briefcase', 'HR') : null,
     a.admin || a.projects || ['head', 'salesadmin', 'implementation'].includes(a.bizdev ?? '') ? x('projects', 'tilePm', 'tilePmSub', base + 'projects/', 'kanban', 'PM') : null,
+    a.admin || a.documents ? x('documents', 'tileDocs', 'tileDocsSub', base + 'documents/#register', 'file', 'DC') : null,
     a.admin || a.procurement ? x('procurement', 'tileProc', 'tileProcSub', base + 'procurement/', 'cart', 'PC') : null,
     a.admin || a.suppliers || ['admin', 'accounting'].includes(a.procurement ?? '') ? x('suppliers', 'tileSup', 'tileSupSub', base + 'suppliers/', 'truck', 'SP') : null,
     a.admin ? x('admin', 'tileAdmin', 'tileAdminSub', base + 'admin/', 'lock', 'AD') : null,

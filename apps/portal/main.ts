@@ -145,7 +145,7 @@ async function passkeyBlock(me: Whoami) {
 
 // ---------- dashboard and my work, across the platforms ----------
 type Row = Record<string, any>;
-type Work = { held: Row[]; toMe: Row[]; jobs: Row[]; approvals: Row[]; myLeave: Row[]; verify: Row[]; invited: Row[]; pmReviews: Row[]; pcApprovals: Row[]; pcGoods: Row[]; pcIntake: Row[];
+type Work = { held: Row[]; toMe: Row[]; jobs: Row[]; approvals: Row[]; myLeave: Row[]; verify: Row[]; invited: Row[]; pmReviews: Row[]; pcApprovals: Row[]; pcGoods: Row[]; pcIntake: Row[]; docs: Row | null;
   admin: { active: number; invited: number; openJobs: number; overduePlans: number; openIncidents: number } | null; count: number };
 
 async function loadWork(me: Whoami): Promise<Work> {
@@ -166,11 +166,12 @@ async function loadWork(me: Whoami): Promise<Work> {
     sb.from('pc_requisitions').select('id, ref, employee_name, total, waiting_on').eq('can_decide', true),
     sb.from('pc_order_lines').select('id, order_id, description, qty, received_qty, unit').eq('mine', true),
     me.access.admin || me.access.it || me.access.facility ? sb.from('pc_asset_intake').select('id, description, qty, team, order_ref').eq('status', 'waiting') : null,
+    !me.apps || me.apps.includes('documents') ? sb.rpc('dc_me') : null,
   ]);
   const d = (i: number) => ((q[i] as { data?: Row[] } | null)?.data ?? []) as Row[];
   const n = (i: number) => (q[i] as { count?: number } | null)?.count ?? 0;
   const emps = d(6);
-  const w: Work = { held: d(0), toMe: d(1), jobs: d(2), approvals: d(3), myLeave: d(4), verify: d(5), invited: emps.filter((e) => e.status === 'invited'), pmReviews: d(10), pcApprovals: d(11), pcGoods: [], pcIntake: d(13),
+  const w: Work = { held: d(0), toMe: d(1), jobs: d(2), approvals: d(3), myLeave: d(4), verify: d(5), invited: emps.filter((e) => e.status === 'invited'), pmReviews: d(10), pcApprovals: d(11), pcGoods: [], pcIntake: d(13), docs: ((q[14] as { data?: Row } | null)?.data ?? null) as Row | null,
     admin: isAdm ? { active: emps.filter((e) => e.status === 'active').length, invited: emps.filter((e) => e.status === 'invited').length,
       openJobs: n(7), overduePlans: n(8), openIncidents: n(9) } : null, count: 0 };
   // goods on issued orders that I asked for and have not all arrived (the order view shows only issued orders to requesters)
@@ -180,10 +181,11 @@ async function loadWork(me: Whoami): Promise<Work> {
     const ok = new Map(((os.data ?? []) as Row[]).map((o) => [o.id, o]));
     w.pcGoods = lines.filter((l) => ok.has(l.order_id)).map((l) => ({ ...l, ref: ok.get(l.order_id)!.ref, supplier_name: ok.get(l.order_id)!.supplier_name }));
   }
-  w.count = w.toMe.length + w.jobs.length + w.approvals.length + w.verify.length + w.pmReviews.length + w.pcApprovals.length + w.pcGoods.length + w.pcIntake.length;
+  w.count = w.toMe.length + w.jobs.length + w.approvals.length + w.verify.length + w.pmReviews.length + w.pcApprovals.length + w.pcGoods.length + w.pcIntake.length + docCount(w);
   return w;
 }
 
+const docCount = (w: Work) => (w.docs ? Number(w.docs.to_check) + Number(w.docs.to_approve) + Number(w.docs.reviews_due) + Number(w.docs.to_ack) : 0);
 const kpi = (v: number, l: string, tone = '') => h('div', { class: `kpi ${tone}` }, h('div', { class: 'v' }, v), h('div', { class: 'l' }, l));
 const dt = (v?: string | null) => (v ? fmtDate(v, lang) : '');
 
@@ -226,6 +228,7 @@ function workView(w: Work) {
       h('div', { class: 'xs mut' }, `${r.received_qty}/${r.qty} ${r.unit} · ${r.supplier_name}`)), ['./procurement/#mine', t('wOpenPc')]) : null,
     w.pcIntake.length ? list(t('wPcIntake'), w.pcIntake, (r) => h('div', null, `${r.description} × ${r.qty}`, h('div', { class: 'xs mut' }, [String(r.team).toUpperCase(), r.order_ref].filter(Boolean).join(' · '))),
       ['./procurement/#intake', t('wOpenPc')]) : null,
+    docCount(w) ? list(t('wDocs'), [w.docs!], (r) => h('div', null, [r.to_check + r.to_approve ? `${Number(r.to_check) + Number(r.to_approve)} ${t('kApprovals').toLowerCase()}` : '', r.reviews_due ? `${r.reviews_due} review` : '', r.to_ack ? `${r.to_ack} ${t('fDocsToRead')}` : ''].filter(Boolean).join(' · ')), ['./documents/#work', t('wOpenDocs')]) : null,
     w.pmReviews.length ? list(t('wPmReviews'), w.pmReviews, (r) => h('div', null, r.dept_name), ['./projects/#work', t('wOpenPm')]) : null,
     w.myLeave.length ? list(t('kMyLeave'), w.myLeave, (r) => h('div', null, r.leave_type, h('div', { class: 'xs mut' }, `${dt(r.start_date)} – ${dt(r.end_date)} · ${r.days}`))) : null,
   ];

@@ -14,8 +14,9 @@ import { outbox, cache, type OutboxItem } from './store';
 import { profileApp, itApp, visitorsApp, handoversCard, learnApp, openCourse, leaveLearning } from './self';
 import { loadMine, mineView, reqView, newReqSheet, type Req } from './pr';
 import { licensed, expired } from '../../packages/shared/nav';
+import { pointsView, loadPoints, coinBadge } from '../../packages/shared/points';
 /** Licence each Self tile needs (Admin > App licences). */
-const TILE_LICENCE: Record<string, string> = { leave: 'hr', time: 'hr', profile: 'hr', supplies: 'facility', visitors: 'facility', assets: 'assets', training: 'training', itaccess: 'it', purchase: 'procurement', docs: 'documents' };
+const TILE_LICENCE: Record<string, string> = { leave: 'hr', time: 'hr', profile: 'hr', supplies: 'facility', visitors: 'facility', assets: 'assets', training: 'training', itaccess: 'it', purchase: 'procurement', docs: 'documents', points: 'hr' };
 const lic = (k: string) => licensed(me!, TILE_LICENCE[k] ?? k);
 import { relock, canLock } from './lock';
 import { type Sub, type Ctx, downloadOps, todayExtras, reportExtras, workView, jobView, assetView, faultForm, incidentForm, logForm, teamExtras, assetCodeFrom, patrolView, patrolOn } from './ops';
@@ -606,14 +607,16 @@ async function homeBar() {
     dlg.addEventListener('click', (ev) => { if (ev.target === dlg) close(); });
     dlg.showModal();
   };
+  const pts = licensed(me!, 'hr') ? await loadPoints() : null;
   return h('div', { class: 'homebar' },
     h('button', { class: 'idbtn', onclick: () => showIdCard() }, icon('idcard'), h('span', null, t('fIdCard'))),
+    coinBadge(pts, () => { view = 'self'; goSelf('points'); }),
     h('button', { class: 'bellbtn', 'aria-label': t('fNotices'), onclick: open }, icon('bell'),
       action ? h('span', { class: 'badge' }, action > 9 ? '9+' : action) : rows.length ? h('span', { class: 'dot' }) : null));
 }
 
 // ---------- self: my leave, assets, attendance, training ----------
-type SelfApp = 'leave' | 'assets' | 'time' | 'supplies' | 'training' | 'profile' | 'itaccess' | 'visitors' | 'learn' | 'purchase' | 'docs';
+type SelfApp = 'leave' | 'assets' | 'time' | 'supplies' | 'training' | 'profile' | 'itaccess' | 'visitors' | 'learn' | 'purchase' | 'docs' | 'points';
 let prOpen: Req | null = null;
 type SItem = { id: string; code: string; name: string; name_th: string | null; variant: string | null; unit: string; category: string };
 type SReq = { id: string; ref: string; status: string; site_code: string; created_at: string; reason: string | null;
@@ -680,6 +683,7 @@ async function selfView() {
       : selfApp === 'visitors' ? await visitorsApp(me!, again)
       : selfApp === 'purchase' ? await purchaseApp(again)
       : selfApp === 'docs' ? await docsApp(again)
+      : selfApp === 'points' ? await pointsView(again)
       : selfApp === 'learn' ? await learnApp(me!, async () => { await refreshSelf(me!).catch(() => undefined); render(); })
       : trainingView(trn, (await cache.get<MyLic[]>('licences')) ?? [], (await cache.get<MySes[]>('sessions')) ?? [], (await cache.get<MyAck[]>('acks')) ?? []);
     return h('div', null, back, ...body);
@@ -689,6 +693,7 @@ async function selfView() {
   const trnOpen = trn.filter((x) => x.status === 'assigned'), trnLate = trnOpen.filter((x) => x.due_on < todayStr()).length + licWarn + ((await cache.get<MyAck[]>('acks')) ?? []).length;
   const leaveWait = pending.filter((p) => p.kind === 'leave').length;
   const myReqWait = ((await cache.get<SReq[]>('myreqs')) ?? []).filter((r) => r.status === 'pending').length;
+  const pts = lic('points') ? await loadPoints() : null;
   const tile = (k: SelfApp | null, ic: string, label: string, sub: string, badge = 0, href?: string) => k && !lic(k)
     ? (expired(me!, TILE_LICENCE[k] ?? k) ? h('button', { class: 'stile off', disabled: true }, h('span', { class: 'sti' }, icon(ic)), h('span', { class: 'stl' }, label), h('span', { class: 'sts' }, t('licExpired'))) : null) :
     h(href ? 'a' : 'button', { class: 'stile', onclick: href ? undefined : open(k), href },
@@ -706,6 +711,7 @@ async function selfView() {
     tile('visitors', 'idcard', t('saVisitors'), ''),
     tile('purchase', 'cart', t('saPurchase'), ''),
     tile('docs', 'file', t('saDocs'), ''),
+    tile('points', 'coin', t('ptTitle'), pts?.on ? `${pts.balance} ${t('ptPts')}` : ''),
     h('button', { class: 'stile', onclick: () => { sub = { kind: 'incident' }; window.scrollTo(0, 0); render(); } },
       h('span', { class: 'sti' }, icon('alert')), h('span', { class: 'stl' }, t('saIncident'))));
 }

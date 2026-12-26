@@ -1,3 +1,4 @@
+import { loadPoints, coinBadge } from '../../packages/shared/points';
 import '../../packages/shared/fonts';
 import '../../packages/shared/styles.css';
 import { sb, whoami, errText, type Whoami } from '../../packages/shared/supabase';
@@ -92,11 +93,12 @@ async function homePage(me: Whoami, w: Work): Promise<Node[]> {
   const today = bkkToday();
   const since = new Date(Date.now() - 14 * 864e5).toISOString();
   const midnight = new Date(today + 'T00:00:00+07:00').toISOString();
-  const [lvl, sh, pu, dec] = await Promise.all([
+  const [lvl, sh, pu, dec, pts] = await Promise.all([
     aal(),
     licensed(me, 'hr') ? sb.rpc('my_shift') : Promise.resolve({ data: null }),
     licensed(me, 'hr') ? sb.from('punches').select('id, kind, device_time, site_name, voided').eq('employee_id', me.employee!.id).gte('device_time', midnight).order('device_time') : Promise.resolve({ data: [] }),
     licensed(me, 'hr') ? sb.from('leave_requests').select('id, leave_type, start_date, end_date, status, decision_note, decided_at').eq('employee_id', me.employee!.id).in('status', ['approved', 'rejected']).gte('decided_at', since).order('decided_at', { ascending: false }).limit(5) : Promise.resolve({ data: [] }),
+    licensed(me, 'hr') ? loadPoints() : Promise.resolve(null),
   ]);
   const shift = (sh.data ?? null) as MyShift;
   const on = shiftOn(shift, today);
@@ -127,7 +129,7 @@ async function homePage(me: Whoami, w: Work): Promise<Node[]> {
       punches.length ? h('ul', { class: 'list' }, punches.map((p) => h('li', null, h('div', { class: 'grow' }, t(p.kind === 'in' ? 'checkIn' : 'checkOut'), ' ',
         h('span', { class: 'mono' }, hm(p.device_time))), p.site_name ? h('span', { class: 'xs mut' }, p.site_name) : null))) : h('div', { class: 'mut sm' }, t('pNoEntries')),
       h('div', { class: 'xs mut' }, t('pClockOnPhone')),
-    ]) : null,
+    ], { acts: [coinBadge(pts, './employee/#points')].filter(Boolean) as Node[] }) : null,
     card(t('fNotices'), rows.length ? h('ul', { class: 'list' }, rows) : h('div', { class: 'empty' }, t('wNothing')), { flush: !!rows.length }),
   ].filter(Boolean) as Node[];
 }

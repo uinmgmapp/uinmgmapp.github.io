@@ -39,7 +39,7 @@ const showTile = (me: Whoami, k: string) => licensed(me, LICENCE_OF[k] ?? null) 
 const mark = (me: Whoami, a: AppTile): AppTile => (expired(me, LICENCE_OF[a.key] ?? null) ? { ...a, expired: true, sub: t('licExpired' as never) } : a);
 /** Which licence each Self App and Functional App needs (null: part of the workplace core). */
 export const LICENCE_OF: Record<string, string | null> = {
-  leave: 'hr', time: 'hr', profile: 'hr', supplies: 'facility', visitors: 'facility', myassets: 'assets', mytraining: 'training', itaccess: 'it', purchase: 'procurement', docs: 'documents', documents: 'documents',
+  leave: 'hr', time: 'hr', profile: 'hr', supplies: 'facility', visitors: 'facility', myassets: 'assets', mytraining: 'training', itaccess: 'it', purchase: 'procurement', docs: 'documents', documents: 'documents', points: 'hr',
   incident: null, phone: null, egrc: 'egrc', assets: 'assets', it: 'it', facility: 'facility', bizdev: 'bizdev', training: 'training', hr: 'hr', projects: 'projects',
   procurement: 'procurement', suppliers: 'suppliers', admin: null, counter: 'counter', mailroom: 'mailroom', delivery: 'delivery',
 };
@@ -64,6 +64,7 @@ export function selfApps(me: Whoami, base: string): AppTile[] {
     x('visitors', 'saVisitors', 'saVisitorsSub', 'employee/#visitors', 'idcard', 'VI'),
     x('purchase', 'saPurchase', 'saPurchaseSub', 'employee/#purchase', 'cart', 'PR'),
     x('docs', 'saDocs', 'saDocsSub', 'employee/#docs', 'file', 'DC'),
+    x('points', 'ptTitle', 'ptSub', 'employee/#points', 'coin', 'PT'),
     x('incident', 'saIncident', 'saIncidentSub', 'employee/#incident', 'alert', 'RI'),
     x('phone', 'saPhone', 'saPhoneSub', 'employee/#phone', 'phone', 'PH'),
   ].filter((a) => showTile(me, a.key)).map((a) => mark(me, a));

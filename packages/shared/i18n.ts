@@ -1,4 +1,14 @@
 const en = {
+  ptTitle: 'Points', ptSub: 'Points from your work, and rewards to use them on', ptBalance: 'Points to use', ptExpiringSoon: 'expire in the next 30 days', ptHow: 'How you earn points',
+  ptSrc_training: 'Training passed', ptSrc_licence: 'Licence checked by HR', ptSrc_job: 'Job checked by a supervisor', ptSrc_patrol: 'Patrol round done on time', ptSrc_doc_read: 'Document read on time',
+  ptSrc_recognition: 'Thanks from your supervisor', ptSrc_adjust: 'Correction by HR', ptSrc_redeem: 'Reward requested', ptSrc_refund: 'Points given back',
+  ptRewards: 'Rewards', ptNoRewards: 'HR has not added rewards yet.', ptGet: 'Request', ptNotEnough: 'Not enough points', ptLeft: 'left', ptRunOut: 'Run out', ptDayLeave: 'day(s) extra leave', ptPts: 'points', ptAfter: 'left after',
+  ptRequests: 'My requests', ptCancel: 'Cancel', ptCancelAsk: 'Cancel this request? Your points come back.', ptCancelled: 'Request cancelled. Your points are back.', ptHistory: 'History',
+  ptNoHistory: 'No points yet. They come from passed training, checked jobs, patrols done on time and documents read on time.', ptExpires: 'expires',
+  ptThank: 'Thank someone in your team', ptThankSub: 'points left to give this month', ptReason: 'What did they do?', ptPerson: 'Person', ptSend: 'Give points', ptThanked: 'Points given. Thank you for noticing.',
+  ptAskReward: 'Request this reward?', ptAskNote: 'Note for HR (optional)', ptHeldNote: 'The points are held until HR decides. If HR turns it down or you cancel, they come back.', ptRequested: 'Request sent to HR.',
+  ptOff: 'Points are not switched on for your company.', ptLoadFail: 'Points could not load. Try again.', ptExpiryNote: 'Points expire {m} months after you earn them. Only you can see your points.',
+  ptSt_pending: 'Waiting for HR', ptSt_approved: 'Approved', ptSt_rejected: 'Turned down', ptSt_cancelled: 'Cancelled',
   pToday: 'Today', pClockOnPhone: 'You clock in and out with the field app on your phone.', pNoEntries: 'No clock-ins yet today.', pShiftToday: 'Your shift',
   pLeaveDecided: 'Leave decided', pOpenTeam: 'Open Team', pOpenWork: 'Open Work', pDocsToRead: 'Documents to read', pJobsToCheck: 'Jobs to check', pUnassigned: 'Jobs nobody has taken',
   pOpenIncidents: 'Open incidents', pOpenFacility: 'Open Facility', pAppsTitle: 'Your apps', pNoTeam: 'Team is for supervisors.',
@@ -99,6 +109,16 @@ const en = {
 };
 type Dict = typeof en;
 const th: Dict = {
+  ptTitle: 'คะแนน', ptSub: 'คะแนนจากผลงานของคุณ และของรางวัลที่ใช้คะแนนแลกได้', ptBalance: 'คะแนนที่ใช้ได้', ptExpiringSoon: 'จะหมดอายุใน 30 วันข้างหน้า', ptHow: 'วิธีได้คะแนน',
+  ptSrc_training: 'ผ่านการอบรม', ptSrc_licence: 'HR ตรวจสอบใบอนุญาตแล้ว', ptSrc_job: 'หัวหน้าตรวจงานแล้ว', ptSrc_patrol: 'ตรวจตราครบตรงเวลา', ptSrc_doc_read: 'อ่านเอกสารทันเวลา',
+  ptSrc_recognition: 'คำขอบคุณจากหัวหน้า', ptSrc_adjust: 'HR ปรับแก้', ptSrc_redeem: 'ขอแลกของรางวัล', ptSrc_refund: 'คืนคะแนน',
+  ptRewards: 'ของรางวัล', ptNoRewards: 'HR ยังไม่ได้เพิ่มของรางวัล', ptGet: 'ขอแลก', ptNotEnough: 'คะแนนไม่พอ', ptLeft: 'ชิ้นที่เหลือ', ptRunOut: 'หมดแล้ว', ptDayLeave: 'วันลาเพิ่ม', ptPts: 'คะแนน', ptAfter: 'เหลือหลังแลก',
+  ptRequests: 'คำขอของฉัน', ptCancel: 'ยกเลิก', ptCancelAsk: 'ยกเลิกคำขอนี้หรือไม่? คะแนนจะคืนให้คุณ', ptCancelled: 'ยกเลิกคำขอแล้ว คะแนนคืนให้คุณแล้ว', ptHistory: 'ประวัติ',
+  ptNoHistory: 'ยังไม่มีคะแนน คะแนนได้จากการผ่านการอบรม งานที่หัวหน้าตรวจแล้ว การตรวจตราตรงเวลา และการอ่านเอกสารทันเวลา', ptExpires: 'หมดอายุ',
+  ptThank: 'ขอบคุณคนในทีม', ptThankSub: 'คะแนนที่ให้ได้อีกในเดือนนี้', ptReason: 'เขาทำอะไร?', ptPerson: 'คน', ptSend: 'ให้คะแนน', ptThanked: 'ให้คะแนนแล้ว ขอบคุณที่สังเกตเห็น',
+  ptAskReward: 'ขอแลกของรางวัลนี้หรือไม่?', ptAskNote: 'หมายเหตุถึง HR (ไม่บังคับ)', ptHeldNote: 'คะแนนจะถูกกันไว้จนกว่า HR จะตัดสิน ถ้า HR ไม่อนุมัติหรือคุณยกเลิก คะแนนจะคืนให้', ptRequested: 'ส่งคำขอถึง HR แล้ว',
+  ptOff: 'บริษัทของคุณยังไม่ได้เปิดใช้คะแนน', ptLoadFail: 'โหลดคะแนนไม่ได้ ลองอีกครั้ง', ptExpiryNote: 'คะแนนหมดอายุ {m} เดือนหลังได้รับ เฉพาะคุณเท่านั้นที่เห็นคะแนนของคุณ',
+  ptSt_pending: 'รอ HR', ptSt_approved: 'อนุมัติแล้ว', ptSt_rejected: 'ไม่อนุมัติ', ptSt_cancelled: 'ยกเลิกแล้ว',
   pToday: 'วันนี้', pClockOnPhone: 'ลงเวลาเข้าออกงานด้วยแอปภาคสนามบนโทรศัพท์', pNoEntries: 'วันนี้ยังไม่มีการลงเวลา', pShiftToday: 'กะของคุณ',
   pLeaveDecided: 'ผลการลา', pOpenTeam: 'เปิดทีม', pOpenWork: 'เปิดงาน', pDocsToRead: 'เอกสารที่ต้องอ่าน', pJobsToCheck: 'งานที่ต้องตรวจ', pUnassigned: 'งานที่ยังไม่มีผู้รับ',
   pOpenIncidents: 'เหตุการณ์ที่ยังเปิดอยู่', pOpenFacility: 'เปิดระบบอาคาร', pAppsTitle: 'แอปของคุณ', pNoTeam: 'เมนูทีมสำหรับหัวหน้างาน',

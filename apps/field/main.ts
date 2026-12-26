@@ -643,9 +643,11 @@ async function docsApp(again: () => void): Promise<Node[]> {
   const rows = (data ?? []) as { id: string; no: string; title: string; title_th: string | null; type_name: string; version: string; read_ack: boolean; acked: boolean; pdf_path: string | null }[];
   const openPdf = async (path: string | null) => {
     if (!path) return;
+    const w = window.open('', '_blank');
+    if (w) w.opener = null;
     const r = await sb.storage.from('dc-files').createSignedUrl(path, 300);
-    if (r.error || !r.data) { toast(errText(r.error), 'err'); return; }
-    window.open(r.data.signedUrl, '_blank', 'noopener');
+    if (r.error || !r.data) { w?.close(); toast(errText(r.error), 'err'); return; }
+    if (w) w.location.href = r.data.signedUrl; else if (!window.open(r.data.signedUrl, '_blank')) location.href = r.data.signedUrl;
   };
   const todo = rows.filter((x) => x.read_ack && !x.acked);
   return [card(`${t('saDocs')} (${rows.length})${todo.length ? ` · ${todo.length} ${t('fDocsToRead')}` : ''}`, rows.length ? h('ul', { class: 'list' }, rows.map((x) => h('li', null,

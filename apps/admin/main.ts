@@ -24,7 +24,7 @@ const SITE_STATUS: [string, 'stActive' | 'stPlanned' | 'stRenovation' | 'stClose
 
 const root = document.getElementById('app')!;
 let me: Whoami;
-const TABS = ['employees', 'units', 'sites', 'plans', 'jobs', 'fieldapp', 'devices', 'licences', 'billing', 'data'] as const;
+const TABS = ['employees', 'sites', 'plans', 'jobs', 'fieldapp', 'devices', 'licences', 'billing', 'data'] as const;
 let tab: typeof TABS[number] = (TABS as readonly string[]).includes(location.hash.slice(1)) ? location.hash.slice(1) as typeof TABS[number] : 'employees';
 let units: Unit[] = [], emps: Emp[] = [], access: Acc[] = [], sites: Site[] = [];
 type Asset = { id: string; code: string; name: string; name_th: string | null; category: string; site_id: string | null; site_name: string | null;
@@ -95,7 +95,7 @@ async function rpc(fn: string, args: Record<string, unknown>) {
 }
 
 function render() {
-  const addBtn = h('button', { class: 'btn p', onclick: () => (tab === 'employees' ? editEmployee() : tab === 'units' ? editUnit() : tab === 'sites' ? editSite()
+  const addBtn = h('button', { class: 'btn p', onclick: () => (tab === 'employees' ? editEmployee() : tab === 'sites' ? editSite()
     : tab === 'plans' ? editPlan() : newJob()) }, '+ ' + (tab === 'jobs' ? t('newJob') : t('add')));
   if (tab === 'fieldapp' || tab === 'devices' || tab === 'plans' || tab === 'jobs' || tab === 'data' || tab === 'licences' || tab === 'billing') addBtn.hidden = true;
   const view = shell({
@@ -103,7 +103,7 @@ function render() {
     acts: [addBtn], onLang: render, tab,
     tabs: TABS.map((k) => ({ key: k, label: k === 'billing' ? billingTitle() : k === 'licences' ? licencesTitle() : k === 'fieldapp' ? t('tileField') : k === 'devices' ? t('devices') : k === 'data' ? t('clearData') : t(k), onclick: () => { tab = k; history.replaceState(null, '', '#' + k); render(); } })),
   });
-  mount(view, tab === 'employees' ? employeesView() : tab === 'units' ? unitsView() : tab === 'sites' ? sitesView()
+  mount(view, tab === 'employees' ? employeesView() : tab === 'sites' ? sitesView()
     : tab === 'plans' || tab === 'jobs' ? movedView() : tab === 'devices' ? devicesView() : tab === 'billing' ? billingView(root, () => render()) : tab === 'licences' ? licencesView(root, async () => { me = await whoami(); render(); }) : tab === 'data' ? clearView() : fieldAppView());
 }
 
@@ -218,36 +218,7 @@ function syncCard() {
   });
 }
 
-function unitsView() {
-  const tree = unitTree();
-  return [syncCard(), card(`${t('units')} (${units.length})`, units.length ? h('div', { class: 'tw' }, h('table', { class: 't' },
-    h('thead', null, h('tr', null, h('th', null, t('code')), h('th', null, t('name')), h('th', null, t('docCode')), h('th', null, t('unitEmail')))),
-    h('tbody', null, tree.map(({ u, d }) => h('tr', { class: 'r', onclick: () => editUnit(u) },
-      h('td', null, h('span', { class: 'ref' }, u.code)),
-      h('td', null, indent(h('span', null, lang === 'th' && u.name_th ? u.name_th : u.name), d)),
-      h('td', { class: 'mono sm' }, u.doc_code ?? ''),
-      h('td', { class: 'sm mut' }, u.email ?? '')))))) :
-    h('div', { class: 'empty' }, t('nothing')), { flush: true })];
-}
-
-function editUnit(u?: Unit) {
-  const code = h('input', { value: u?.code ?? '', required: true });
-  const name = h('input', { value: u?.name ?? '', required: true });
-  const nameTh = h('input', { value: u?.name_th ?? '' });
-  const email = h('input', { type: 'email', value: u?.email ?? '' });
-  const docCode = h('input', { value: u?.doc_code ?? '' });
-  const desc = h('textarea', { rows: 3 }, u?.description ?? '');
-  const parent = h('select', null, opt('', t('none'), !u?.parent_id),
-    unitTree().filter(({ u: x }) => x.id !== u?.id).map(({ u: x, d }) => opt(x.id, `${'\u00a0\u00a0'.repeat(d)}${x.code} · ${x.name}`, x.id === u?.parent_id)));
-  const { close } = sheet(u ? `${t('edit')} · ${u.code}` : `${t('add')} · ${t('units')}`, [
-    h('div', { class: 'fg' }, field(t('code'), code), field(t('parentUnit'), parent), field(t('name'), name), field(t('nameTh'), nameTh),
-      field(t('unitEmail'), email), field(t('docCode'), docCode), field(t('description'), desc, { full: true })),
-  ], [h('button', { type: 'submit', class: 'btn p' }, t('save'))], async () => {
-    await rpc('admin_save_unit', { p: { id: u?.id, code: code.value.trim(), name: name.value.trim(), name_th: nameTh.value.trim() || null,
-      parent_id: parent.value, active: u?.active ?? true, email: email.value.trim(), doc_code: docCode.value.trim(), description: desc.value.trim() } });
-    close(); toast(t('saved')); await load(); render();
-  });
-}
+// Units moved to HR (hr/src/units.ts, hr_save_unit); the unit list is still loaded here for the Sites tab.
 
 // ---------- sites ----------
 const statusOf = (st: string) => h('span', { class: `pill ${st === 'Active' ? 'grn' : st === 'Closed' ? '' : 'amb'}` }, t(SITE_STATUS.find((x) => x[0] === st)?.[1] ?? 'stActive'));

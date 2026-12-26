@@ -316,3 +316,44 @@ img.idphoto{object-fit:cover;display:block}
 .ptsthank{align-items:center;gap:10px}
 .ptsbal .grow,.ptsthank .grow{flex:1;min-width:0}
 .card>.hd .coinbtn{min-height:32px;padding:0 9px;font-size:13px}
+/* Sidebar: shrink to icons, fold groups; Search (Ctrl K) like eGRC */
+.brand .bname{flex:1;min-width:0}
+.sidetog{flex:none;width:26px;height:26px;border:1px solid #2a3f47;border-radius:6px;background:none;color:var(--side-ink);cursor:pointer;font-size:13px;line-height:1;display:grid;place-items:center;padding:0}
+.sidetog:hover{background:var(--side2);color:#fff}
+.sidetog .r{display:none}
+#side .gbtn{display:flex;align-items:center;gap:6px;width:calc(100% - 16px);background:none;border:0;padding:0;cursor:pointer;text-align:left;font-family:inherit}
+#side .gbtn span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#side .gbtn .arr{font-size:10px;transition:transform .15s}
+#side .gbtn:hover{color:var(--side-ink)}
+#side .fold.shut .fitems{display:none}
+#side .fold.shut .gbtn .arr{transform:rotate(-90deg)}
+.findbtn{flex:none;display:inline-flex;align-items:center;gap:8px;padding:5px 8px 5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--mut);font:inherit;font-size:13px;cursor:pointer}
+.findbtn:hover{border-color:var(--acc-line,var(--line));color:var(--ink)}
+.findbtn svg.ic{width:16px;height:16px}
+.findbtn kbd,.findin kbd{font:500 11px var(--f-mono);border:1px solid var(--line);border-radius:4px;padding:1px 5px;color:var(--mut);background:var(--panel2)}
+dialog.find{border:0;padding:0;background:transparent;width:min(580px,92vw);margin:12vh auto auto;max-height:76vh}
+dialog.find::backdrop{background:rgba(10,20,25,.45)}
+.findbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column;max-height:76vh}
+.findin{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.findin svg.ic{width:18px;height:18px;color:var(--mut)}
+.findin input{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:15px;color:var(--ink)}
+.findres{list-style:none;margin:0;padding:6px;overflow-y:auto}
+.findres li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;cursor:pointer;font-size:14px}
+.findres li.on{background:var(--acc-soft)}
+.findres li svg.ic,.findres li .ic0{width:16px;height:16px;flex:none;color:var(--mut)}
+.findres li .lbl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.findres li .sub{font-size:12px;color:var(--mut);white-space:nowrap}
+.findres li.none{color:var(--mut);cursor:default;justify-content:center}
+@media (min-width:861px){
+  body.side-mini #side{width:62px}
+  body.side-mini .brand{flex-direction:column;gap:8px;padding:14px 8px 10px}
+  body.side-mini .brand .bname,body.side-mini #side .ni .lbl,body.side-mini #side .ni .cnt,body.side-mini #side .ni i,body.side-mini #side .foot span,body.side-mini #side .gbtn span:first-child{display:none}
+  body.side-mini .sidetog .l{display:none}body.side-mini .sidetog .r{display:inline}
+  body.side-mini #side .ni{justify-content:center;padding:8px 0}
+  body.side-mini #side .ni.sub:not(:has(svg)){padding-left:0}
+  body.side-mini #side .gbtn{justify-content:center;width:100%;border-top:1px solid #1c2e35;padding-top:8px}
+  body.side-mini #side .foot{flex-direction:column;padding:8px 4px}
+  body.side-mini #side .foot button{font-size:10px;padding:2px 4px}
+  body.side-mini #side nav{padding:4px 6px 16px}
+}
+@media (max-width:860px){.sidetog{display:none}.findbtn .lbl,.findbtn kbd{display:none}.findbtn{padding:5px 7px}}

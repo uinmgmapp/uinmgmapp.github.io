@@ -9,26 +9,30 @@ export type ModNav = { dash?: Partial<NavItem>; work?: Partial<NavItem>; self?: 
 /**
  * Navigation shared by every platform, the same as the field app's bottom bar:
  * Home (Workplace today), Self (Self Apps), Work, Team and More (profile and settings).
- * In a platform, Work opens that platform's own work list and Team its dashboard (pass them in mod);
- * elsewhere they open the Workplace pages. Use active 'home', 'self', 'work', 'dash' (Team) or 'profile' (More).
- * Team shows where a platform passes its dashboard, or for supervisors on Workplace pages.
+ * These always open the Workplace pages. A platform passes its own dashboard and work list in mod
+ * (dash or self, and work): they lead that platform's own menu as Dashboard and My work. Team shows for supervisors.
  */
 export function navGroups(me: Whoami, base: string, mod?: ModNav, apps = false): NavGroup[] {
   const portal = base + '#';
   const sup = Boolean(me.access.field === 'supervisor' || me.access.admin || (me.reports ?? 0) > 0) && licensed(me, 'hr');
+  // Home, Self, Work, Team and More always open the Workplace pages, the same on every platform.
   const top: NavGroup = { items: [
       { key: 'home', label: t('home2'), href: base, icon: 'home' },
-      { key: 'self', label: t('fSelf' as never), href: portal + 'self', icon: 'user', ...(mod?.self ?? {}) },
-      { key: 'work', label: t('work' as never), href: portal + 'work', icon: 'briefcase', ...(mod?.work ?? {}) },
-      ...(mod?.dash || sup ? [{ key: 'dash', label: t('team' as never), href: portal + 'team', icon: 'users', ...(mod?.dash ?? {}) }] : []),
+      { key: 'self', label: t('fSelf' as never), href: portal + 'self', icon: 'user' },
+      { key: 'work', label: t('work' as never), href: portal + 'work', icon: 'briefcase' },
+      ...(sup ? [{ key: 'dash', label: t('team' as never), href: portal + 'team', icon: 'users' }] : []),
       { key: 'profile', label: t('more' as never), href: portal + 'more', icon: 'gear' },
   ] };
-  if (!apps) return [top];
-  return [
-    top,
-    { title: t('selfApps'), items: selfApps(me, base).filter((a) => !a.expired).map(({ key, label, href, icon }) => ({ key, label, href, icon })) },
-    { title: t('funcApps'), items: funcApps(me, base).filter((a) => !a.expired).map(({ key, label, href, icon }) => ({ key, label, href, icon })) },
-  ];
+  // A platform's own dashboard and work list lead its own menu (the shell puts them above its pages).
+  const own = mod?.dash?.onclick ?? mod?.self?.onclick;
+  const lead: NavGroup = { lead: true, items: [
+    ...(own ? [{ key: 'dashboard', label: t('dashboard'), icon: 'chart', onclick: own, count: (mod?.dash ?? mod?.self)?.count }] : []),
+    ...(mod?.work?.onclick ? [{ key: 'work', label: t('myWork'), icon: 'check', onclick: mod.work.onclick, count: mod.work.count }] : []),
+  ] };
+  const self = { title: t('selfApps'), items: selfApps(me, base).filter((a) => !a.expired).map(({ key, label, href, icon }) => ({ key, label, href, icon })) };
+  const func = { title: t('funcApps'), items: funcApps(me, base).filter((a) => !a.expired).map(({ key, label, href, icon }) => ({ key, label, href, icon })) };
+  // Without the app lists in the menu they are still there for Search.
+  return apps ? [top, self, func] : [top, lead, { ...self, hidden: true }, { ...func, hidden: true }];
 }
 
 /** Is this app licensed? Workplace core (no key) always is. */

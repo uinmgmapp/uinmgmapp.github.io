@@ -40,7 +40,10 @@ function portalNav(me: Whoami, workCount = 0, teamCount = 0): NavGroup[] {
     { key: 'work', label: t('work'), href: './#work', icon: 'briefcase', count: workCount || undefined },
     ...(isSup(me) ? [{ key: 'team', label: t('team'), href: './#team', icon: 'users', count: teamCount || undefined }] : []),
     { key: 'more', label: t('more'), href: './#more', icon: 'gear' },
-  ] }];
+  ] },
+  // not shown in the menu; Search finds them
+  { title: t('selfApps'), hidden: true, items: selfApps(me, './').filter((a) => !a.expired).map(({ key, label, href, icon }) => ({ key, label, href, icon })) },
+  { title: t('funcApps'), hidden: true, items: funcApps(me, './').filter((a) => !a.expired).map(({ key, label, href, icon }) => ({ key, label, href, icon })) }];
 }
 
 async function render(me: Whoami) {

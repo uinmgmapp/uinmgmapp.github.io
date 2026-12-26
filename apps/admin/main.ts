@@ -24,7 +24,7 @@ const SITE_STATUS: [string, 'stActive' | 'stPlanned' | 'stRenovation' | 'stClose
 
 const root = document.getElementById('app')!;
 let me: Whoami;
-const TABS = ['employees', 'sites', 'plans', 'jobs', 'fieldapp', 'devices', 'licences', 'billing', 'data'] as const;
+const TABS = ['employees', 'plans', 'jobs', 'fieldapp', 'devices', 'licences', 'billing', 'data'] as const;
 let tab: typeof TABS[number] = (TABS as readonly string[]).includes(location.hash.slice(1)) ? location.hash.slice(1) as typeof TABS[number] : 'employees';
 let units: Unit[] = [], emps: Emp[] = [], access: Acc[] = [], sites: Site[] = [];
 type Asset = { id: string; code: string; name: string; name_th: string | null; category: string; site_id: string | null; site_name: string | null;
@@ -95,7 +95,7 @@ async function rpc(fn: string, args: Record<string, unknown>) {
 }
 
 function render() {
-  const addBtn = h('button', { class: 'btn p', onclick: () => (tab === 'employees' ? editEmployee() : tab === 'sites' ? editSite()
+  const addBtn = h('button', { class: 'btn p', onclick: () => (tab === 'employees' ? editEmployee()
     : tab === 'plans' ? editPlan() : newJob()) }, '+ ' + (tab === 'jobs' ? t('newJob') : t('add')));
   if (tab === 'fieldapp' || tab === 'devices' || tab === 'plans' || tab === 'jobs' || tab === 'data' || tab === 'licences' || tab === 'billing') addBtn.hidden = true;
   const view = shell({
@@ -103,7 +103,7 @@ function render() {
     acts: [addBtn], onLang: render, tab,
     tabs: TABS.map((k) => ({ key: k, label: k === 'billing' ? billingTitle() : k === 'licences' ? licencesTitle() : k === 'fieldapp' ? t('tileField') : k === 'devices' ? t('devices') : k === 'data' ? t('clearData') : t(k), onclick: () => { tab = k; history.replaceState(null, '', '#' + k); render(); } })),
   });
-  mount(view, tab === 'employees' ? employeesView() : tab === 'sites' ? sitesView()
+  mount(view, tab === 'employees' ? employeesView()
     : tab === 'plans' || tab === 'jobs' ? movedView() : tab === 'devices' ? devicesView() : tab === 'billing' ? billingView(root, () => render()) : tab === 'licences' ? licencesView(root, async () => { me = await whoami(); render(); }) : tab === 'data' ? clearView() : fieldAppView());
 }
 
@@ -113,7 +113,8 @@ function employeesView() {
   const accOf = (id: string) => access.filter((a) => a.employee_id === id);
   const counts = { active: emps.filter((e) => e.status === 'active').length, invited: emps.filter((e) => e.status === 'invited').length };
   return [
-    h('div', { class: 'banner row' }, h('span', { class: 'grow' }, t('hrMoved')), h('a', { class: 'btn sm', href: '../hr/' }, t('tileHr'))),
+    h('div', { class: 'banner row' }, h('span', { class: 'grow' }, t('hrMoved') + ' ' + (lang === 'th' ? 'หน่วยงานและสถานที่ย้ายไปที่ฝ่ายบุคคลแล้วเช่นกัน' : 'Units and Sites have moved to HR too.')), h('a', { class: 'btn sm', href: '../hr/' }, t('tileHr'))),
+    syncCard(),
     h('div', { class: 'kpis' },
       h('div', { class: 'kpi grn' }, h('div', { class: 'v' }, counts.active), h('div', { class: 'l' }, t('active'))),
       h('div', { class: 'kpi amb' }, h('div', { class: 'v' }, counts.invited), h('div', { class: 'l' }, t('invited'))),
@@ -220,75 +221,7 @@ function syncCard() {
 
 // Units moved to HR (hr/src/units.ts, hr_save_unit); the unit list is still loaded here for the Sites tab.
 
-// ---------- sites ----------
-const statusOf = (st: string) => h('span', { class: `pill ${st === 'Active' ? 'grn' : st === 'Closed' ? '' : 'amb'}` }, t(SITE_STATUS.find((x) => x[0] === st)?.[1] ?? 'stActive'));
-
-function sitesView() {
-  return [syncCard(), card(`${t('sites')} (${sites.length})`, sites.length ? h('div', { class: 'tw' }, h('table', { class: 't' },
-    h('thead', null, h('tr', null, h('th', null, t('code')), h('th', null, t('name')), h('th', null, t('unit')), h('th', null, t('status')), h('th', null, t('fence')))),
-    h('tbody', null, sites.map((s) => h('tr', { class: 'r', onclick: () => editSite(s) },
-      h('td', null, h('span', { class: 'ref' }, s.code)),
-      h('td', null, h('div', null, lang === 'th' && s.name_th ? s.name_th : s.name), h('div', { class: 'mut xs' }, s.site_type ?? '')),
-      h('td', { class: 'sm' }, units.find((u) => u.id === s.unit_id)?.name ?? ''),
-      h('td', null, statusOf(s.status)),
-      h('td', { class: 'mono sm' }, s.lat != null ? `${s.radius_m} m` : '—')))))) :
-    h('div', { class: 'empty' }, t('nothing')), { flush: true })];
-}
-
-async function editSite(s?: Site) {
-  const code = h('input', { value: s?.code ?? '', required: s ? true : undefined, placeholder: s ? '' : 'SITE-' + String(Math.max(0, ...sites.map((x) => +(x.code.match(/^SITE-(\d+)$/)?.[1] ?? 0))) + 1).padStart(3, '0') });
-  const name = h('input', { value: s?.name ?? '', required: true });
-  const nameTh = h('input', { value: s?.name_th ?? '' });
-  const lat = h('input', { type: 'number', step: 'any', value: s?.lat ?? '' });
-  const lng = h('input', { type: 'number', step: 'any', value: s?.lng ?? '' });
-  const radius = h('input', { type: 'number', min: 20, max: 5000, value: s?.radius_m ?? 150 });
-  const unit = h('select', null, opt('', t('none'), !s?.unit_id), unitTree().map(({ u, d }) => opt(u.id, `${'\u00a0\u00a0'.repeat(d)}${u.code} · ${u.name}`, u.id === s?.unit_id)));
-  const stype = h('select', null, opt('', t('none'), !s?.site_type), SITE_TYPES.map((x) => opt(x, x, x === s?.site_type)));
-  const status = h('select', null, SITE_STATUS.map(([v, k]) => opt(v, t(k), v === (s?.status ?? 'Active'))));
-  const address = h('textarea', { rows: 2 }, s?.address ?? '');
-  const province = h('input', { value: s?.province ?? '' });
-  const postcode = h('input', { value: s?.postcode ?? '' });
-  const country = h('input', { value: s?.country ?? 'Thailand' });
-  const gate = h('span', { class: 'ref' }, '');
-  const memberBox = h('div', { class: 'checks' });
-  if (s) {
-    const codes = (await rpc('admin_site_codes', {})) as { site_id: string; gate_code: string }[];
-    gate.textContent = codes.find((c) => c.site_id === s.id)?.gate_code ?? '';
-    const current = new Set<string>(await siteMembers(s.id));
-    memberBox.replaceChildren(...emps.filter((e) => e.status !== 'left').map((e) => h('label', null,
-      h('input', { type: 'checkbox', checked: current.has(e.id), onchange: async (ev: Event) => {
-        await rpc('admin_set_site_member', { p_site: s.id, p_employee: e.id, p_member: (ev.target as HTMLInputElement).checked });
-      } }), e.full_name)));
-  }
-  const { close } = sheet(s ? `${t('edit')} · ${s.code}` : `${t('add')} · ${t('sites')}`, [
-    h('div', { class: 'fg' },
-      field(t('code'), code), field(t('status'), status),
-      field(t('name'), name), field(t('nameTh'), nameTh),
-      field(t('siteType'), stype), field(t('unit'), unit),
-      field(t('address'), address, { full: true }),
-      field(t('province'), province), field(t('postcode'), postcode), field(t('country'), country)),
-    h('div', { class: 'dsec' }, t('fence')),
-    h('div', { class: 'fg' }, field(t('lat'), lat), field(t('lng'), lng), field(t('radius'), radius)),
-    h('button', { type: 'button', class: 'lnk', onclick: () => navigator.geolocation.getCurrentPosition((p) => {
-      lat.value = p.coords.latitude.toFixed(6); lng.value = p.coords.longitude.toFixed(6);
-    }, (err) => toast(err.message, 'err'), { enableHighAccuracy: true, timeout: 15000 }) }, t('useMyLocation')),
-    s ? h('div', null,
-      h('div', { class: 'dsec' }, t('gateCode')),
-      h('div', { class: 'row' }, gate, h('button', { type: 'button', class: 'btn sm', onclick: async () => { gate.textContent = (await rpc('admin_new_gate_code', { p_site: s.id })) as string; } }, t('newCode'))),
-      h('div', { class: 'dsec' }, t('members')), memberBox) : null,
-  ] as Node[], [h('button', { type: 'submit', class: 'btn p' }, t('save'))], async () => {
-    await rpc('admin_save_site', { p: { id: s?.id, code: code.value.trim(), name: name.value.trim(), name_th: nameTh.value.trim(),
-      lat: lat.value, lng: lng.value, radius_m: radius.value, unit_id: unit.value, site_type: stype.value, status: status.value,
-      address: address.value.trim(), province: province.value.trim(), postcode: postcode.value.trim(), country: country.value.trim() } });
-    close(); toast(t('saved')); await load(); render();
-  });
-}
-
-async function siteMembers(siteId: string): Promise<string[]> {
-  const { data, error } = await sb.rpc('admin_site_members', { p_site: siteId });
-  if (error) { toast(errText(error), 'err'); return []; }
-  return (data as { employee_id: string }[]).map((r) => r.employee_id);
-}
+// Sites moved to HR with Units (hr/src/sites.ts); the site list is still loaded here for other tabs.
 
 // ---------- assets ----------
 // Assets are added and changed in the Assets platform (/assets/); PM plans below still pick from them.

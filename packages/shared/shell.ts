@@ -28,9 +28,11 @@ export function shell(o: {
 }): HTMLElement {
   const view = h('div', { id: 'view' });
   const closeNav = () => document.body.classList.remove('nav-open');
+  const tabOn = Boolean(o.tab && o.tabs?.some((tb) => tb.key === o.tab));
   const ni = (n: NavItem) => {
     const inner = [n.icon ? icon(n.icon) : null, h('span', { class: 'lbl' }, n.label), n.count ? h('span', { class: 'cnt' }, n.count) : null, n.hint ? h('i', null, n.hint) : null];
-    const cls = 'ni' + (n.key === o.active ? ' on' : '') + (n.off ? ' off' : '');
+    // when one of the platform's own pages is open, only that page is highlighted, not Self/Work/Team above it
+    const cls = 'ni' + (n.key === o.active && !tabOn ? ' on' : '') + (n.off ? ' off' : '');
     return n.href ? h('a', { class: cls, href: n.href }, inner) : h('button', { class: cls, onclick: () => { closeNav(); n.onclick?.(); } }, inner);
   };
   o.root.className = 'shell';

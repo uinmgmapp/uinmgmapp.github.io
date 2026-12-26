@@ -114,6 +114,8 @@ async function homePage(me: Whoami, w: Work): Promise<Node[]> {
   if (jobsDue.length) rows.push(li(t('jobsDue'), jobsDue.length, './#work', t('pOpenWork')));
   if (isSup(me) && w.approvals.length) rows.push(li(t('fTeamLeave'), w.approvals.length, './#team', t('pOpenTeam')));
   if (w.toMe.length) rows.push(li(t('kToAccept'), w.toMe.length, './employee/#myassets', t('wOpenAssets')));
+  const docsToDecide = w.docs ? Number(w.docs.to_check) + Number(w.docs.to_approve) : 0;
+  if (docsToDecide) rows.push(li(t('pDocsToApprove'), docsToDecide, './documents/#approvals', t('wOpenDocs')));
   if (docsToRead) rows.push(li(t('pDocsToRead'), docsToRead, './employee/#docs', t('saDocs')));
   if (w.pcGoods.length) rows.push(li(t('wPcGoods'), w.pcGoods.length, './employee/#purchase', t('saPurchase')));
   ((dec.data ?? []) as Row[]).forEach((r) => rows.push(h('li', null, h('div', { class: 'grow' },
@@ -342,7 +344,7 @@ function workView(w: Work) {
       h('div', { class: 'xs mut' }, `${r.received_qty}/${r.qty} ${r.unit} · ${r.supplier_name}`)), ['./employee/#purchase', t('saPurchase')]) : null,
     w.pcIntake.length ? list(t('wPcIntake'), w.pcIntake, (r) => h('div', null, `${r.description} × ${r.qty}`, h('div', { class: 'xs mut' }, [String(r.team).toUpperCase(), r.order_ref].filter(Boolean).join(' · '))),
       ['./procurement/#intake', t('wOpenPc')]) : null,
-    docCount(w) ? list(t('wDocs'), [w.docs!], (r) => h('div', null, [r.to_check + r.to_approve ? `${Number(r.to_check) + Number(r.to_approve)} ${t('kApprovals').toLowerCase()}` : '', r.reviews_due ? `${r.reviews_due} review` : '', r.to_ack ? `${r.to_ack} ${t('fDocsToRead')}` : ''].filter(Boolean).join(' · ')), [Number(w.docs!.to_check) + Number(w.docs!.to_approve) + Number(w.docs!.reviews_due) ? './documents/#work' : './employee/#docs', Number(w.docs!.to_check) + Number(w.docs!.to_approve) + Number(w.docs!.reviews_due) ? t('wOpenDocs') : t('saDocs')]) : null,
+    docCount(w) ? list(t('wDocs'), [w.docs!], (r) => h('div', null, [r.to_check + r.to_approve ? `${Number(r.to_check) + Number(r.to_approve)} ${t('kApprovals').toLowerCase()}` : '', r.reviews_due ? `${r.reviews_due} review` : '', r.to_ack ? `${r.to_ack} ${t('fDocsToRead')}` : ''].filter(Boolean).join(' · ')), [Number(w.docs!.to_check) + Number(w.docs!.to_approve) ? './documents/#approvals' : Number(w.docs!.reviews_due) ? './documents/#work' : './employee/#docs', Number(w.docs!.to_check) + Number(w.docs!.to_approve) + Number(w.docs!.reviews_due) ? t('wOpenDocs') : t('saDocs')]) : null,
     w.pmReviews.length ? list(t('wPmReviews'), w.pmReviews, (r) => h('div', null, r.dept_name), ['./projects/#work', t('wOpenPm')]) : null,
     w.myLeave.length ? list(t('kMyLeave'), w.myLeave, (r) => h('div', null, r.leave_type, h('div', { class: 'xs mut' }, `${dt(r.start_date)} – ${dt(r.end_date)} · ${r.days}`))) : null,
   ];

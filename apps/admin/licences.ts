@@ -36,7 +36,7 @@ const T = {
 } as const;
 type K = keyof typeof T.en;
 const lx = (k: K) => T[lang][k];
-const lk = (k: string) => (T[lang] as Record<string, string>)[k] ?? k;
+export const lk = (k: string) => (T[lang] as Record<string, string>)[k] ?? k;
 
 // App names and the Self Apps each licence includes.
 const APPS: Record<string, { en: string; th: string; self: { en: string; th: string } }> = {
@@ -54,7 +54,7 @@ const APPS: Record<string, { en: string; th: string; self: { en: string; th: str
   mailroom: { en: 'Mailroom Service (business app, coming soon)', th: 'บริการห้องรับส่งเอกสาร (แอปธุรกิจ เร็วๆ นี้)', self: { en: '—', th: '—' } },
   delivery: { en: 'Delivery Service (business app, coming soon)', th: 'บริการจัดส่ง (แอปธุรกิจ เร็วๆ นี้)', self: { en: '—', th: '—' } },
 };
-const appName = (a: string) => (lang === 'th' ? APPS[a]?.th : APPS[a]?.en) ?? a;
+export const appName = (a: string) => (lang === 'th' ? APPS[a]?.th : APPS[a]?.en) ?? a;
 const d = (iso: string | null) => (iso ? fmtDate(iso, lang) : '');
 const opt = (v: string, label: string, sel = false) => h('option', { value: v, selected: sel || undefined }, label);
 const today = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);

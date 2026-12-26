@@ -7,6 +7,7 @@ import { t, lang } from '../../packages/shared/i18n';
 import { shell, card, field, sheet } from '../../packages/shared/shell';
 import { navGroups } from '../../packages/shared/nav';
 import { licencesView, licencesTitle } from './licences';
+import { billingView, billingTitle } from './billing';
 import { type Key } from '../../packages/shared/i18n';
 
 type Unit = { id: string; code: string; name: string; name_th: string | null; parent_id: string | null; active: boolean;
@@ -23,7 +24,7 @@ const SITE_STATUS: [string, 'stActive' | 'stPlanned' | 'stRenovation' | 'stClose
 
 const root = document.getElementById('app')!;
 let me: Whoami;
-const TABS = ['employees', 'units', 'sites', 'plans', 'jobs', 'fieldapp', 'devices', 'licences', 'data'] as const;
+const TABS = ['employees', 'units', 'sites', 'plans', 'jobs', 'fieldapp', 'devices', 'licences', 'billing', 'data'] as const;
 let tab: typeof TABS[number] = (TABS as readonly string[]).includes(location.hash.slice(1)) ? location.hash.slice(1) as typeof TABS[number] : 'employees';
 let units: Unit[] = [], emps: Emp[] = [], access: Acc[] = [], sites: Site[] = [];
 type Asset = { id: string; code: string; name: string; name_th: string | null; category: string; site_id: string | null; site_name: string | null;
@@ -96,14 +97,14 @@ async function rpc(fn: string, args: Record<string, unknown>) {
 function render() {
   const addBtn = h('button', { class: 'btn p', onclick: () => (tab === 'employees' ? editEmployee() : tab === 'units' ? editUnit() : tab === 'sites' ? editSite()
     : tab === 'plans' ? editPlan() : newJob()) }, '+ ' + (tab === 'jobs' ? t('newJob') : t('add')));
-  if (tab === 'fieldapp' || tab === 'devices' || tab === 'plans' || tab === 'jobs' || tab === 'data' || tab === 'licences') addBtn.hidden = true;
+  if (tab === 'fieldapp' || tab === 'devices' || tab === 'plans' || tab === 'jobs' || tab === 'data' || tab === 'licences' || tab === 'billing') addBtn.hidden = true;
   const view = shell({
-    root, active: 'admin', groups: navGroups(me, '../'), brand: t('tileAdmin'), title: tab === 'licences' ? licencesTitle() : tab === 'fieldapp' ? t('tileField') : tab === 'devices' ? t('devices') : tab === 'data' ? t('clearData') : t(tab), crumb: t('admin'), user: me.employee?.email ?? '',
+    root, active: 'admin', groups: navGroups(me, '../'), brand: t('tileAdmin'), title: tab === 'billing' ? billingTitle() : tab === 'licences' ? licencesTitle() : tab === 'fieldapp' ? t('tileField') : tab === 'devices' ? t('devices') : tab === 'data' ? t('clearData') : t(tab), crumb: t('admin'), user: me.employee?.email ?? '',
     acts: [addBtn], onLang: render, tab,
-    tabs: TABS.map((k) => ({ key: k, label: k === 'licences' ? licencesTitle() : k === 'fieldapp' ? t('tileField') : k === 'devices' ? t('devices') : k === 'data' ? t('clearData') : t(k), onclick: () => { tab = k; history.replaceState(null, '', '#' + k); render(); } })),
+    tabs: TABS.map((k) => ({ key: k, label: k === 'billing' ? billingTitle() : k === 'licences' ? licencesTitle() : k === 'fieldapp' ? t('tileField') : k === 'devices' ? t('devices') : k === 'data' ? t('clearData') : t(k), onclick: () => { tab = k; history.replaceState(null, '', '#' + k); render(); } })),
   });
   mount(view, tab === 'employees' ? employeesView() : tab === 'units' ? unitsView() : tab === 'sites' ? sitesView()
-    : tab === 'plans' || tab === 'jobs' ? movedView() : tab === 'devices' ? devicesView() : tab === 'licences' ? licencesView(root, async () => { me = await whoami(); render(); }) : tab === 'data' ? clearView() : fieldAppView());
+    : tab === 'plans' || tab === 'jobs' ? movedView() : tab === 'devices' ? devicesView() : tab === 'billing' ? billingView(root, () => render()) : tab === 'licences' ? licencesView(root, async () => { me = await whoami(); render(); }) : tab === 'data' ? clearView() : fieldAppView());
 }
 
 // ---------- employees ----------

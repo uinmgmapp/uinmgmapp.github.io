@@ -35,10 +35,10 @@ type Dev = { session_id: string; kind: string; label: string | null; signed_in: 
 
 const root = document.getElementById('app')!;
 const TOKEN_KEY = `sb-${new URL(CONFIG.supabaseUrl).hostname.split('.')[0]}-auth-token`;
-type View = 'home' | 'self' | 'work' | 'more';
+type View = 'home' | 'self' | 'work' | 'team' | 'more';
 let view: View = 'home';
 // Work is a set of small apps; which ones show depends on the person's role
-type WorkApp = 'jobs' | 'patrol' | 'report' | 'team';
+type WorkApp = 'jobs' | 'patrol' | 'report';
 let workApp: WorkApp = 'jobs';
 // a screen opened on top of a tab: a job, an asset, or a report form
 let sub: Sub | null = location.hash.includes('asset=') ? { kind: 'asset', code: assetCodeFrom(location.hash) } : null;
@@ -262,13 +262,14 @@ async function render() {
   const c = ctx();
   const body = sub ? (sub.kind === 'job' ? await jobView(c, sub.id) : sub.kind === 'asset' ? await assetView(c, sub.code)
       : sub.kind === 'fault' ? await faultForm(c, sub.asset) : sub.kind === 'incident' ? await incidentForm(c, sub.asset) : await logForm(c))
-    : view === 'home' ? await homeView() : view === 'self' ? await selfView() : view === 'work' ? await workTab(c) : await moreView();
+    : view === 'home' ? await homeView() : view === 'self' ? await selfView() : view === 'work' ? await workTab(c) : view === 'team' ? await teamView() : await moreView();
   root.className = 'field';
   mount(root, topBar(), h('div', { class: 'fview' }, syncBar(), body),
     h('nav', { class: 'tabs ios' },
       tabBtn('home', 'home', t('home'), failed),
       tabBtn('self', 'user', t('fSelf'), counts.handovers),
-      licensed(me!, 'facility') || (isSup() && licensed(me!, 'hr')) ? tabBtn('work', 'briefcase', t('work'), counts.team) : null,
+      licensed(me!, 'facility') ? tabBtn('work', 'briefcase', t('work')) : null,
+      isSup() && licensed(me!, 'hr') ? tabBtn('team', 'users', t('team'), counts.team) : null,
       tabBtn('more', 'gear', t('more'))));
 }
 
@@ -582,7 +583,7 @@ async function alertItems(close: () => void) {
   if (failed) rows.push(h('li', null, h('div', { class: 'grow' }, `${t('failed')} (${failed})`), h('span', { class: 'pill red' }, t('fForYou'))));
   if (due) rows.push(h('li', { class: 'r', onclick: go(() => { view = 'work'; workApp = 'jobs'; sub = null; }) },
     h('div', { class: 'grow' }, `${t('jobsDue')} (${due})`), h('span', { class: 'pill amb' }, t('fForYou'))));
-  if (counts.team) rows.push(h('li', { class: 'r', onclick: go(() => { view = 'work'; workApp = 'team'; sub = null; }) },
+  if (counts.team) rows.push(h('li', { class: 'r', onclick: go(() => { view = 'team'; sub = null; }) },
     h('div', { class: 'grow' }, `${t('fTeamLeave')} (${counts.team})`), h('span', { class: 'pill amb' }, t('fForYou'))));
   if (counts.handovers) rows.push(h('li', null, h('div', { class: 'grow' }, `${t('kToAccept')} (${counts.handovers})`),
     h('button', { class: 'btn sm', onclick: go(() => { view = 'self'; goSelf('assets'); }) }, t('wOpenAssets'))));
@@ -827,11 +828,11 @@ async function workTab(c: Ctx) {
   const hasPatrol = await patrolOn();
   const fac = licensed(me!, 'facility');
   const apps: [WorkApp, string][] = [...(fac ? [['jobs', t('fJobs')] as [WorkApp, string]] : []), ...(fac && hasPatrol ? [['patrol', t('fPatrol')] as [WorkApp, string]] : []),
-    ...(fac ? [['report', t('fReport')] as [WorkApp, string]] : []), ...(isSup() && licensed(me!, 'hr') ? [['team', t('team')] as [WorkApp, string]] : [])];
+    ...(fac ? [['report', t('fReport')] as [WorkApp, string]] : [])];
   if (!apps.length) return h('div', { class: 'empty' }, t('wNothing'));
   if (!apps.some(([k]) => k === workApp)) workApp = apps[0][0];
   const seg = h('div', { class: 'seg' }, apps.map(([k, l]) => h('button', { class: workApp === k ? 'on' : '', onclick: () => { workApp = k; render(); } }, l)));
-  const body = workApp === 'jobs' ? await workView(c) : workApp === 'patrol' ? await patrolView(c) : workApp === 'report' ? h('div', null, ...(await reportExtras(c))) : await teamView();
+  const body = workApp === 'jobs' ? await workView(c) : workApp === 'patrol' ? await patrolView(c) : h('div', null, ...(await reportExtras(c)));
   return h('div', null, seg, body);
 }
 

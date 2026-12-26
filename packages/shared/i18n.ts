@@ -1,4 +1,7 @@
 const en = {
+  pToday: 'Today', pClockOnPhone: 'You clock in and out with the field app on your phone.', pNoEntries: 'No clock-ins yet today.', pShiftToday: 'Your shift',
+  pLeaveDecided: 'Leave decided', pOpenTeam: 'Open Team', pOpenWork: 'Open Work', pDocsToRead: 'Documents to read', pJobsToCheck: 'Jobs to check', pUnassigned: 'Jobs nobody has taken',
+  pOpenIncidents: 'Open incidents', pOpenFacility: 'Open Facility', pAppsTitle: 'Your apps', pNoTeam: 'Team is for supervisors.',
   appName: 'uinmgm workplace',
   signIn: 'Sign in', email: 'Work email', password: 'Password', forgot: 'Forgot password?',
   resetSent: 'If this email has an account, a reset link is on its way.',
@@ -96,6 +99,9 @@ const en = {
 };
 type Dict = typeof en;
 const th: Dict = {
+  pToday: 'วันนี้', pClockOnPhone: 'ลงเวลาเข้าออกงานด้วยแอปภาคสนามบนโทรศัพท์', pNoEntries: 'วันนี้ยังไม่มีการลงเวลา', pShiftToday: 'กะของคุณ',
+  pLeaveDecided: 'ผลการลา', pOpenTeam: 'เปิดทีม', pOpenWork: 'เปิดงาน', pDocsToRead: 'เอกสารที่ต้องอ่าน', pJobsToCheck: 'งานที่ต้องตรวจ', pUnassigned: 'งานที่ยังไม่มีผู้รับ',
+  pOpenIncidents: 'เหตุการณ์ที่ยังเปิดอยู่', pOpenFacility: 'เปิดระบบอาคาร', pAppsTitle: 'แอปของคุณ', pNoTeam: 'เมนูทีมสำหรับหัวหน้างาน',
   appName: 'uinmgm workplace',
   signIn: 'เข้าสู่ระบบ', email: 'อีเมลที่ทำงาน', password: 'รหัสผ่าน', forgot: 'ลืมรหัสผ่าน?',
   resetSent: 'หากอีเมลนี้มีบัญชี ระบบได้ส่งลิงก์ตั้งรหัสผ่านใหม่ให้แล้ว',

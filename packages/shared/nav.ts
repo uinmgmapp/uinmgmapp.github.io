@@ -4,21 +4,24 @@ import type { Whoami } from './supabase';
 import type { NavGroup, NavItem } from './shell';
 
 /** What Dashboard and My work open in the current app, and how many items wait under My work. */
-export type ModNav = { dash: Partial<NavItem>; work: Partial<NavItem> };
+export type ModNav = { dash?: Partial<NavItem>; work?: Partial<NavItem>; self?: Partial<NavItem> };
 
 /**
- * Navigation shared by every platform. It always starts with the same three items:
- * Home (the Application Portal), Dashboard and My work (both for the app you are in).
- * Use active 'home', 'dash' or 'work' for them.
- * The Apps and Coming later groups show only on the portal's Home (apps: true).
+ * Navigation shared by every platform, the same as the field app's bottom bar:
+ * Home (Workplace today), Self (Self Apps), Work, Team and More (profile and settings).
+ * In a platform, Work opens that platform's own work list and Team its dashboard (pass them in mod);
+ * elsewhere they open the Workplace pages. Use active 'home', 'self', 'work', 'dash' (Team) or 'profile' (More).
+ * Team shows where a platform passes its dashboard, or for supervisors on Workplace pages.
  */
 export function navGroups(me: Whoami, base: string, mod?: ModNav, apps = false): NavGroup[] {
   const portal = base + '#';
+  const sup = Boolean(me.access.field === 'supervisor' || me.access.admin || (me.reports ?? 0) > 0) && licensed(me, 'hr');
   const top: NavGroup = { items: [
       { key: 'home', label: t('home2'), href: base, icon: 'home' },
-      { key: 'dash', label: t('dashboard'), href: portal + 'dashboard', icon: 'chart', ...(mod?.dash ?? {}) },
-      { key: 'work', label: t('myWork'), href: portal + 'mywork', icon: 'check', ...(mod?.work ?? {}) },
-      { key: 'profile', label: t('profileNav'), href: portal + 'profile', icon: 'user' },
+      { key: 'self', label: t('fSelf' as never), href: portal + 'self', icon: 'user', ...(mod?.self ?? {}) },
+      { key: 'work', label: t('work' as never), href: portal + 'work', icon: 'briefcase', ...(mod?.work ?? {}) },
+      ...(mod?.dash || sup ? [{ key: 'dash', label: t('team' as never), href: portal + 'team', icon: 'users', ...(mod?.dash ?? {}) }] : []),
+      { key: 'profile', label: t('more' as never), href: portal + 'more', icon: 'gear' },
   ] };
   if (!apps) return [top];
   return [

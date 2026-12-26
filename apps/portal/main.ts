@@ -4,8 +4,8 @@ import { sb, whoami, errText, type Whoami } from '../../packages/shared/supabase
 import { requireSession, aal, ensureMfa, signOut, notice, passkeysAvailable, savePasskey } from '../../packages/shared/auth';
 import { h, mount, fmtDate, fmtDateTime, toast } from '../../packages/shared/ui';
 import { t, lang, toggleLang } from '../../packages/shared/i18n';
-import { shell, card, sheet } from '../../packages/shared/shell';
-import { navGroups, selfApps, funcApps, bizApps } from '../../packages/shared/nav';
+import { shell, card, sheet, type NavGroup } from '../../packages/shared/shell';
+import { selfApps, funcApps, bizApps, licensed, type AppTile } from '../../packages/shared/nav';
 import { CONFIG } from '../../packages/shared/config';
 
 const root = document.getElementById('app')!;
@@ -21,44 +21,172 @@ async function start() {
   render(me);
 }
 
+// Workplace menu, the same as the field app's bottom bar: Home (today), Self, Work, Team (supervisors), More.
+type Page = 'home' | 'self' | 'work' | 'team' | 'more';
+const isSup = (me: Whoami) => Boolean(me.access.field === 'supervisor' || me.access.admin || me.reports > 0) && licensed(me, 'hr');
+function pageOf(me: Whoami): Page {
+  const r = location.hash.slice(1);
+  if (r === 'self') return 'self';
+  if (r === 'work' || r === 'mywork') return 'work';
+  if (r === 'team' || r === 'dashboard') return isSup(me) ? 'team' : 'home';
+  if (r === 'more' || r === 'profile') return 'more';
+  return 'home';
+}
+function portalNav(me: Whoami, workCount = 0, teamCount = 0): NavGroup[] {
+  return [{ items: [
+    { key: 'home', label: t('home2'), href: './', icon: 'home' },
+    { key: 'self', label: t('fSelf'), href: './#self', icon: 'user' },
+    { key: 'work', label: t('work'), href: './#work', icon: 'briefcase', count: workCount || undefined },
+    ...(isSup(me) ? [{ key: 'team', label: t('team'), href: './#team', icon: 'users', count: teamCount || undefined }] : []),
+    { key: 'more', label: t('more'), href: './#more', icon: 'gear' },
+  ] }];
+}
+
 async function render(me: Whoami) {
   lastMe = me;
   if (!me.employee) { notice(root, t('appName'), t('notLinked'), h('button', { class: 'go', onclick: signOut }, t('signOut'))); return; }
   if (me.employee.status === 'left') { notice(root, t('appName'), t('left'), h('button', { class: 'go', onclick: signOut }, t('signOut'))); return; }
+  const page = pageOf(me);
+  const w = await loadWork(me);
+  const teamCount = isSup(me) ? w.approvals.length : 0;
+  const titles: Record<Page, string> = { home: `${t('hello')}, ${me.employee.full_name}`, self: t('fSelf'), work: t('work'), team: t('team'), more: t('more') };
+  const view = shell({ root, active: page, groups: portalNav(me, w.count - w.approvals.length, teamCount), title: titles[page], crumb: t('platform'),
+    user: me.employee.email, onLang: () => render(me) });
+  mount(view, page === 'more' ? await profileView(me) : page === 'self' ? selfPage(me) : page === 'work' ? workPage(me, w)
+    : page === 'team' ? await teamPage(me, w) : await homePage(me, w));
+}
+
+const tileOf = (x: AppTile) => h('a', { class: x.expired ? 'mod off' : 'mod', href: x.expired ? undefined : x.href },
+  h('div', { class: 't' }, h('span', { class: 'ic' }, x.abbr), x.label), h('div', { class: 'st' }, x.sub));
+
+/** Self: every Self App (they open in the Employee portal). */
+function selfPage(me: Whoami): Node[] {
+  return [h('div', { class: 'secttl' }, t('selfApps'), h('span', { class: 'secsub' }, t('selfAppsSub'))), h('div', { class: 'mods' }, selfApps(me, './').map(tileOf))];
+}
+
+/** Work: the team apps I can open, the services for customers, then what waits for me across them. */
+function workPage(me: Whoami, w: Work): Node[] {
+  const fa = funcApps(me, './'), ba = bizApps(me);
+  return [
+    fa.length ? h('div', { class: 'secttl' }, t('funcApps'), h('span', { class: 'secsub' }, t('funcAppsSub'))) : null,
+    fa.length ? h('div', { class: 'mods' }, fa.map(tileOf)) : null,
+    ba.length ? h('div', { class: 'secttl' }, t('bizApps'), h('span', { class: 'secsub' }, t('bizAppsSub'))) : null,
+    ba.length ? h('div', { class: 'mods' }, ba.map((x) => h('a', { class: x.expired ? 'mod off' : 'mod', href: '#work',
+      onclick: (e: Event) => { e.preventDefault(); if (!x.expired) sheet(x.label, [h('div', { class: 'banner info' }, t('comingSoonText'))], []); } },
+      h('div', { class: 't' }, h('span', { class: 'ic' }, x.abbr), x.label), h('div', { class: 'st' }, x.expired ? x.sub : `${x.sub} · ${t('comingSoon')}`)))) : null,
+    h('div', { class: 'secttl' }, t('myWork')),
+    ...workView(w),
+  ].filter(Boolean) as Node[];
+}
+
+type MyShift = { code: string; name: string; name_th: string | null; start_time: string; end_time: string; days: number[]; day_times?: Record<string, { start: string; end: string }> } | null;
+const bkkToday = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+const isoDow = (ymd: string) => { const g = new Date(ymd + 'T00:00:00Z').getUTCDay(); return g === 0 ? 7 : g; };
+const shiftOn = (s: MyShift, ymd: string) => !s ? null : s.day_times && Object.keys(s.day_times).length ? s.day_times[String(isoDow(ymd))] ?? null
+  : s.days.includes(isoDow(ymd)) ? { start: s.start_time.slice(0, 5), end: s.end_time.slice(0, 5) } : null;
+const hm = (iso: string) => new Date(iso).toLocaleTimeString(lang === 'th' ? 'th-TH' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+
+/** Home: today, as on the field app: date and time, my shift and clock-ins, and what needs me. */
+async function homePage(me: Whoami, w: Work): Promise<Node[]> {
   const a = me.access;
-  const route = location.hash.slice(1);
-  if (route === 'profile') {
-    const view = shell({ root, active: 'profile', groups: navGroups(me, './'), title: t('profileNav'), crumb: t('platform'), user: me.employee.email, onLang: () => render(me) });
-    mount(view, await profileView(me));
-    return;
-  }
-  if (route === 'dashboard' || route === 'mywork') {
-    const w = await loadWork(me);
-    const view = shell({ root, active: route === 'dashboard' ? 'dash' : 'work', groups: navGroups(me, './', { dash: {}, work: { count: w.count } }),
-      title: route === 'dashboard' ? t('dashboard') : t('myWork'), crumb: t('platform'), user: me.employee.email, onLang: () => render(me) });
-    mount(view, route === 'dashboard' ? dashView(me, w) : workView(w));
-    return;
-  }
-  const lvl = await aal();
-  const view = shell({ root, active: 'home', groups: navGroups(me, './', undefined, true), title: `${t('hello')}, ${me.employee.full_name}`,
-    crumb: t('platform'), user: me.employee.email, onLang: () => render(me) });
-
-  const mod = (href: string, ic: string, title: string, sub: string, off = false) =>
-    h('a', { class: off ? 'mod off' : 'mod', href }, h('div', { class: 't' }, h('span', { class: 'ic' }, ic), title), h('div', { class: 'st' }, sub));
-
-  mount(view,
+  const today = bkkToday();
+  const since = new Date(Date.now() - 14 * 864e5).toISOString();
+  const midnight = new Date(today + 'T00:00:00+07:00').toISOString();
+  const [lvl, sh, pu, dec] = await Promise.all([
+    aal(),
+    licensed(me, 'hr') ? sb.rpc('my_shift') : Promise.resolve({ data: null }),
+    licensed(me, 'hr') ? sb.from('punches').select('id, kind, device_time, site_name, voided').eq('employee_id', me.employee!.id).gte('device_time', midnight).order('device_time') : Promise.resolve({ data: [] }),
+    licensed(me, 'hr') ? sb.from('leave_requests').select('id, leave_type, start_date, end_date, status, decision_note, decided_at').eq('employee_id', me.employee!.id).in('status', ['approved', 'rejected']).gte('decided_at', since).order('decided_at', { ascending: false }).limit(5) : Promise.resolve({ data: [] }),
+  ]);
+  const shift = (sh.data ?? null) as MyShift;
+  const on = shiftOn(shift, today);
+  const punches = ((pu.data ?? []) as Row[]).filter((p) => !p.voided);
+  const jobsDue = w.jobs.filter((j) => j.due_on && j.due_on <= today);
+  const docsToRead = w.docs ? Number(w.docs.to_ack) : 0;
+  const rows: Node[] = [];
+  const li = (label: string, n: number, href: string, btn: string, tone = 'amb') => h('li', null, h('div', { class: 'grow' }, `${label} (${n})`),
+    h('span', { class: `pill ${tone}` }, t('fForYou')), h('a', { class: 'btn sm', href }, btn));
+  if (jobsDue.length) rows.push(li(t('jobsDue'), jobsDue.length, './#work', t('pOpenWork')));
+  if (isSup(me) && w.approvals.length) rows.push(li(t('fTeamLeave'), w.approvals.length, './#team', t('pOpenTeam')));
+  if (w.toMe.length) rows.push(li(t('kToAccept'), w.toMe.length, './employee/#myassets', t('wOpenAssets')));
+  if (docsToRead) rows.push(li(t('pDocsToRead'), docsToRead, './employee/#docs', t('saDocs')));
+  if (w.pcGoods.length) rows.push(li(t('wPcGoods'), w.pcGoods.length, './employee/#purchase', t('saPurchase')));
+  ((dec.data ?? []) as Row[]).forEach((r) => rows.push(h('li', null, h('div', { class: 'grow' },
+    h('div', { class: 'sm' }, `${t('leave')} ${dt(r.start_date)}${r.end_date !== r.start_date ? ' → ' + dt(r.end_date) : ''}`), r.decision_note ? h('div', { class: 'xs mut' }, r.decision_note) : null),
+    h('span', { class: `pill ${r.status === 'approved' ? 'grn' : 'red'}` }, t(r.status === 'approved' ? 'approved' as never : 'rejected' as never)))));
+  return [
     lvl.current !== 'aal2' && (a.admin || a.field === 'supervisor')
       ? h('div', { class: 'banner warn row' }, h('span', { class: 'grow' }, t('mfaNeeded')),
           h('button', { class: 'btn sm', onclick: async () => { if (await ensureMfa(root, () => render(me))) render(await whoami()); } }, t('mfaSetup')))
       : null,
-    h('div', { class: 'secttl' }, t('selfApps'), h('span', { class: 'secsub' }, t('selfAppsSub'))),
-    h('div', { class: 'mods' }, selfApps(me, './').map((x) => mod(x.href, x.abbr, x.label, x.sub, x.expired))),
-    funcApps(me, './').length ? h('div', { class: 'secttl' }, t('funcApps'), h('span', { class: 'secsub' }, t('funcAppsSub'))) : null,
-    funcApps(me, './').length ? h('div', { class: 'mods' }, funcApps(me, './').map((x) => mod(x.href, x.abbr, x.label, x.sub, x.expired))) : null,
-    bizApps(me).length ? h('div', { class: 'secttl' }, t('bizApps'), h('span', { class: 'secsub' }, t('bizAppsSub'))) : null,
-    bizApps(me).length ? h('div', { class: 'mods' }, bizApps(me).map((x) => h('a', { class: x.expired ? 'mod off' : 'mod', href: '#',
-      onclick: (e: Event) => { e.preventDefault(); sheet(x.label, [h('div', { class: 'banner info' }, t('comingSoonText'))], []); } },
-      h('div', { class: 't' }, h('span', { class: 'ic' }, x.abbr), x.label), h('div', { class: 'st' }, x.expired ? x.sub : `${x.sub} · ${t('comingSoon')}`)))) : null);
+    licensed(me, 'hr') ? card(t('pToday'), [
+      h('div', { class: 'mut sm' }, fmtDate(today, lang)),
+      h('div', { class: 'clock' }, hm(new Date().toISOString())),
+      shift ? h('div', { class: 'shiftline' }, h('span', { class: 'pill acc' }, shift.code), ' ', `${lang === 'th' && shift.name_th ? shift.name_th : shift.name}${on ? ` · ${on.start}–${on.end}` : ''}`,
+        on ? null : [' ', h('span', { class: 'pill' }, t('fDayOff'))]) : h('div', { class: 'shiftline mut' }, t('fNoShift')),
+      punches.length ? h('ul', { class: 'list' }, punches.map((p) => h('li', null, h('div', { class: 'grow' }, t(p.kind === 'in' ? 'checkIn' : 'checkOut'), ' ',
+        h('span', { class: 'mono' }, hm(p.device_time))), p.site_name ? h('span', { class: 'xs mut' }, p.site_name) : null))) : h('div', { class: 'mut sm' }, t('pNoEntries')),
+      h('div', { class: 'xs mut' }, t('pClockOnPhone')),
+    ]) : null,
+    card(t('fNotices'), rows.length ? h('ul', { class: 'list' }, rows) : h('div', { class: 'empty' }, t('wNothing')), { flush: !!rows.length }),
+  ].filter(Boolean) as Node[];
+}
+
+/** Team, as on the field app: leave to decide, the team's clock-ins today, jobs to check and open incidents. */
+async function teamPage(me: Whoami, w: Work): Promise<Node[]> {
+  const myId = me.employee!.id;
+  const midnight = new Date(bkkToday() + 'T00:00:00+07:00').toISOString();
+  const [pu, wo, inc] = await Promise.all([
+    sb.from('punches').select('*').neq('employee_id', myId).gte('device_time', midnight).order('device_time', { ascending: false }),
+    licensed(me, 'facility') ? sb.from('work_orders').select('id, ref, title, status, assignee_id, completed_by, site_name, completed_at').in('status', ['done', 'open']).limit(200) : Promise.resolve({ data: [] }),
+    sb.from('incidents').select('id, ref, title, severity, status, occurred_at, site_name').neq('status', 'closed').neq('reported_by', myId).order('occurred_at', { ascending: false }).limit(50),
+  ]);
+  const punches = (pu.data ?? []) as Row[];
+  const jobs = (wo.data ?? []) as Row[];
+  const toCheck = jobs.filter((j) => j.status === 'done' && j.completed_by !== myId), unassigned = jobs.filter((j) => j.status === 'open' && !j.assignee_id);
+  const incidents = (inc.data ?? []) as Row[];
+  const decide = async (r: Row, d: 'approved' | 'rejected') => {
+    if (!(await ensureMfa(root, () => render(me)))) return;
+    const note = d === 'rejected' ? (prompt(t('note')) ?? '') : '';
+    const { error } = await sb.rpc('decide_leave', { p_id: r.id, p_decision: d, p_note: note || null });
+    if (error) toast(errText(error), 'err'); else toast(t('saved'));
+    render(me);
+  };
+  const voidIt = async (p: Row) => {
+    const why = prompt(t('voidReason')); if (!why) return;
+    if (!(await ensureMfa(root, () => render(me)))) return;
+    const { error } = await sb.rpc('void_punch', { p_id: p.id, p_reason: why });
+    if (error) toast(errText(error), 'err'); else toast(t('saved'));
+    render(me);
+  };
+  const facLink = licensed(me, 'facility') && (me.access.admin || me.access.facility) ? [h('a', { class: 'btn sm', href: './facility/' }, t('pOpenFacility'))] : undefined;
+  return [
+    h('div', { class: 'kpis' }, kpi(w.approvals.length, t('pendingLeave'), w.approvals.length ? 'amb' : ''), kpi(punches.length, t('teamToday')),
+      licensed(me, 'facility') ? kpi(toCheck.length, t('pJobsToCheck'), toCheck.length ? 'amb' : '') : null, kpi(incidents.length, t('pOpenIncidents'), incidents.length ? 'amb' : '')),
+    card(t('toDecide'), !w.approvals.length ? h('div', { class: 'empty' }, t('nothing')) : h('ul', { class: 'list' }, w.approvals.map((r) => h('li', null,
+      h('div', { class: 'grow' }, h('div', { class: 'b' }, r.employee_name ?? ''),
+        h('div', { class: 'sm' }, `${r.leave_type} · ${dt(r.start_date)}${r.end_date !== r.start_date ? ' → ' + dt(r.end_date) : ''} · ${r.days} ${t('days')}`)),
+      h('div', { class: 'row' }, h('button', { class: 'btn p sm', onclick: () => decide(r, 'approved') }, t('approve')),
+        h('button', { class: 'btn sm d', onclick: () => decide(r, 'rejected') }, t('reject')))))), { flush: !!w.approvals.length }),
+    card(t('teamToday'), !punches.length ? h('div', { class: 'empty' }, t('nothing')) : h('ul', { class: 'list' }, punches.map((p) => h('li', null,
+      h('div', { class: 'grow' }, h('div', null, h('span', { class: 'b' }, p.employee_name ?? ''), ' · ', t(p.kind === 'in' ? 'checkIn' : 'checkOut'), ' ', h('span', { class: 'mono' }, hm(p.device_time))),
+        h('div', { class: 'xs mut' }, [p.site_name, p.method === 'code' ? t('byCode') : p.inside_fence ? t('inside') : t('outside'), p.offline ? t('offline') : ''].filter(Boolean).join(' · '))),
+      p.voided ? h('span', { class: 'pill red' }, t('voided')) : h('button', { class: 'btn sm', onclick: () => voidIt(p) }, t('voidEntry'))))), { flush: !!punches.length }),
+    licensed(me, 'facility') ? card(`${t('pJobsToCheck')} (${toCheck.length}) · ${t('pUnassigned')} (${unassigned.length})`,
+      toCheck.length + unassigned.length ? h('ul', { class: 'list' }, [...toCheck, ...unassigned].slice(0, 20).map((j) => h('li', null,
+        h('div', { class: 'grow' }, h('div', null, h('span', { class: 'ref' }, j.ref), ' ', j.title), h('div', { class: 'xs mut' }, j.site_name ?? '')),
+        h('span', { class: `pill ${j.status === 'done' ? 'amb' : ''}` }, j.status === 'done' ? t('toCheck') : t('pUnassigned'))))) : h('div', { class: 'empty' }, t('nothing')),
+      { flush: toCheck.length + unassigned.length > 0, acts: facLink }) : null,
+    card(`${t('pOpenIncidents')} (${incidents.length})`, incidents.length ? h('ul', { class: 'list' }, incidents.map((i) => h('li', null,
+      h('div', { class: 'grow' }, h('div', null, h('span', { class: 'ref' }, i.ref), ' ', i.title), h('div', { class: 'xs mut' }, [i.site_name, fmtDateTime(i.occurred_at, lang)].filter(Boolean).join(' · '))),
+      h('span', { class: `pill ${['high', 'critical'].includes(i.severity) ? 'red' : 'amb'}` }, i.severity)))) : h('div', { class: 'empty' }, t('nothing')),
+      { flush: incidents.length > 0, acts: facLink }),
+    w.admin ? h('div', { class: 'secttl' }, t('dashOrg')) : null,
+    w.admin ? h('div', { class: 'kpis' },
+      kpi(w.admin.active, t('active'), 'grn'), kpi(w.admin.invited, t('invited'), w.admin.invited ? 'amb' : ''),
+      kpi(w.admin.openJobs, t('kOpenJobs')), kpi(w.verify.length, t('kToVerify'), w.verify.length ? 'amb' : ''),
+      kpi(w.admin.overduePlans, t('kOverduePlans'), w.admin.overduePlans ? 'amb' : '')) : null,
+  ].filter(Boolean) as Node[];
 }
 
 // ---------- profile ----------
@@ -189,36 +317,17 @@ const docCount = (w: Work) => (w.docs ? Number(w.docs.to_check) + Number(w.docs.
 const kpi = (v: number, l: string, tone = '') => h('div', { class: `kpi ${tone}` }, h('div', { class: 'v' }, v), h('div', { class: 'l' }, l));
 const dt = (v?: string | null) => (v ? fmtDate(v, lang) : '');
 
-function dashView(me: Whoami, w: Work) {
-  return [
-    h('div', { class: 'secttl' }, t('dashMine')),
-    h('div', { class: 'kpis' },
-      kpi(w.held.length, t('kHeld')), kpi(w.toMe.length, t('kToAccept'), w.toMe.length ? 'amb' : ''),
-      kpi(w.jobs.length, t('kMyJobs'), w.jobs.length ? 'amb' : ''), kpi(w.approvals.length, t('kApprovals'), w.approvals.length ? 'amb' : ''),
-      kpi(w.myLeave.length, t('kMyLeave'))),
-    w.admin ? h('div', { class: 'secttl' }, t('dashOrg')) : null,
-    w.admin ? h('div', { class: 'kpis' },
-      kpi(w.admin.active, t('active'), 'grn'), kpi(w.admin.invited, t('invited'), w.admin.invited ? 'amb' : ''),
-      kpi(w.admin.openJobs, t('kOpenJobs')), kpi(w.verify.length, t('kToVerify'), w.verify.length ? 'amb' : ''),
-      kpi(w.admin.overduePlans, t('kOverduePlans'), w.admin.overduePlans ? 'amb' : ''), kpi(w.admin.openIncidents, t('kOpenIncidents'), w.admin.openIncidents ? 'amb' : '')) : null,
-    me.access.admin || me.access.portal === 'grc' ? h('div', { class: 'mut sm' }, t('dashEgrc')) : null,
-  ];
-}
-
 function workView(w: Work) {
   const list = (title: string, rows: Row[], line: (r: Row) => Node, link?: [string, string]) => card(`${title} (${rows.length})`,
     rows.length ? h('ul', { class: 'list' }, rows.map((r) => h('li', null, h('div', { class: 'grow' }, line(r))))) : h('div', { class: 'empty' }, t('wNothing')),
     { flush: true, acts: link ? [h('a', { class: 'btn sm', href: link[0] }, link[1])] : undefined });
   return [
-    w.count ? null : h('div', { class: 'banner info' }, t('wAllClear')),
+    w.count - w.approvals.length ? null : h('div', { class: 'banner info' }, t('wAllClear')),
     list(t('kToAccept'), w.toMe, (r) => h('div', null, h('span', { class: 'ref' }, r.asset_code), ' ', r.asset_name,
       h('div', { class: 'xs mut' }, [r.from_name, r.due_on ? `${t('wBy')} ${dt(r.due_on)}` : ''].filter(Boolean).join(' · '))), ['./employee/#myassets', t('wOpenAssets')]),
     list(t('kMyJobs'), w.jobs, (r) => h('div', null, h('span', { class: 'ref' }, r.ref), ' ', r.title,
       h('div', { class: 'xs mut' }, [r.site_name, r.due_on ? `${t('wDue')} ${dt(r.due_on)}` : ''].filter(Boolean).join(' · ')))),
     w.jobs.length ? h('div', { class: 'mut sm' }, t('wJobsOnPhone')) : null,
-    w.approvals.length ? list(t('kApprovals'), w.approvals, (r) => h('div', null, r.employee_name, ' · ', r.leave_type,
-      h('div', { class: 'xs mut' }, `${dt(r.start_date)} – ${dt(r.end_date)} · ${r.days}`))) : null,
-    w.approvals.length ? h('div', { class: 'mut sm' }, t('wApproveOnPhone')) : null,
     w.verify.length ? list(t('kToVerify'), w.verify, (r) => h('div', null, h('span', { class: 'ref' }, r.ref), ' ', r.title,
       h('div', { class: 'xs mut' }, r.site_name ?? '')), ['./admin/#jobs', t('wOpenAdmin')]) : null,
     w.invited.length ? list(t('wInvited'), w.invited, (r) => h('div', null, r.full_name, h('div', { class: 'xs mut' }, r.email)), ['./admin/#employees', t('wOpenAdmin')]) : null,

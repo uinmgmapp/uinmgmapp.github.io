@@ -44,7 +44,7 @@ export const LICENCE_OF: Record<string, string | null> = {
 export type AppTile = { key: string; label: string; sub: string; href: string; icon: string; abbr: string; expired?: boolean };
 
 /**
- * Self Apps: what every employee uses for themselves. Each opens its page in the platform that serves it.
+ * Self Apps: what every employee uses for themselves. Each opens its page in the Employee portal (employee/), never a team's Functional App.
  * The field app's Self tiles show the same set (apps/field), so keep the two in step.
  */
 export function selfApps(me: Whoami, base: string): AppTile[] {
@@ -55,12 +55,12 @@ export function selfApps(me: Whoami, base: string): AppTile[] {
     x('time', 'saTime', 'saTimeSub', 'employee/#attendance', 'clock', 'TA'),
     x('profile', 'saProfile', 'saProfileSub', 'employee/#details', 'user', 'MP'),
     x('supplies', 'saSupplies', 'saSuppliesSub', 'employee/#supplies', 'bag', 'SU'),
-    x('myassets', 'saAssets', 'saAssetsSub', 'assets/#mine', 'box', 'MA'),
-    x('mytraining', 'saTraining', 'saTrainingSub', 'training/#mine', 'book', 'TR'),
-    x('itaccess', 'saIt', 'saItSub', 'it/#requests', 'key', 'IT'),
+    x('myassets', 'saAssets', 'saAssetsSub', 'employee/#myassets', 'box', 'MA'),
+    x('mytraining', 'saTraining', 'saTrainingSub', 'employee/#mytraining', 'book', 'TR'),
+    x('itaccess', 'saIt', 'saItSub', 'employee/#itaccess', 'key', 'IT'),
     x('visitors', 'saVisitors', 'saVisitorsSub', 'employee/#visitors', 'idcard', 'VI'),
-    x('purchase', 'saPurchase', 'saPurchaseSub', 'procurement/#mine', 'cart', 'PR'),
-    x('docs', 'saDocs', 'saDocsSub', 'documents/#library', 'file', 'DC'),
+    x('purchase', 'saPurchase', 'saPurchaseSub', 'employee/#purchase', 'cart', 'PR'),
+    x('docs', 'saDocs', 'saDocsSub', 'employee/#docs', 'file', 'DC'),
     x('incident', 'saIncident', 'saIncidentSub', 'employee/#incident', 'alert', 'RI'),
     x('phone', 'saPhone', 'saPhoneSub', 'employee/#phone', 'phone', 'PH'),
   ].filter((a) => showTile(me, a.key)).map((a) => mark(me, a));

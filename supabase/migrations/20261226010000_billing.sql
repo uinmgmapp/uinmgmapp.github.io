@@ -132,7 +132,7 @@ begin
       annual_discount = coalesce(nullif(p->'settings'->>'annual_discount', '')::numeric, annual_discount),
       vat = coalesce(nullif(p->'settings'->>'vat', '')::numeric, vat),
       bill_to = case when p->'settings' ? 'bill_to' then nullif(trim(p->'settings'->>'bill_to'), '') else bill_to end,
-      updated_by = me;
+      updated_by = me where true;
   end if;
   for x in select * from jsonb_array_elements(coalesce(p->'prices', '[]')) loop
     update app.licence_prices set base_fee = (x->>'base_fee')::numeric, seat_fee = (x->>'seat_fee')::numeric

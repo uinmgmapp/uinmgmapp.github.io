@@ -19,7 +19,7 @@ begin
   end loop;
   if coalesce(p ->> 'format', '') !~ '\{CODE\}' then raise exception 'The number format needs {CODE}.'; end if;
   update dc.settings set data = data || jsonb_build_object('types', p -> 'types', 'format', p ->> 'format', 'first_ver', coalesce(nullif(p ->> 'first_ver', ''), '1.0'),
-    'remind_days', coalesce(nullif(p ->> 'remind_days', '')::int, 60), 'class_levels', coalesce(p -> 'class_levels', data -> 'class_levels')), updated_by = me;
+    'remind_days', coalesce(nullif(p ->> 'remind_days', '')::int, 60), 'class_levels', coalesce(p -> 'class_levels', data -> 'class_levels')), updated_by = me where true;
 end $$;
 
 create or replace function public.dc_page_styles_save(p_styles jsonb, p_logo text) returns void language plpgsql security definer set search_path = '' as $$
@@ -35,7 +35,7 @@ begin
   end loop;
   if (select count(distinct x ->> 'key') from jsonb_array_elements(p_styles) x) <> jsonb_array_length(p_styles) then raise exception 'Two styles share a key.'; end if;
   if nullif(p_logo, '') is not null and p_logo !~ '^set/[0-9a-f-]{36}/[^/]+$' then raise exception 'The logo must be uploaded here.'; end if;
-  update dc.settings set data = data || jsonb_build_object('page_styles', p_styles, 'logo_path', nullif(p_logo, '')), updated_by = app.me();
+  update dc.settings set data = data || jsonb_build_object('page_styles', p_styles, 'logo_path', nullif(p_logo, '')), updated_by = app.me() where true;
 end $$;
 revoke all on function public.dc_page_styles_save(jsonb, text) from public, anon;
 grant execute on function public.dc_page_styles_save(jsonb, text) to authenticated;

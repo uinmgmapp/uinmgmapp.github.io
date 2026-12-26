@@ -1,4 +1,5 @@
 const en = {
+  wDoc1: 'document', wDocN: 'documents', wDocsDecide: 'to check or approve', wDocsReview: 'due for review', wDocsRead: 'to read',
   findHint: 'Search pages and apps', findNone: 'Nothing matches.', collapseMenu: 'Shrink or expand the menu',
   ptTitle: 'Points', ptSub: 'Points from your work, and rewards to use them on', ptBalance: 'Points to use', ptExpiringSoon: 'expire in the next 30 days', ptHow: 'How you earn points',
   ptSrc_training: 'Training passed', ptSrc_licence: 'Licence checked by HR', ptSrc_job: 'Job checked by a supervisor', ptSrc_patrol: 'Patrol round done on time', ptSrc_doc_read: 'Document read on time',
@@ -110,6 +111,7 @@ const en = {
 };
 type Dict = typeof en;
 const th: Dict = {
+  wDoc1: 'เอกสาร', wDocN: 'เอกสาร', wDocsDecide: 'รอตรวจสอบหรืออนุมัติ', wDocsReview: 'ถึงกำหนดทบทวน', wDocsRead: 'ต้องอ่าน',
   findHint: 'ค้นหาหน้าและแอป', findNone: 'ไม่พบรายการที่ตรงกัน', collapseMenu: 'ย่อหรือขยายเมนู',
   ptTitle: 'คะแนน', ptSub: 'คะแนนจากผลงานของคุณ และของรางวัลที่ใช้คะแนนแลกได้', ptBalance: 'คะแนนที่ใช้ได้', ptExpiringSoon: 'จะหมดอายุใน 30 วันข้างหน้า', ptHow: 'วิธีได้คะแนน',
   ptSrc_training: 'ผ่านการอบรม', ptSrc_licence: 'HR ตรวจสอบใบอนุญาตแล้ว', ptSrc_job: 'หัวหน้าตรวจงานแล้ว', ptSrc_patrol: 'ตรวจตราครบตรงเวลา', ptSrc_doc_read: 'อ่านเอกสารทันเวลา',

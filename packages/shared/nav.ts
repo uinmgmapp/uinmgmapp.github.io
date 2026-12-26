@@ -27,7 +27,7 @@ export function navGroups(me: Whoami, base: string, mod?: ModNav, apps = false):
   const own = mod?.dash?.onclick ?? mod?.self?.onclick;
   const lead: NavGroup = { lead: true, items: [
     ...(own ? [{ key: 'dashboard', label: t('dashboard'), icon: 'chart', onclick: own, count: (mod?.dash ?? mod?.self)?.count }] : []),
-    ...(mod?.work?.onclick ? [{ key: 'work', label: t('myWork'), icon: 'check', onclick: mod.work.onclick, count: mod.work.count }] : []),
+    ...(mod?.work?.onclick ? [{ key: 'work', label: t('myWork'), icon: 'clipboard', onclick: mod.work.onclick, count: mod.work.count }] : []),
   ] };
   const self = { title: t('selfApps'), items: selfApps(me, base).filter((a) => !a.expired).map(({ key, label, href, icon }) => ({ key, label, href, icon })) };
   const func = { title: t('funcApps'), items: funcApps(me, base).filter((a) => !a.expired).map(({ key, label, href, icon }) => ({ key, label, href, icon })) };

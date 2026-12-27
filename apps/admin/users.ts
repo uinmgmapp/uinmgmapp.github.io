@@ -100,7 +100,7 @@ export type Ctx = { root: HTMLElement; acc: Acc[]; reload: () => Promise<void>; 
 export function usersView(ctx: Ctx, sub: string, setSub: (s: string) => void): Node {
   const box = h('div', null, h('div', { class: 'empty' }, h('span', { class: 'spin sm', role: 'status', 'aria-label': '…' })));
   const tabs: [string, string][] = [['users', ux('tUsers')], ['roles', ux('tRoles')], ['invite', ux('tInvite')], ['review', ux('tReview')]];
-  const chips = h('div', { class: 'seg' }, tabs.map(([k, l]) => h('button', { type: 'button', class: sub === k ? 'on' : '', onclick: () => setSub(k) }, l)));
+  const chips = h('div', { class: 'ptabs' }, tabs.map(([k, l]) => h('button', { type: 'button', class: sub === k ? 'on' : '', onclick: () => setSub(k) }, l)));
   void Promise.all([sb.rpc('admin_users'), sub === 'review' ? sb.rpc('admin_access_reviews') : Promise.resolve({ data: [], error: null }), loadRoles()]).then(([r, rv, rd]) => {
     if (r.error || rv.error) { mount(box, h('div', { class: 'banner bad' }, errText(r.error ?? rv.error))); return; }
     const users = r.data as PUser[];

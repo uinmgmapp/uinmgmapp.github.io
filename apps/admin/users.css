@@ -10,3 +10,9 @@
 .rgroup .dsec{margin-top:6px}
 .chkline{gap:8px;padding:3px 0;align-items:flex-start}
 .nowrap{white-space:nowrap;display:inline-flex;gap:4px}
+/* page tabs, same as Document Center > My work */
+.ptabs{display:flex;gap:2px;margin:-18px -20px 16px -22px;padding:0 20px 0 22px;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto}
+.ptabs button{border:0;background:none;padding:8px 12px;font:inherit;font-size:12.5px;color:var(--mut);border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap;display:flex;gap:6px;align-items:center}
+.ptabs button:hover{color:var(--ink)}
+.ptabs button.on{color:var(--ink);border-bottom-color:var(--acc);font-weight:500}
+@media (max-width:860px){.ptabs{margin-left:-16px;margin-right:-16px;padding-left:16px;padding-right:16px}}

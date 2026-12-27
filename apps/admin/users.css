@@ -6,3 +6,7 @@
 .ubar{margin:0 0 12px}
 .ubar input{width:100%;max-width:420px}
 .wrapcell .row{flex-wrap:wrap;gap:4px}
+.rgroups{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px 18px}
+.rgroup .dsec{margin-top:6px}
+.chkline{gap:8px;padding:3px 0;align-items:flex-start}
+.nowrap{white-space:nowrap;display:inline-flex;gap:4px}

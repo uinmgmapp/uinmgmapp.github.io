@@ -19,7 +19,19 @@ export type Whoami = {
   apps?: string[];
   /** Apps whose licence has passed its end date: shown greyed out, not openable. Turned-off apps are in neither list. */
   apps_expired?: string[];
+  /** Rights per platform, for platforms that check rights (Admin > Users Management > Roles & rights). */
+  rights?: Record<string, string[]>;
+  /** The person's own role, when an admin gave them one. */
+  role?: { id: string; name: string } | null;
 };
+
+/** May this person do this activity? Admins may do everything. A platform that does not check rights yet
+ *  falls back to "has a role there", which is how it worked before. */
+export function can(me: Whoami, platform: string, right: string): boolean {
+  if (me.access.admin) return true;
+  const r = me.rights?.[platform];
+  return r ? r.includes(right) : Boolean(me.access[platform]);
+}
 
 export async function whoami(): Promise<Whoami> {
   const { data, error } = await sb.rpc('whoami');

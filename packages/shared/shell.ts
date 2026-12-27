@@ -6,7 +6,7 @@ import { icon } from './icons';
 /** Icons for each platform's own menu items, by tab key. */
 const TAB_ICONS: Record<string, string> = {
   dashboard: 'chart', work: 'clipboard', projects: 'clipboard', requisitions: 'list', myassets: 'box', mytraining: 'book', itaccess: 'key', purchase: 'cart', docs: 'file',
-  billing: 'file', library: 'book', templates: 'layout', employees: 'users', units: 'list', sites: 'pin', plans: 'calendar', jobs: 'wrench', fieldapp: 'phone', devices: 'monitor', data: 'trash',
+  users: 'users', org: 'org', billing: 'file', library: 'book', templates: 'layout', employees: 'users', units: 'list', sites: 'pin', plans: 'calendar', jobs: 'wrench', fieldapp: 'phone', devices: 'monitor', data: 'trash',
   points: 'coin', bcp: 'alert', register: 'box', handovers: 'swap', counts: 'check', mine: 'user', settings: 'gear', team: 'users',
   people: 'users', leave: 'calendar', lifecycle: 'clipboard', requests: 'file', attendance: 'clock',
   details: 'idcard', supplies: 'bag', phone: 'phone', access: 'lock', reviews: 'shield', leavers: 'door', systems: 'monitor', changes: 'wrench',

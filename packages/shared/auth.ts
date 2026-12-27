@@ -81,16 +81,17 @@ export async function requireSession(root: HTMLElement): Promise<Session> {
 }
 
 /**
- * On a computer, right after signing in: ask for the second step straight away (approve on my phone, or the code),
- * for people who have set it up. Once per browser tab; closing it is fine, the next step that needs it asks again.
+ * On a computer the second step is required to get in (user 2026-12-27): approve on my phone, or the authenticator code
+ * (people who have not set one up are taken through setting it up). Closing it or failing signs out and returns to sign-in.
  */
 async function askSecondStep() {
-  if (isPhone() || appKind() !== 'web' || !navigator.onLine || sessionStorage.getItem('uinmgm-2fa-asked')) return;
-  sessionStorage.setItem('uinmgm-2fa-asked', '1');
-  const lvl = await aal();
-  if (lvl.next !== 'aal2' || lvl.current === 'aal2') return;
+  if (isPhone() || appKind() !== 'web' || !navigator.onLine) return;
   if (await verified()) return;
-  await ensureMfa();
+  if (await ensureMfa()) return;
+  sessionStorage.setItem('uinmgm-2fa-needed', '1');
+  await sb.auth.signOut({ scope: 'local' });
+  location.reload();
+  await new Promise<void>(() => {});   // stop here: nothing behind it may load
 }
 
 async function signedIn(root: HTMLElement): Promise<Session> {
@@ -110,7 +111,8 @@ async function signedIn(root: HTMLElement): Promise<Session> {
   const got = await new Promise<Session>((resolve) => {
     const email = h('input', { type: 'email', autocomplete: 'username', required: true });
     const pw = h('input', { type: 'password', autocomplete: 'current-password', required: true });
-    const msg = h('div', { class: 'msg bad' }, linkError || (endedHere ? t('endedElsewhere') : ''));
+    const needed = sessionStorage.getItem('uinmgm-2fa-needed'); sessionStorage.removeItem('uinmgm-2fa-needed');
+    const msg = h('div', { class: 'msg bad' }, linkError || (endedHere ? t('endedElsewhere') : needed ? t('mfaSignIn') : ''));
     const go = h('button', { class: 'go', type: 'submit' }, t('signIn'));
     const form = h('form', {
       onsubmit: async (e: Event) => {
@@ -147,7 +149,6 @@ async function signedIn(root: HTMLElement): Promise<Session> {
       msg);
     email.focus();
   });
-  sessionStorage.removeItem('uinmgm-2fa-asked');   // a new sign-in: ask for the second step again
   await guard(root);
   return got;
 }
@@ -404,7 +405,6 @@ export async function savePasskey(): Promise<string> {
 }
 
 export async function signOut() {
-  sessionStorage.removeItem('uinmgm-2fa-asked');
   await sb.auth.signOut();
   location.reload();
 }

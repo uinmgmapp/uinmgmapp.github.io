@@ -357,3 +357,10 @@ dialog.find::backdrop{background:rgba(10,20,25,.45)}
   body.side-mini #side nav{padding:4px 6px 16px}
 }
 @media (max-width:860px){.sidetog{display:none}.findbtn .lbl,.findbtn kbd{display:none}.findbtn{padding:5px 7px}}
+/* Loading: a spinning circle, in the middle of the screen while a page opens */
+.boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:var(--mut,#667);font-size:14px}
+.boot p{margin:0}
+.spin{display:inline-block;width:36px;height:36px;border-radius:50%;border:3px solid var(--line,#d6dbdc);border-top-color:var(--acc,#0e8a7b);animation:spin .8s linear infinite;vertical-align:middle}
+.spin.sm{width:22px;height:22px;border-width:2.5px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}

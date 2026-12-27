@@ -62,7 +62,7 @@ const today = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
 
 /** The tab's body; it loads itself and redraws through again(). */
 export function licencesView(root: HTMLElement, again: () => void): Node[] {
-  const box = h('div', null, h('div', { class: 'empty' }, '…'));
+  const box = h('div', null, h('div', { class: 'empty' }, h('span', { class: 'spin sm', role: 'status', 'aria-label': '…' })));
   void sb.rpc('admin_licences').then(({ data, error }) => {
     if (error) { box.replaceChildren(h('div', { class: 'banner bad' }, errText(error))); return; }
     const ls = data as Lic[];

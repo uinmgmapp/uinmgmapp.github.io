@@ -53,7 +53,7 @@ let day: string | null = null; // a day in the period being looked at (null: tod
 export const billingTitle = () => bx('title');
 
 export function billingView(root: HTMLElement, again: () => void): Node[] {
-  const box = h('div', null, h('div', { class: 'empty' }, '…'));
+  const box = h('div', null, h('div', { class: 'empty' }, h('span', { class: 'spin sm', role: 'status', 'aria-label': '…' })));
   void sb.rpc('admin_billing', { p_day: day }).then(({ data, error }) => {
     if (error) { box.replaceChildren(h('div', { class: 'banner bad' }, errText(error))); return; }
     box.replaceChildren(...body(root, data as Billing, again));

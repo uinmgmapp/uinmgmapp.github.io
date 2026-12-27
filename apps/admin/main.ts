@@ -408,7 +408,7 @@ function devTable(list: ADev[], err: unknown) {
 
 type ADev = { session_id: string; employee_id: string | null; full_name: string | null; email: string | null; kind: string; label: string | null; signed_in: string; last_seen: string };
 function devicesView() {
-  const box = h('div', null, h('div', { class: 'empty' }, '…'));
+  const box = h('div', null, h('div', { class: 'empty' }, h('span', { class: 'spin sm', role: 'status', 'aria-label': '…' })));
   (async () => {
     const [{ data: pol }, devs] = await Promise.all([sb.rpc('device_policy'), sb.rpc('admin_devices')]);
     const p = (pol ?? {}) as { one_web?: boolean; one_field?: boolean; one_total?: boolean; field_activation?: boolean };
@@ -432,7 +432,7 @@ function devicesView() {
 // ---------- clear data (like eGRC's Clear data) ----------
 type CGroup = { key: string; area: string; label: string; label_th: string; needs: string[]; master: boolean; rows: number };
 function clearView() {
-  const box = h('div', null, h('div', { class: 'empty' }, '…'));
+  const box = h('div', null, h('div', { class: 'empty' }, h('span', { class: 'spin sm', role: 'status', 'aria-label': '…' })));
   (async () => {
     const { data, error } = await sb.rpc('admin_clear_counts');
     if (error) { mount(box, h('div', { class: 'empty' }, errText(error))); return; }

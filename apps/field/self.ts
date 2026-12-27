@@ -266,7 +266,7 @@ function courseView(c: Course, a: Asg | undefined, hasLesson: boolean, back: () 
   const lessonBox = h('div', null);
   if (hasLesson) {
     if (lessons.has(c.id)) { const ls = lessons.get(c.id); if (ls) lessonBox.append(card(null, lessonPlayer(ls, { title: cTitle(c), onFinal: () => void takeQuiz(c, again) }), { flush: true })); }
-    else { lessonBox.append(h('div', { class: 'empty' }, '…')); void loadLesson(c.id).then((ls) => { lessons.set(c.id, ls); again(); }, () => lessons.set(c.id, null)); }
+    else { lessonBox.append(h('div', { class: 'empty' }, h('span', { class: 'spin sm', role: 'status', 'aria-label': '…' }))); void loadLesson(c.id).then((ls) => { lessons.set(c.id, ls); again(); }, () => lessons.set(c.id, null)); }
   }
   return [
     h('button', { class: 'backbtn', onclick: () => { stopPlayers(); back(); } }, '← ' + s('learn')),

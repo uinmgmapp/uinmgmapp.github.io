@@ -415,17 +415,17 @@ function devicesView() {
   const box = h('div', null, h('div', { class: 'empty' }, h('span', { class: 'spin sm', role: 'status', 'aria-label': '…' })));
   (async () => {
     const [{ data: pol }, devs] = await Promise.all([sb.rpc('device_policy'), sb.rpc('admin_devices')]);
-    const p = (pol ?? {}) as { one_web?: boolean; one_field?: boolean; one_total?: boolean; field_activation?: boolean };
+    const p = (pol ?? {}) as { one_web?: boolean; one_field?: boolean; one_total?: boolean; field_activation?: boolean; phone_approval?: boolean };
     const yn = (v: boolean) => h('select', null, opt('true', t('yes'), v), opt('false', t('no'), !v));
-    const web = yn(p.one_web !== false), fld = yn(p.one_field !== false), tot = yn(Boolean(p.one_total)), act = yn(p.field_activation !== false);
+    const web = yn(p.one_web !== false), fld = yn(p.one_field !== false), tot = yn(Boolean(p.one_total)), act = yn(p.field_activation !== false), pha = yn(p.phone_approval !== false);
     const list = (devs.data ?? []) as ADev[];
     mount(box,
       card(t('devPolicy'), h('form', { onsubmit: async (e: Event) => {
         e.preventDefault();
-        await rpc('device_policy_save', { p: { one_web: web.value === 'true', one_field: fld.value === 'true', one_total: tot.value === 'true', field_activation: act.value === 'true' } });
+        await rpc('device_policy_save', { p: { one_web: web.value === 'true', one_field: fld.value === 'true', one_total: tot.value === 'true', field_activation: act.value === 'true', phone_approval: pha.value === 'true' } });
         toast(t('saved')); render();
       } },
-        h('div', { class: 'fg' }, field(t('oneWeb'), web), field(t('oneField'), fld), field(t('oneTotal'), tot), field(t('fieldActivation'), act)),
+        h('div', { class: 'fg' }, field(t('oneWeb'), web), field(t('oneField'), fld), field(t('oneTotal'), tot), field(t('fieldActivation'), act), field(t('phoneApproval'), pha, { help: t('phoneApprovalHelp') })),
         h('div', { class: 'mut sm' }, t('devPolicyHelp')),
         h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn p' }, t('save'))))),
       card(`${t('allDevices')} (${list.length})`, devTable(list, devs.error), { flush: true }));

@@ -261,6 +261,9 @@ function phoneApproveBlock(done: (ok: boolean) => void): HTMLElement | null {
   };
   const btn = h('button', { type: 'button', class: 'btn p', onclick: start }, t('approveOnPhone'));
   box.append(btn, h('div', { class: 'or' }, t('or')));
+  // Admin > Devices can turn this off; then only the code shows
+  box.hidden = true;
+  void sb.rpc('device_policy').then(({ data }) => { box.hidden = (data as { phone_approval?: boolean } | null)?.phone_approval === false; });
   return box;
 }
 

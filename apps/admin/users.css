@@ -16,3 +16,12 @@
 .ptabs button:hover{color:var(--ink)}
 .ptabs button.on{color:var(--ink);border-bottom-color:var(--acc);font-weight:500}
 @media (max-width:860px){.ptabs{margin-left:-16px;margin-right:-16px;padding-left:16px;padding-right:16px}}
+/* Roles & rights: same column widths in every section */
+.rtab{table-layout:fixed;width:100%}
+.rtab col.c-name{width:auto}
+.rtab col.c-type{width:120px}
+.rtab col.c-plat{width:200px}
+.rtab col.c-ppl{width:80px}
+.rtab col.c-act{width:150px}
+.rtab td{overflow-wrap:anywhere}
+@media (max-width:860px){.rtab col.c-type{width:96px}.rtab col.c-plat{width:140px}.rtab col.c-ppl{width:64px}.rtab col.c-act{width:130px}}

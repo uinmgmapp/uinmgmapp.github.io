@@ -22,7 +22,7 @@ const T = {
     delAsk: 'Delete this role?', copyOf: 'Copy of', tickAll: 'All', tickNone: 'None', tickDef: 'Default',
     notReady: 'This platform still uses its built-in roles. Its rights can be set here once it is switched over.',
     builtinOnly: 'A built-in role gives rights only in its own platform.', changed: 'Changed from default', back: '← All roles',
-    of: '{0} of {1}', rightsN: '{0} rights',
+    of: '{0} of {1}', rightsN: '{0} rights', rightsOne: '1 right',
   },
   th: {
     intro: 'กดที่บทบาทเพื่อดูและแก้ไขสิทธิ์ บทบาทในระบบคือบทบาทเดิมของแต่ละแพลตฟอร์ม สร้างบทบาทของคุณเองเพื่อให้สิทธิ์ผสมจากหลายแพลตฟอร์ม',
@@ -33,7 +33,7 @@ const T = {
     delAsk: 'ลบบทบาทนี้หรือไม่', copyOf: 'สำเนาของ', tickAll: 'ทั้งหมด', tickNone: 'ไม่มี', tickDef: 'ค่าเริ่มต้น',
     notReady: 'แพลตฟอร์มนี้ยังใช้บทบาทในระบบอยู่ จะกำหนดสิทธิ์ได้ที่นี่เมื่อเปลี่ยนมาใช้สิทธิ์แล้ว',
     builtinOnly: 'บทบาทในระบบให้สิทธิ์ได้เฉพาะแพลตฟอร์มของตัวเอง', changed: 'ต่างจากค่าเริ่มต้น', back: '← บทบาททั้งหมด',
-    of: '{0} จาก {1}', rightsN: '{0} สิทธิ์',
+    of: '{0} จาก {1}', rightsN: '{0} สิทธิ์', rightsOne: '1 สิทธิ์',
   },
 };
 const rx = (k: keyof typeof T.en, ...a: (string | number)[]) => T[lang][k].replace(/\{(\d)\}/g, (_, i) => String(a[+i]));
@@ -49,7 +49,7 @@ export function rolesTab(data: RoleData, again: () => void): Node[] {
   const sum = (r: Role) => {
     const ps = Object.entries(r.rights).filter(([p, ks]) => data.ready.includes(p) && ks.length);
     if (!ps.length) return h('span', { class: 'faint' }, r.builtin && !data.ready.includes(r.platform ?? '') ? '—' : rx('noRights'));
-    return h('div', null, ps.map(([p]) => pLabel(p)).join(', '), h('div', { class: 'xs mut' }, rx('rightsN', ps.reduce((a, [, ks]) => a + ks.length, 0))));
+    return h('div', null, ps.map(([p]) => pLabel(p)).join(', '), h('div', { class: 'xs mut' }, (() => { const n = ps.reduce((a, [, ks]) => a + ks.length, 0); return n === 1 ? rx('rightsOne') : rx('rightsN', n); })()));
   };
   const row = (r: Role | null) => h('tr', { class: r ? 'r' : '', onclick: r ? () => openRole(r, again) : undefined },
     h('td', { class: 'wrapcell' }, h('b', null, r ? roleName(r) : rx('admin')), h('div', { class: 'xs mut' }, r ? (r.description ?? '') : rx('adminDesc'))),
@@ -59,7 +59,9 @@ export function rolesTab(data: RoleData, again: () => void): Node[] {
     h('td', null, r ? h('span', { class: 'nowrap' },
       h('button', { class: 'btn sm', onclick: (e: Event) => { e.stopPropagation(); copyRole(r, again); } }, rx('copy')),
       !r.builtin ? h('button', { class: 'btn sm', onclick: async (e: Event) => { e.stopPropagation(); await delRole(r, again); } }, rx('del')) : null) : null));
-  const table = (rows: Node[]) => h('div', { class: 'tw' }, h('table', { class: 't' },
+  // every roles table shares the same column widths, so the columns line up from one section to the next
+  const table = (rows: Node[]) => h('div', { class: 'tw' }, h('table', { class: 't rtab' },
+    h('colgroup', null, h('col', { class: 'c-name' }), h('col', { class: 'c-type' }), h('col', { class: 'c-plat' }), h('col', { class: 'c-ppl' }), h('col', { class: 'c-act' })),
     h('thead', null, h('tr', null, h('th', null, rx('name')), h('th', null, rx('type')), h('th', null, rx('platforms')), h('th', { class: 'n' }, rx('people')), h('th', null, ''))),
     h('tbody', null, rows)));
   const own = data.roles.filter((r) => !r.builtin);

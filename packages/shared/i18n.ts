@@ -107,6 +107,13 @@ const en = {
   unlockFailed: 'That did not work. Try again.', relockMinutes: 'Ask again after this many minutes away', relockHelp: 'When someone comes back to the field app after it was closed or in the background this long, it asks for Face ID, a fingerprint or their password. 0 turns this off.',
   fieldSettings: 'Field app settings',
   fieldEvents: 'Field incidents and finished jobs', sentToday: 'sent in the last day',
+  tInspect: 'Equipment inspection', tItpm: 'IT asset PM', tPatrol: 'Patrol', tCount: 'Asset count', jobsToday: 'My jobs today', nothingToday: 'Nothing due today.',
+  tDue: 'due', tDone: 'done', tOpen: 'open', viewOnly: 'View only', allJobs: 'All open jobs', recentScans: 'Recent scans',
+  noTasks: 'No field tasks are set up for you yet. An admin can give you rights in Users Management > Roles & rights.',
+  cStart: 'Start a count', cGroup: 'Asset group', cTitle: 'Name of the count', cWhere: 'Where (leave empty for every site)', cScan: 'Scan an asset',
+  cMissing: 'Not found yet', cFound: 'Found', cExtra: 'Not on the list', cUnknown: 'Codes not in the register', cClose: 'Close the count',
+  cCloseConfirm: 'Close this count? Anything not found stays marked as missing.', cNone: 'No open counts.', cOffline: 'Connect to the internet to open this count the first time.',
+  cCounted: 'Counted', cNotList: 'Not on this count\'s list, noted', cUnknownCode: 'Code not in the register, noted', cOf: 'of', cClosed: 'Closed', cNoGroups: 'You are not set up to count any asset group. A group manager can add you in Assets.',
   aActive: 'In use', aOut: 'Out of service', aRetired: 'Retired', kind: 'Kind', allOpen: 'Open', recentClosed: 'Closed in the last 30 days',
 };
 type Dict = typeof en;
@@ -219,6 +226,13 @@ const th: Dict = {
   unlockFailed: 'ไม่สำเร็จ ลองอีกครั้ง', relockMinutes: 'ขอยืนยันอีกครั้งเมื่อไม่ได้ใช้งานกี่นาที', relockHelp: 'เมื่อกลับมาที่แอปภาคสนามหลังปิดหรือสลับไปแอปอื่นนานเท่านี้ แอปจะขอ Face ID ลายนิ้วมือ หรือรหัสผ่าน ใส่ 0 เพื่อปิด',
   fieldSettings: 'ตั้งค่าแอปภาคสนาม',
   fieldEvents: 'เหตุการณ์และงานที่เสร็จจากภาคสนาม', sentToday: 'ส่งแล้วในวันที่ผ่านมา',
+  tInspect: 'ตรวจอุปกรณ์', tItpm: 'บำรุงรักษาทรัพย์สินไอที', tPatrol: 'เดินตรวจ', tCount: 'ตรวจนับทรัพย์สิน', jobsToday: 'งานของฉันวันนี้', nothingToday: 'วันนี้ไม่มีงานถึงกำหนด',
+  tDue: 'ถึงกำหนด', tDone: 'เสร็จ', tOpen: 'เปิดอยู่', viewOnly: 'ดูอย่างเดียว', allJobs: 'งานที่เปิดอยู่ทั้งหมด', recentScans: 'การสแกนล่าสุด',
+  noTasks: 'ยังไม่มีงานภาคสนามสำหรับคุณ ผู้ดูแลระบบกำหนดสิทธิ์ได้ที่ จัดการผู้ใช้ > บทบาทและสิทธิ์',
+  cStart: 'เริ่มตรวจนับ', cGroup: 'กลุ่มทรัพย์สิน', cTitle: 'ชื่อการตรวจนับ', cWhere: 'สถานที่ (เว้นว่างเพื่อนับทุกสถานที่)', cScan: 'สแกนทรัพย์สิน',
+  cMissing: 'ยังไม่พบ', cFound: 'พบแล้ว', cExtra: 'ไม่อยู่ในรายการ', cUnknown: 'รหัสที่ไม่มีในทะเบียน', cClose: 'ปิดการตรวจนับ',
+  cCloseConfirm: 'ปิดการตรวจนับนี้? รายการที่ยังไม่พบจะถูกบันทึกว่าหายไป', cNone: 'ไม่มีการตรวจนับที่เปิดอยู่', cOffline: 'เชื่อมต่ออินเทอร์เน็ตเพื่อเปิดการตรวจนับนี้ครั้งแรก',
+  cCounted: 'นับแล้ว', cNotList: 'ไม่อยู่ในรายการตรวจนับนี้ บันทึกไว้แล้ว', cUnknownCode: 'รหัสไม่มีในทะเบียน บันทึกไว้แล้ว', cOf: 'จาก', cClosed: 'ปิดแล้ว', cNoGroups: 'คุณยังไม่ได้อยู่ในกลุ่มทรัพย์สินใดที่ตรวจนับได้ ผู้จัดการกลุ่มเพิ่มคุณได้ในระบบทรัพย์สิน',
   aActive: 'ใช้งาน', aOut: 'ใช้งานไม่ได้', aRetired: 'ปลดระวาง', kind: 'ประเภทงาน', allOpen: 'เปิดอยู่', recentClosed: 'ปิดใน 30 วันที่ผ่านมา',
 };
 

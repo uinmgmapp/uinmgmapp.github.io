@@ -21,7 +21,10 @@ import { alertBanners, teamList, boardView, startSheet, alertsCard, bt, type Bcp
 const TILE_LICENCE: Record<string, string> = { leave: 'hr', time: 'hr', profile: 'hr', supplies: 'facility', visitors: 'facility', assets: 'assets', training: 'training', itaccess: 'it', purchase: 'procurement', docs: 'documents', points: 'hr' };
 const lic = (k: string) => licensed(me!, TILE_LICENCE[k] ?? k);
 import { relock, canLock } from './lock';
-import { type Sub, type Ctx, downloadOps, todayExtras, reportExtras, workView, jobView, assetView, faultForm, incidentForm, logForm, teamExtras, assetCodeFrom, patrolView, patrolOn } from './ops';
+import { type Sub, type Ctx, downloadOps, todayExtras, reportExtras, jobView, assetView, faultForm, incidentForm, logForm, teamExtras, assetCodeFrom } from './ops';
+import { type TaskKey, myTasks, workHome, taskView, countView } from './tasks';
+/** Rights that make someone a supervisor in the field app (shows Team). */
+const SUP_RIGHTS = ['inspect.assign', 'itpm.assign', 'patrol.assign', 'count.assign', 'lead.incidents'];
 
 type Punch = { id: string; employee_id: string; employee_name?: string; kind: 'in' | 'out'; site_name?: string | null; method: string;
   distance_m: number | null; inside_fence: boolean; device_time: string; offline: boolean; voided: boolean; void_reason?: string | null;
@@ -40,9 +43,8 @@ const root = document.getElementById('app')!;
 const TOKEN_KEY = `sb-${new URL(CONFIG.supabaseUrl).hostname.split('.')[0]}-auth-token`;
 type View = 'home' | 'self' | 'work' | 'team' | 'more';
 let view: View = 'home';
-// Work is a set of small apps; which ones show depends on the person's role
-type WorkApp = 'jobs' | 'patrol' | 'report';
-let workApp: WorkApp = 'jobs';
+// Work shows the field tasks the person has rights to; with two or more, workApp is the one opened from its tile
+let workApp: TaskKey | null = null;
 // a screen opened on top of a tab: a job, an asset, or a report form
 let sub: Sub | null = location.hash.includes('asset=') ? { kind: 'asset', code: assetCodeFrom(location.hash) } : null;
 if (sub) { view = 'work'; history.replaceState(null, '', location.pathname); }
@@ -140,7 +142,7 @@ async function start() {
 
 // ---------- sync ----------
 const RPC: Record<string, string> = { punch: 'punch', leave: 'request_leave', fault: 'report_fault', start: 'start_work',
-  work: 'save_work', log: 'add_log', incident: 'report_incident', patrol: 'patrol_scan', stock: 'stock_request', checkin: 'trn_check_in', bcp: 'bcp_ack' };
+  work: 'save_work', log: 'add_log', incident: 'report_incident', patrol: 'patrol_scan', stock: 'stock_request', checkin: 'trn_check_in', bcp: 'bcp_ack', count: 'count_mark' };
 
 /** Sends one waiting action. Photos upload the file first, then record it. */
 async function send(item: OutboxItem): Promise<unknown> {
@@ -181,7 +183,7 @@ async function sync() {
   } finally {
     syncing = false;
     // don't redraw a form someone is filling in
-    if (!sub || sub.kind === 'job' || sub.kind === 'asset') { if (!document.querySelector('dialog[open]')) render(); }
+    if (!sub || sub.kind === 'job' || sub.kind === 'asset' || sub.kind === 'count') { if (!document.querySelector('dialog[open]')) render(); }
   }
 }
 
@@ -214,7 +216,7 @@ async function refresh() {
 /** What Self, Home's notices and More show: balance, assets held, handovers, team requests, profile. */
 async function refreshSelf(w: Whoami) {
   const id = w.employee!.id;
-  const isSup = ['lead.assign', 'lead.verify', 'lead.incidents'].some((r) => can(w, 'field', r)) || w.reports > 0;
+  const isSup = SUP_RIGHTS.some((r) => can(w, 'field', r)) || w.reports > 0;
   const [bal, as, ho, tl, emp, sup, shift] = await Promise.all([
     sb.rpc('leave_balance', { p_employee: null, p_year: null }),
     sb.from('assets').select('id, code, name, name_th, asset_type, group_name, serial_no').eq('assigned_to', id).neq('status', 'retired').order('code'),
@@ -274,7 +276,9 @@ function locate(): Promise<GeolocationPosition | null> {
 
 // ---------- views ----------
 // supervising rights (Admin > Users Management > Roles & rights), or people reporting to them
-const isSup = () => ['lead.assign', 'lead.verify', 'lead.incidents'].some((r) => can(me!, 'field', r)) || me!.reports > 0;
+const isSup = () => SUP_RIGHTS.some((r) => can(me!, 'field', r)) || me!.reports > 0;
+const tasks = () => myTasks(me!, (k) => licensed(me!, k));
+const workOn = () => tasks().length > 0 || (licensed(me!, 'facility') && can(me!, 'field', 'report'));
 
 /** My answer to an alert: queued, so it is kept with the phone's time even without signal. */
 async function bcpAnswer(ev: BcpEvent, answer: string, note: string | null) {
@@ -341,14 +345,14 @@ async function render() {
   const leadsNow = (bcp?.events ?? []).some((e) => e.team_open > 0);
   const banners = sub || bcpBoardId ? [] : [...approvalBanners((await cache.get<ApReq[]>('approvals')) ?? []), ...alertBanners(bcp ?? null, bcpHooks())];
   const body = bcpBoardId ? await bcpBoardPage() : sub ? (sub.kind === 'job' ? await jobView(c, sub.id) : sub.kind === 'asset' ? await assetView(c, sub.code)
-      : sub.kind === 'fault' ? await faultForm(c, sub.asset) : sub.kind === 'incident' ? await incidentForm(c, sub.asset) : await logForm(c))
+      : sub.kind === 'fault' ? await faultForm(c, sub.asset) : sub.kind === 'incident' ? await incidentForm(c, sub.asset) : sub.kind === 'count' ? await countView(c, sub.id) : await logForm(c))
     : view === 'home' ? await homeView() : view === 'self' ? await selfView() : view === 'work' ? await workTab(c) : view === 'team' ? await teamView() : await moreView();
   root.className = 'field';
   mount(root, topBar(), h('div', { class: 'fview' }, syncBar(), ...banners, body),
     h('nav', { class: 'tabs ios' },
       tabBtn('home', 'home', t('home'), failed),
       tabBtn('self', 'user', t('fSelf'), counts.handovers),
-      licensed(me!, 'facility') ? tabBtn('work', 'briefcase', t('work')) : null,
+      workOn() ? tabBtn('work', 'briefcase', t('work')) : null,
       (isSup() && licensed(me!, 'hr')) || leadsNow ? tabBtn('team', 'users', t('team'), counts.team) : null,
       tabBtn('more', 'gear', t('more'))));
 }
@@ -664,7 +668,7 @@ async function alertItems(close: () => void) {
   const go = (fn: () => void) => () => { close(); fn(); render(); };
   const rows: Node[] = [];
   if (failed) rows.push(h('li', null, h('div', { class: 'grow' }, `${t('failed')} (${failed})`), h('span', { class: 'pill red' }, t('fForYou'))));
-  if (due) rows.push(h('li', { class: 'r', onclick: go(() => { view = 'work'; workApp = 'jobs'; sub = null; }) },
+  if (due) rows.push(h('li', { class: 'r', onclick: go(() => { view = 'work'; workApp = null; sub = null; }) },
     h('div', { class: 'grow' }, `${t('jobsDue')} (${due})`), h('span', { class: 'pill amb' }, t('fForYou'))));
   if (counts.team) rows.push(h('li', { class: 'r', onclick: go(() => { view = 'team'; sub = null; }) },
     h('div', { class: 'grow' }, `${t('fTeamLeave')} (${counts.team})`), h('span', { class: 'pill amb' }, t('fForYou'))));
@@ -913,17 +917,15 @@ async function attendanceCard() {
   ]).flat()) : h('div', { class: 'empty' }, t('noPunch')), { flush: true });
 }
 
-// ---------- work: small apps that depend on the person's role ----------
+// ---------- work: the field tasks the person has rights to ----------
 async function workTab(c: Ctx) {
-  const hasPatrol = await patrolOn();
-  const fac = licensed(me!, 'facility');
-  const apps: [WorkApp, string][] = [...(fac ? [['jobs', t('fJobs')] as [WorkApp, string]] : []), ...(fac && hasPatrol ? [['patrol', t('fPatrol')] as [WorkApp, string]] : []),
-    ...(fac ? [['report', t('fReport')] as [WorkApp, string]] : [])];
-  if (!apps.length) return h('div', { class: 'empty' }, t('wNothing'));
-  if (!apps.some(([k]) => k === workApp)) workApp = apps[0][0];
-  const seg = h('div', { class: 'seg' }, apps.map(([k, l]) => h('button', { class: workApp === k ? 'on' : '', onclick: () => { workApp = k; render(); } }, l)));
-  const body = workApp === 'jobs' ? await workView(c) : workApp === 'patrol' ? await patrolView(c) : h('div', null, ...(await reportExtras(c)));
-  return h('div', null, seg, body);
+  const list = tasks();
+  const report = licensed(me!, 'facility') && can(me!, 'field', 'report') ? h('div', null, ...(await reportExtras(c))) : null;
+  if (!list.length) return report ?? h('div', { class: 'empty' }, t('noTasks'));
+  if (list.length === 1) return h('div', null, await taskView(c, list[0], null), report);
+  if (workApp && list.includes(workApp)) return taskView(c, workApp, () => { workApp = null; window.scrollTo(0, 0); render(); });
+  workApp = null;
+  return h('div', null, await workHome(c, list, (k) => { workApp = k; window.scrollTo(0, 0); render(); }), report);
 }
 
 async function addPasskey() {

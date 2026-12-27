@@ -2,7 +2,7 @@
 // assets found by QR code, fault and incident reports, and the daily log.
 // Everything a person sends goes through the same offline outbox as
 // check-ins, so it works without signal and is sent when the phone is back online.
-import { sb, errText, type Whoami } from '../../packages/shared/supabase';
+import { sb, errText, can, type Whoami } from '../../packages/shared/supabase';
 import { ensureMfa } from '../../packages/shared/auth';
 import { card } from '../../packages/shared/shell';
 import { scanQr } from '../../packages/shared/qrscan';
@@ -16,7 +16,7 @@ export type WO = { id: string; ref: string; kind: 'pm' | 'corrective' | 'inspect
   description: string | null; site_id: string | null; site_name: string | null; asset_id: string | null; asset_code: string | null;
   asset_name: string | null; checklist: ChecklistItem[]; due_on: string | null; assignee_id: string | null; assignee_name: string | null;
   created_by: string | null; results: Record<string, unknown>; findings: string | null; completed_by: string | null;
-  completed_at: string | null; verify_note: string | null; created_at: string };
+  completed_at: string | null; verify_note: string | null; created_at: string; team?: 'facility' | 'it' };
 export type Asset = { id: string; code: string; name: string; name_th: string | null; category: string; site_id: string | null;
   site_name: string | null; location: string | null; status: string };
 export type Site = { id: string; code: string; name: string; name_th: string | null };
@@ -25,7 +25,7 @@ type Incident = { id: string; ref: string; reported_by: string; reported_by_name
   category: string; severity: string; status: string; occurred_at: string; injuries: boolean; description: string | null };
 
 export type Sub = { kind: 'job'; id: string } | { kind: 'asset'; code: string } | { kind: 'fault'; asset?: Asset }
-  | { kind: 'incident'; asset?: Asset } | { kind: 'log' };
+  | { kind: 'incident'; asset?: Asset } | { kind: 'log' } | { kind: 'count'; id: string };
 
 export type Ctx = {
   me: Whoami;
@@ -46,19 +46,21 @@ const assetName = (a: Asset) => (lang === 'th' && a.name_th ? a.name_th : a.name
 const itemLabel = (i: ChecklistItem) => (lang === 'th' && i.label_th ? i.label_th : i.label);
 const prioKey = (p: string) => ({ low: 'pLow', normal: 'pNormal', high: 'pHigh', urgent: 'pUrgent' } as Record<string, Key>)[p] ?? 'pNormal';
 const woPill = (st: string) => h('span', { class: `pill ${st === 'done' ? 'blu' : st === 'in_progress' ? 'acc' : st === 'on_hold' ? 'amb' : st === 'closed' ? 'grn' : ''}` }, t(`wo_${st}` as Key));
-const back = (ctx: Ctx) => h('button', { class: 'btn sm ghost', onclick: () => ctx.go(null) }, '← ' + t('back'));
+export const back = (ctx: Ctx) => h('button', { class: 'btn sm ghost', onclick: () => ctx.go(null) }, '← ' + t('back'));
 const fl = (label: string, el: HTMLElement, full = true) => h('div', { class: full ? 'fl full' : 'fl' }, h('label', null, label), el);
 
 export async function downloadOps(me: Whoami) {
   const day = new Date(); day.setHours(0, 0, 0, 0);
-  const [w, a, l, pr, cp] = await Promise.all([
-    sb.from('work_orders').select('*').in('status', OPEN).order('due_on', { ascending: true, nullsFirst: false }).limit(300),
+  const [w, a, l, pr, cp, cn] = await Promise.all([
+    sb.from('work_orders').select('*').or(`status.in.(${OPEN.join(',')}),completed_at.gte.${day.toISOString()}`).order('due_on', { ascending: true, nullsFirst: false }).limit(500),
     sb.from('assets').select('id, code, name, name_th, category, site_id, site_name, location, status').neq('status', 'retired').order('code').limit(3000),
     sb.from('log_entries').select('id, employee_name, site_name, kind, body, device_time').gte('device_time', day.toISOString())
       .order('device_time', { ascending: false }).limit(100),
     sb.rpc('patrol_today'),
     sb.from('checkpoints').select('id, site_id, code, name, location').eq('active', true).limit(2000),
+    sb.from('asset_counts').select('*').or(`status.eq.open,closed_at.gte.${day.toISOString()}`).order('started_at', { ascending: false }).limit(100),
   ]);
+  if (!cn.error) await cache.set('counts', cn.data);
   if (!pr.error) await cache.set('patrol', pr.data);
   if (!cp.error) await cache.set('checkpoints', cp.data);
   if (!w.error) await cache.set('work', w.data);
@@ -67,7 +69,7 @@ export async function downloadOps(me: Whoami) {
   void me;
 }
 
-async function jobs(): Promise<WO[]> { return (await cache.get<WO[]>('work')) ?? []; }
+export async function jobs(): Promise<WO[]> { return (await cache.get<WO[]>('work')) ?? []; }
 async function assets(): Promise<Asset[]> { return (await cache.get<Asset[]>('assets')) ?? []; }
 async function sites(): Promise<Site[]> { return (await cache.get<Site[]>('sites')) ?? []; }
 
@@ -124,7 +126,7 @@ function photoPicker() {
 }
 
 /** Photos already sent for a record, shown when online. */
-function sentPhotos(entity: string, id: string) {
+export function sentPhotos(entity: string, id: string) {
   const box = h('div', { class: 'thumbs' });
   if (navigator.onLine) {
     sb.from('photos').select('path').eq('entity', entity).eq('entity_id', id).then(async ({ data }) => {
@@ -160,7 +162,7 @@ export async function reportExtras(ctx: Ctx) {
   ];
 }
 
-function jobLine(ctx: Ctx, j: WO) {
+export function jobLine(ctx: Ctx, j: WO) {
   const late = j.due_on && j.due_on < todayIso() && j.status !== 'done';
   const waiting = ctx.pending.some((p) => (p.kind === 'work' || p.kind === 'start') && p.args.p_id === j.id && !p.error);
   return h('li', { class: 'r', onclick: () => ctx.go({ kind: 'job', id: j.id }) },
@@ -189,7 +191,7 @@ export async function workView(ctx: Ctx) {
 }
 
 /** Reads an asset QR code with the camera (works on iPhone and Android). */
-async function scan(ctx: Ctx) {
+export async function scan(ctx: Ctx) {
   let raw: string | null;
   try { raw = await scanQr(t('close')); } catch (e) { toast(cameraErr(e), 'err'); return; }
   if (!raw) return;
@@ -221,23 +223,34 @@ async function patrolScan(ctx: Ctx, code: string) {
   ctx.render();
 }
 
-export async function patrolView(ctx: Ctx) {
+export async function patrolView(ctx: Ctx, r = { do: true, all: false }) {
   const mySites = new Set(((await cache.get<Site[]>('sites')) ?? []).map((s) => s.id));
   const all = (await cache.get<Round[]>('patrol')) ?? [];
-  const rounds = mySites.size && all.some((r) => mySites.has(r.site_id)) ? all.filter((r) => mySites.has(r.site_id)) : all;
+  const rounds = !r.all && mySites.size && all.some((x) => mySites.has(x.site_id)) ? all.filter((x) => mySites.has(x.site_id)) : all;
   const today = new Date().toDateString();
   const mine = ((await cache.get<{ code: string; at: string }[]>('patrol_mine')) ?? []).filter((m) => new Date(m.at).toDateString() === today);
   const waiting = ctx.pending.filter((p) => p.kind === 'patrol');
   const cls = (s: Round['state']) => (s === 'done' ? 'grn' : s === 'missed' ? 'red' : s === 'now' ? 'amb' : '');
   const lbl = (s: Round['state']) => t(({ done: 'rDone', missed: 'rMissed', now: 'rNow', later: 'rLater' } as const)[s]);
   return h('div', null,
-    card(null, [h('div', { class: 'row' }, h('button', { class: 'btn p', onclick: () => scan(ctx) }, '▣ ' + t('scanCheckpoint'))), h('div', { class: 'mut sm' }, t('cpHelp'))]),
-    card(t('fRounds'), rounds.length ? h('ul', { class: 'list' }, rounds.map((r) => h('li', null,
-      h('div', { class: 'grow' }, h('div', null, h('b', null, r.round_at), ` · ${r.route_name}`), h('div', { class: 'xs mut' }, `${r.site_code} · ${r.scanned}/${r.total}`)),
-      h('span', { class: `pill ${cls(r.state)}` }, lbl(r.state))))) : h('div', { class: 'empty' }, t('noRoundsToday')), { flush: true }),
+    r.do ? card(null, [h('div', { class: 'row' }, h('button', { class: 'btn p', onclick: () => scan(ctx) }, '▣ ' + t('scanCheckpoint'))), h('div', { class: 'mut sm' }, t('cpHelp'))]) : null,
+    card(t('fRounds'), rounds.length ? h('ul', { class: 'list' }, rounds.map((x) => h('li', null,
+      h('div', { class: 'grow' }, h('div', null, h('b', null, x.round_at), ` · ${x.route_name}`), h('div', { class: 'xs mut' }, `${x.site_code} · ${x.scanned}/${x.total}`)),
+      h('span', { class: `pill ${cls(x.state)}` }, lbl(x.state))))) : h('div', { class: 'empty' }, t('noRoundsToday')), { flush: true }),
     mine.length ? card(t('cpMine'), h('ul', { class: 'list' }, mine.map((m) => h('li', null,
       h('div', { class: 'grow' }, h('span', { class: 'ref' }, m.code)),
-      h('span', { class: 'xs mut' }, time(m.at), waiting.some((w) => w.args.p_code === m.code && w.args.p_device_time === m.at) ? ' · ' + t('waitingSend') : '')))), { flush: true }) : null);
+      h('span', { class: 'xs mut' }, time(m.at), waiting.some((w) => w.args.p_code === m.code && w.args.p_device_time === m.at) ? ' · ' + t('waitingSend') : '')))), { flush: true }) : null,
+    r.all ? await recentScans() : null);
+}
+
+/** For people who assign or view patrols: the latest scans at every site (needs signal). */
+async function recentScans() {
+  if (!navigator.onLine) return null;
+  const { data } = await sb.from('patrol_scans').select('id, checkpoint_code, checkpoint_name, employee_name, scanned_at').order('scanned_at', { ascending: false }).limit(30);
+  const list = (data ?? []) as { id: string; checkpoint_code: string; checkpoint_name: string; employee_name: string | null; scanned_at: string }[];
+  return card(t('recentScans'), list.length ? h('ul', { class: 'list' }, list.map((x) => h('li', null,
+    h('div', { class: 'grow' }, h('div', null, h('span', { class: 'ref' }, x.checkpoint_code), ' ', x.checkpoint_name), h('div', { class: 'xs mut' }, x.employee_name ?? '')),
+    h('span', { class: 'xs mut' }, fmtDateTime(x.scanned_at, lang))))) : h('div', { class: 'empty' }, t('nothing')), { flush: true });
 }
 
 const cameraErr = (e: unknown) => {
@@ -278,7 +291,8 @@ export async function jobView(ctx: Ctx, id: string) {
   const j = (await jobs()).find((x) => x.id === id);
   if (!j) return h('div', null, back(ctx), h('div', { class: 'empty' }, t('nothing')));
   const meId = ctx.me.employee!.id;
-  const mineToDo = (j.assignee_id === meId || !j.assignee_id) && ['open', 'in_progress', 'on_hold'].includes(j.status);
+  const canDo = can(ctx.me, 'field', j.team === 'it' ? 'itpm.do' : 'inspect.do');
+  const mineToDo = canDo && (j.assignee_id === meId || !j.assignee_id) && ['open', 'in_progress', 'on_hold'].includes(j.status);
   const started = j.assignee_id === meId && j.status !== 'open';
   const answers: Record<string, unknown> = { ...(j.results ?? {}) };
 
@@ -416,48 +430,23 @@ export async function logForm(ctx: Ctx) {
     h('button', { class: 'btn p lg', type: 'submit' }, t('send')))));
 }
 
-// ---------- Team: jobs to check and open incidents ----------
+// ---------- Team: open incidents (jobs to check and assigning live in Work, per task) ----------
 export async function teamExtras(ctx: Ctx) {
   const meId = ctx.me.employee!.id;
-  const [w, i, people] = await Promise.all([
-    sb.from('work_orders').select('*').in('status', ['done', 'open']).order('completed_at', { ascending: true }).limit(100),
-    sb.from('incidents').select('*').neq('status', 'closed').neq('reported_by', meId).order('occurred_at', { ascending: false }).limit(50),
-    sb.from('employees').select('id, full_name').eq('status', 'active'),
-  ]);
-  if (w.error || i.error) return [h('div', { class: 'banner bad' }, errText(w.error || i.error))];
-  const toCheck = (w.data as WO[]).filter((j) => j.status === 'done' && j.completed_by !== meId);
-  const unassigned = (w.data as WO[]).filter((j) => j.status === 'open' && !j.assignee_id);
+  if (!can(ctx.me, 'field', 'lead.incidents')) return [];
+  const i = await sb.from('incidents').select('*').neq('status', 'closed').neq('reported_by', meId).order('occurred_at', { ascending: false }).limit(50);
+  if (i.error) return [h('div', { class: 'banner bad' }, errText(i.error))];
   const incidents = i.data as Incident[];
-  const team = (people.data ?? []) as { id: string; full_name: string }[];
   const mfa = () => ensureMfa(ctx.root, () => ctx.render());
   const run = async (fn: string, args: Record<string, unknown>) => {
     const { error } = await sb.rpc(fn, args);
     if (error) toast(errText(error), 'err'); else toast(t('saved'));
     ctx.render();
   };
-  const failedCount = (j: WO) => (j.checklist ?? []).filter((it) => it.kind === 'check' && j.results?.[it.key] === false).length;
   const sevPill = (s: string) => h('span', { class: `pill ${s === 'critical' || s === 'high' ? 'red' : s === 'medium' ? 'amb' : ''}` },
     t(({ low: 'sevLow', medium: 'sevMedium', high: 'sevHigh', critical: 'sevCritical' } as Record<string, Key>)[s] ?? 'sevLow'));
 
   return [
-    card(`${t('toCheck')} (${toCheck.length})`, !toCheck.length ? h('div', { class: 'empty' }, t('nothing')) : h('ul', { class: 'list' }, toCheck.map((j) => h('li', null,
-      h('div', { class: 'grow' },
-        h('div', null, h('span', { class: 'ref' }, j.ref), ' ', h('span', { class: 'b' }, j.title)),
-        h('div', { class: 'xs mut' }, [j.assignee_name, j.completed_at ? fmtDateTime(j.completed_at, lang) : '',
-          failedCount(j) ? `${failedCount(j)} × ${t('notOk')}` : ''].filter(Boolean).join(' · ')),
-        j.findings ? h('div', { class: 'xs' }, j.findings) : null, sentPhotos('work_order', j.id)),
-      h('div', { class: 'row' },
-        h('button', { class: 'btn p sm', onclick: async () => { if (await mfa()) await run('verify_work', { p_id: j.id, p_ok: true, p_note: null }); } }, t('checkOk')),
-        h('button', { class: 'btn sm d', onclick: async () => {
-          const why = prompt(t('redoWhat')); if (!why) return;
-          if (await mfa()) await run('verify_work', { p_id: j.id, p_ok: false, p_note: why });
-        } }, t('sendBack')))))), { flush: true }),
-    unassigned.length ? card(`${t('unassigned')} (${unassigned.length})`, h('ul', { class: 'list' }, unassigned.map((j) => {
-      const sel = h('select', { onchange: () => sel.value && run('assign_work', { p_id: j.id, p_employee: sel.value }) },
-        opt('', t('assign')), team.map((p) => opt(p.id, p.full_name)));
-      return h('li', null, h('div', { class: 'grow' }, h('div', null, h('span', { class: 'ref' }, j.ref), ' ', j.title),
-        h('div', { class: 'xs mut' }, [j.site_name, j.due_on ? `${t('dueOn')} ${fmtDate(j.due_on, lang)}` : ''].filter(Boolean).join(' · '))), sel);
-    })), { flush: true }) : null,
     card(`${t('openIncidents')} (${incidents.length})`, !incidents.length ? h('div', { class: 'empty' }, t('nothing')) : h('ul', { class: 'list' }, incidents.map((x) => h('li', null,
       h('div', { class: 'grow' },
         h('div', null, h('span', { class: 'ref' }, x.ref), ' ', h('span', { class: 'b' }, x.title), ' ', sevPill(x.severity)),

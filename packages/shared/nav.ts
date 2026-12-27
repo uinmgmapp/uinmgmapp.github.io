@@ -59,10 +59,10 @@ export function selfApps(me: Whoami, base: string): AppTile[] {
   const x = (key: string, label: string, sub: string, href: string, icon: string, abbr: string): AppTile => ({ key, label: t(label as never), sub: t(sub as never), href: base + href, icon, abbr });
   return [
     x('profile', 'saProfile', 'saProfileSub', 'employee/#details', 'user', 'MP'),
+    x('myassets', 'saAssets', 'saAssetsSub', 'employee/#myassets', 'box', 'MA'),
     x('leave', 'saLeave', 'saLeaveSub', 'employee/#leave', 'calendar', 'LV'),
     x('time', 'saTime', 'saTimeSub', 'employee/#attendance', 'clock', 'TA'),
     x('supplies', 'saSupplies', 'saSuppliesSub', 'employee/#supplies', 'bag', 'SU'),
-    x('myassets', 'saAssets', 'saAssetsSub', 'employee/#myassets', 'box', 'MA'),
     x('mytraining', 'saTraining', 'saTrainingSub', 'employee/#mytraining', 'book', 'TR'),
     x('itaccess', 'saIt', 'saItSub', 'employee/#itaccess', 'key', 'IT'),
     x('visitors', 'saVisitors', 'saVisitorsSub', 'employee/#visitors', 'idcard', 'VI'),

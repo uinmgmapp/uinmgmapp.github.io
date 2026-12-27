@@ -754,10 +754,10 @@ async function selfView() {
   return h('div', { class: 'stiles' },
     // Same set and order as the portal's Self Apps (packages/shared/nav.ts selfApps); My phone stays on the portal.
     tile('profile', 'user', t('saProfile'), ''),
+    tile('assets', 'box', t('fAssetsTile'), mine.length ? String(mine.length) : t('fNoneYet'), counts.handovers),
     tile('leave', 'calendar', t('fLeaveTile'), main ? `${main.remaining} ${t('fDaysLeft')}` : '', leaveWait),
     tile('time', 'clock', t('fTimeTile'), ''),
     tile('supplies', 'bag', t('fSupplies'), myReqWait ? `${myReqWait} ${t('waiting')}` : '', pending.filter((p) => p.kind === 'stock').length),
-    tile('assets', 'box', t('fAssetsTile'), mine.length ? String(mine.length) : t('fNoneYet'), counts.handovers),
     tile('training', 'book', t('fTraining'), trnOpen.length ? `${trnOpen.length} ${t('fTrnToDo')}` : t('fTrnNone'), trnLate),
     tile('itaccess', 'key', t('saIt'), ''),
     tile('visitors', 'idcard', t('saVisitors'), ''),

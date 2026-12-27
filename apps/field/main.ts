@@ -753,9 +753,9 @@ async function selfView() {
       h('span', { class: 'stl' }, label), sub ? h('span', { class: 'sts' }, sub) : null);
   return h('div', { class: 'stiles' },
     // Same set and order as the portal's Self Apps (packages/shared/nav.ts selfApps); My phone stays on the portal.
+    tile('profile', 'user', t('saProfile'), ''),
     tile('leave', 'calendar', t('fLeaveTile'), main ? `${main.remaining} ${t('fDaysLeft')}` : '', leaveWait),
     tile('time', 'clock', t('fTimeTile'), ''),
-    tile('profile', 'user', t('saProfile'), ''),
     tile('supplies', 'bag', t('fSupplies'), myReqWait ? `${myReqWait} ${t('waiting')}` : '', pending.filter((p) => p.kind === 'stock').length),
     tile('assets', 'box', t('fAssetsTile'), mine.length ? String(mine.length) : t('fNoneYet'), counts.handovers),
     tile('training', 'book', t('fTraining'), trnOpen.length ? `${trnOpen.length} ${t('fTrnToDo')}` : t('fTrnNone'), trnLate),
@@ -927,9 +927,6 @@ async function passkeysCard() {
 }
 
 async function moreView() {
-  const p = await cache.get<Profile>('profile');
-  const e = me!.employee!;
-  const row = (l: string, v: unknown) => (v ? h('div', { class: 'fl' }, h('label', null, l), h('div', null, String(v))) : null);
   const lvl = navigator.onLine ? await aal() : null;
   const bcp = await cache.get<BcpMe>('bcp');
   const theme = localStorage.getItem('egrc-theme') ?? '';
@@ -939,16 +936,6 @@ async function moreView() {
     render();
   };
   return h('div', null,
-    card(t('yourDetails'), [
-      h('div', { class: 'prof' }, h('div', { class: 'av' }, (p?.full_name ?? e.full_name).split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase()),
-        h('div', null, h('div', { class: 'b' }, p?.full_name ?? e.full_name, p?.nickname ? ` (${p.nickname})` : ''), h('div', { class: 'mut sm' }, p?.position ?? e.position ?? ''))),
-      h('div', { class: 'fg' },
-        row(t('name') + ' (TH)', p?.full_name_th), row(t('email'), p?.email ?? e.email), row(t('phone'), p?.phone), row(t('empNo'), p?.employee_no ?? e.employee_no),
-        row(t('unitL'), p?.unit), row(t('fSupervisor'), p?.supervisor), row(t('fHomeSite'), p?.site), row(t('fJoined'), p?.joined_on ? fmtDate(p.joined_on, lang) : null)),
-      h('div', { class: 'fl full' }, h('label', null, t('access')),
-        h('div', { class: 'row' }, Object.entries(me!.access).map(([k, r]) => h('span', { class: 'pill acc' }, `${k} · ${r}`)))),
-      h('div', { class: 'xs mut' }, t('fChangeInPortal')),
-    ]),
     navigator.onLine ? card(t('signInSec'), [
       h('div', { class: 'row' }, lvl?.current === 'aal2' ? h('span', { class: 'pill grn' }, t('mfaOn')) : h('span', { class: 'pill' }, t('fMfaOff'))),
     ]) : null,

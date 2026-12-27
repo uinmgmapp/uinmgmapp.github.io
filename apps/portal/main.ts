@@ -221,14 +221,7 @@ async function teamPage(me: Whoami, w: Work): Promise<Node[]> {
 async function needsStepUp() { const l = await aal(); return l.next === 'aal2' && l.current !== 'aal2'; }
 
 async function profileView(me: Whoami) {
-  const e = me.employee!;
   const lvl = await aal();
-  const row = (l: string, v: unknown) => (v ? h('div', { class: 'fl' }, h('label', null, l), h('div', null, String(v))) : null);
-  let unit = '';
-  if ((e as { unit_id?: string | null }).unit_id) {
-    const { data } = await sb.from('units').select('name').eq('id', (e as { unit_id?: string }).unit_id!).maybeSingle();
-    unit = (data as { name?: string } | null)?.name ?? '';
-  }
   const theme = localStorage.getItem('egrc-theme') ?? '';
   const setTheme = (v: string) => {
     if (v) { localStorage.setItem('egrc-theme', v); document.documentElement.dataset.theme = v; }
@@ -236,11 +229,6 @@ async function profileView(me: Whoami) {
     render(me);
   };
   return [
-    card(t('yourDetails'), h('div', { class: 'fg' },
-      row(t('name'), e.full_name + (e.full_name_th ? ` (${e.full_name_th})` : '')), row(t('email'), e.email),
-      row(t('positionL'), e.position), row(t('unitL'), unit), row(t('empNo'), e.employee_no),
-      h('div', { class: 'fl full' }, h('label', null, t('access')),
-        h('div', { class: 'row' }, Object.entries(me.access).map(([p, r]) => h('span', { class: 'pill acc' }, `${p} · ${r}`)))))),
     card(t('signInSec'), [
       h('div', { class: 'row' }, lvl.current === 'aal2' ? h('span', { class: 'pill grn' }, t('mfaOn'))
         : h('button', { class: 'btn sm', onclick: async () => { if (await ensureMfa(root, () => render(me))) render(await whoami()); } }, t('mfaSetup'))),

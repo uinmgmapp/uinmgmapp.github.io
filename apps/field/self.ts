@@ -3,7 +3,7 @@
 import { sb, errText, type Whoami } from '../../packages/shared/supabase';
 import { card, field, sheet } from '../../packages/shared/shell';
 import { h, toast, fmtDate, fmtDateTime } from '../../packages/shared/ui';
-import { lang } from '../../packages/shared/i18n';
+import { lang, t } from '../../packages/shared/i18n';
 import { loadLesson, lessonPlayer, stopPlayers, type Lesson } from './lesson';
 import './learn.css';
 
@@ -106,7 +106,10 @@ export async function profileApp(me: Whoami, again: () => void): Promise<Node[]>
     card(s('details'), [h('div', { class: 'fg' },
       row(s('name'), emp.full_name, 'full_name'), row(s('nameTh'), emp.full_name_th, 'full_name_th'), row(s('nickname'), emp.nickname, 'nickname'), row(s('phone'), emp.phone, 'phone'),
       row(s('email'), emp.email), row(s('empNo'), emp.employee_no), row(s('unit'), un?.[0]?.name), row(s('position'), emp.position), row(s('supervisor'), sup), row(s('site'), st?.[0]?.name),
-      row(s('joined'), d(emp.joined_on))), h('div', { class: 'mut sm' }, s('changeHelp'))]),
+      row(s('joined'), d(emp.joined_on)),
+      h('div', { class: 'fl full' }, h('label', null, t('access')),
+        h('div', { class: 'row' }, Object.entries(me.access).map(([k, r]) => h('span', { class: 'pill acc' }, `${k} · ${r}`))))),
+      h('div', { class: 'mut sm' }, s('changeHelp'))]),
     creqs.length ? card(s('myRequests'), h('ul', { class: 'list' }, creqs.map((r) => h('li', null,
       h('div', { class: 'grow' }, h('div', null, `${sx('f_' + r.field)}: ${r.new_value || '—'}`), h('div', { class: 'xs mut' }, [fmtDateTime(r.created_at, lang), r.note].filter(Boolean).join(' · '))),
       pill(sx('st_' + r.status), r.status === 'approved' ? 'grn' : r.status === 'pending' ? 'amb' : r.status === 'rejected' ? 'red' : '')))), { flush: true }) : null,

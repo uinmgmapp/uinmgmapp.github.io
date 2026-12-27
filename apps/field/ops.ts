@@ -60,7 +60,7 @@ export async function downloadOps(me: Whoami) {
     sb.from('checkpoints').select('id, site_id, code, name, location').eq('active', true).limit(2000),
     sb.from('asset_counts').select('*').or(`status.eq.open,closed_at.gte.${day.toISOString()}`).order('started_at', { ascending: false }).limit(100),
   ]);
-  if (!cn.error) await cache.set('counts', cn.data);
+  if (!cn.error) await cache.set('asset_counts', cn.data);
   if (!pr.error) await cache.set('patrol', pr.data);
   if (!cp.error) await cache.set('checkpoints', cp.data);
   if (!w.error) await cache.set('work', w.data);

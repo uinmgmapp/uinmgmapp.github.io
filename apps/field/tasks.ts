@@ -41,11 +41,13 @@ const live = (j: WO) => ['open', 'in_progress', 'on_hold'].includes(j.status);
 const teamOf = (j: WO) => j.team ?? 'facility';
 
 async function rounds(ctx: Ctx, all: boolean) {
-  const mySites = new Set(((await cache.get<Site[]>('sites')) ?? []).map((s) => s.id));
-  const list = (await cache.get<Round[]>('patrol')) ?? [];
-  return all || !mySites.size ? list : list.filter((r) => mySites.has(r.site_id));
+  const mySites = new Set((await list<Site>('sites')).map((s) => s.id));
+  const rows = await list<Round>('patrol');
+  return all || !mySites.size ? rows : rows.filter((r) => mySites.has(r.site_id));
 }
-async function counts() { return (await cache.get<Count[]>('counts')) ?? []; }
+/** Reads a list from the phone's cache; anything that is not a list counts as empty, so one bad entry never stops the page. */
+async function list<T>(key: string): Promise<T[]> { const v = await cache.get<T[]>(key); return Array.isArray(v) ? v : []; }
+async function counts() { return list<Count>('asset_counts'); }
 
 /** The jobs of one task that this person looks after: their own, plus everything for those who assign or view. */
 async function taskJobs(ctx: Ctx, k: 'inspect' | 'itpm', r: Rights) {
@@ -211,7 +213,7 @@ async function startCount(ctx: Ctx) {
       close();
       const id = (res.data as { id: string }).id;
       const fresh = await sb.from('asset_counts').select('*').eq('id', id).maybeSingle();
-      if (fresh.data) await cache.set('counts', [fresh.data, ...(await counts())]);
+      if (fresh.data) await cache.set('asset_counts', [fresh.data, ...(await counts())]);
       ctx.go({ kind: 'count', id });
     });
 }
@@ -253,7 +255,7 @@ export async function countView(ctx: Ctx, id: string) {
     if (!(await ensureMfa(ctx.root, () => ctx.render()))) return;
     const { error } = await sb.rpc('count_close', { p_count: id, p_note: null });
     if (error) { toast(errText(error), 'err'); return; }
-    await cache.set('counts', (await counts()).map((c) => (c.id === id ? { ...c, status: 'closed', closed_at: new Date().toISOString() } : c)));
+    await cache.set('asset_counts', (await counts()).map((c) => (c.id === id ? { ...c, status: 'closed', closed_at: new Date().toISOString() } : c)));
     toast(t('saved'));
     ctx.go(null);
   };

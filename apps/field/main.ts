@@ -919,6 +919,13 @@ async function attendanceCard() {
 
 // ---------- work: the field tasks the person has rights to ----------
 async function workTab(c: Ctx) {
+  try { return await workPage(c); } catch (e) {
+    console.error(e);
+    return h('div', { class: 'banner bad' }, errText(e));
+  }
+}
+
+async function workPage(c: Ctx) {
   const list = tasks();
   const report = licensed(me!, 'facility') && can(me!, 'field', 'report') ? h('div', null, ...(await reportExtras(c))) : null;
   if (!list.length) return report ?? h('div', { class: 'empty' }, t('noTasks'));

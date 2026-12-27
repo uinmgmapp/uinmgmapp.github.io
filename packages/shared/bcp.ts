@@ -29,7 +29,7 @@ const EN = {
   leader: 'Leader', sentPush: 'Phone notification sent', noPush: 'No phone notification (alerts off)',
   sFire: 'Fire', sFlood: 'Flood', sPower: 'Power cut', sIt: 'IT outage', sSecurity: 'Security threat', sHealth: 'Health emergency', sWeather: 'Severe weather', sOther: 'Other',
   phoneAlerts: 'Emergency alerts on this phone', alertsOnHere: 'Alerts are on for this phone.', alertsOffHere: 'Alerts are off for this phone. Turn them on so you hear about an emergency even when the app is closed.',
-  alertsSwitch: 'Emergency alerts', turnOn: 'Turn on alerts', turnOff: 'Turn off on this phone', test: 'Send me a test', testSent: 'Test sent. It should arrive in a few seconds.',
+  change: 'Change', alertsSwitch: 'Emergency alerts', turnOn: 'Turn on alerts', turnOff: 'Turn off on this phone', test: 'Send me a test', testSent: 'Test sent. It should arrive in a few seconds.',
   iphoneFirst: 'On iPhone, add the field app to your Home Screen first: tap Share, then Add to Home Screen. Open it from the Home Screen icon and turn alerts on there.',
   blocked: 'Notifications are blocked for this app in the phone settings. Allow them there, then try again.',
   noSupport: 'This browser cannot get notifications. Use Safari on iPhone (from the Home Screen) or Chrome on Android.',
@@ -57,7 +57,7 @@ const TH: typeof EN = {
   leader: 'หัวหน้า', sentPush: 'ส่งแจ้งเตือนแล้ว', noPush: 'ไม่ได้ส่งแจ้งเตือน (ปิดอยู่)',
   sFire: 'ไฟไหม้', sFlood: 'น้ำท่วม', sPower: 'ไฟฟ้าดับ', sIt: 'ระบบไอทีขัดข้อง', sSecurity: 'ภัยคุกคามความปลอดภัย', sHealth: 'เหตุฉุกเฉินด้านสุขภาพ', sWeather: 'สภาพอากาศรุนแรง', sOther: 'อื่น ๆ',
   phoneAlerts: 'การแจ้งเหตุฉุกเฉินบนโทรศัพท์นี้', alertsOnHere: 'เปิดการแจ้งเตือนบนโทรศัพท์นี้แล้ว', alertsOffHere: 'ยังไม่ได้เปิดการแจ้งเตือนบนโทรศัพท์นี้ เปิดไว้เพื่อให้รู้เมื่อเกิดเหตุฉุกเฉินแม้ปิดแอปอยู่',
-  alertsSwitch: 'แจ้งเตือนเหตุฉุกเฉิน', turnOn: 'เปิดการแจ้งเตือน', turnOff: 'ปิดบนโทรศัพท์นี้', test: 'ส่งทดสอบถึงฉัน', testSent: 'ส่งทดสอบแล้ว ควรได้รับภายในไม่กี่วินาที',
+  change: 'เปลี่ยน', alertsSwitch: 'แจ้งเตือนเหตุฉุกเฉิน', turnOn: 'เปิดการแจ้งเตือน', turnOff: 'ปิดบนโทรศัพท์นี้', test: 'ส่งทดสอบถึงฉัน', testSent: 'ส่งทดสอบแล้ว ควรได้รับภายในไม่กี่วินาที',
   iphoneFirst: 'บน iPhone ให้เพิ่มแอปภาคสนามไปที่หน้าจอโฮมก่อน: แตะแชร์ แล้วเลือกเพิ่มไปยังหน้าจอโฮม เปิดแอปจากไอคอนนั้นแล้วเปิดการแจ้งเตือน',
   blocked: 'การแจ้งเตือนของแอปนี้ถูกปิดในการตั้งค่าโทรศัพท์ อนุญาตที่นั่นก่อนแล้วลองอีกครั้ง',
   noSupport: 'เบราว์เซอร์นี้รับการแจ้งเตือนไม่ได้ ใช้ Safari บน iPhone (เปิดจากหน้าจอโฮม) หรือ Chrome บน Android',
@@ -314,17 +314,25 @@ export async function alertsCard(m: BcpMe | null, redraw: () => void): Promise<H
   return card(bt('phoneAlerts'), h('div', { class: 'swlist' }, ...body, msg));
 }
 
-/** Personal mobile for emergencies, shown in My profile under Phone. */
+/** Personal mobile for emergencies, shown in My profile under Phone. Looks like the other profile fields
+ *  (value, then Change), but the person changes it straight away: it is theirs and needs no HR approval. */
 export function emergencyMobileField(): HTMLElement {
-  const mob = h('input', { type: 'tel', inputmode: 'tel', autocomplete: 'tel', maxlength: 20 }) as HTMLInputElement;
-  void sb.rpc('bcp_me').then(({ data }) => { const v = (data as { mobile?: string | null } | null)?.mobile; if (v) mob.value = v; });
-  const save = async () => {
-    const { error } = await sb.rpc('bcp_contact_save', { p_mobile: mob.value });
-    if (error) toast(errText(error), 'err'); else toast(bt('saved'));
+  const val = h('span', { class: 'grow' }, '—');
+  let cur = '';
+  const show = () => { val.textContent = cur || '—'; };
+  void sb.rpc('bcp_me').then(({ data }) => { cur = (data as { mobile?: string | null } | null)?.mobile ?? ''; show(); });
+  const change = () => {
+    const mob = h('input', { type: 'tel', inputmode: 'tel', autocomplete: 'tel', maxlength: 20, value: cur }) as HTMLInputElement;
+    const { close } = sheet(bt('myMobile'), [field(bt('myMobile'), mob, { full: true, help: bt('myMobileHelp') })],
+      [h('button', { type: 'submit', class: 'btn p' }, bt('save'))], async () => {
+        const { error } = await sb.rpc('bcp_contact_save', { p_mobile: mob.value });
+        if (error) { toast(errText(error), 'err'); return; }
+        cur = mob.value.trim(); show(); toast(bt('saved')); close();
+      });
+    mob.focus();
   };
-  return h('div', { class: 'fl full' }, h('label', null, bt('myMobile')),
-    h('div', { class: 'row' }, h('span', { class: 'grow' }, mob), h('button', { class: 'btn sm', type: 'button', onclick: save }, bt('save'))),
-    h('div', { class: 'help' }, bt('myMobileHelp')));
+  return h('div', { class: 'fl' }, h('label', null, bt('myMobile')),
+    h('div', { class: 'row' }, val, h('button', { type: 'button', class: 'btn sm ghost', onclick: change }, bt('change'))));
 }
 
 /** Past alerts and drills, for HR and coordinators. */

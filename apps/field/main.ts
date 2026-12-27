@@ -40,6 +40,22 @@ type Profile = { employee_no: string | null; full_name: string; full_name_th: st
 type Dev = { session_id: string; kind: string; label: string | null; signed_in: string; last_seen: string; this_device: boolean };
 
 const root = document.getElementById('app')!;
+// If the app is still on its loading screen after 12 seconds, offer a way out: try again, or drop this
+// phone's saved copy of the app (not the waiting outbox or the sign-in) and load a fresh one.
+setTimeout(() => {
+  if (!root.querySelector('.boot')) return;
+  const fresh = async () => {
+    try {
+      const regs = (await navigator.serviceWorker?.getRegistrations?.()) ?? [];
+      await Promise.all(regs.map((r) => r.unregister()));
+      const keys = 'caches' in window ? await caches.keys() : [];
+      await Promise.all(keys.filter((k) => k.startsWith('field-')).map((k) => caches.delete(k)));
+    } catch { /* reload anyway */ }
+    location.reload();
+  };
+  root.querySelector('.boot')!.append(h('p', { class: 'sm' }, t('slowStart')),
+    h('div', { class: 'row' }, h('button', { class: 'btn p', onclick: () => location.reload() }, t('retry')), h('button', { class: 'btn', onclick: fresh }, t('freshStart'))));
+}, 12_000);
 const TOKEN_KEY = `sb-${new URL(CONFIG.supabaseUrl).hostname.split('.')[0]}-auth-token`;
 type View = 'home' | 'self' | 'work' | 'team' | 'more';
 let view: View = 'home';

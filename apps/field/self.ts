@@ -1,5 +1,6 @@
 // Self Apps inside the field app, so a phone never opens the core web platforms (portal, Employee portal, IT,
 // Assets, Training) in its browser. Each page reads and writes through the same database calls as those platforms.
+import { emergencyMobileField } from '../../packages/shared/bcp';
 import { sb, errText, type Whoami } from '../../packages/shared/supabase';
 import { card, field, sheet } from '../../packages/shared/shell';
 import { h, toast, fmtDate, fmtDateTime } from '../../packages/shared/ui';
@@ -104,7 +105,7 @@ export async function profileApp(me: Whoami, again: () => void): Promise<Node[]>
       f ? h('button', { class: 'btn sm ghost', onclick: () => ask(f, v ? String(v) : '') }, s('change')) : null));
   return [
     card(s('details'), [h('div', { class: 'fg' },
-      row(s('name'), emp.full_name, 'full_name'), row(s('nameTh'), emp.full_name_th, 'full_name_th'), row(s('nickname'), emp.nickname, 'nickname'), row(s('phone'), emp.phone, 'phone'),
+      row(s('name'), emp.full_name, 'full_name'), row(s('nameTh'), emp.full_name_th, 'full_name_th'), row(s('nickname'), emp.nickname, 'nickname'), row(s('phone'), emp.phone, 'phone'), emergencyMobileField(),
       row(s('email'), emp.email), row(s('empNo'), emp.employee_no), row(s('unit'), un?.[0]?.name), row(s('position'), emp.position), row(s('supervisor'), sup), row(s('site'), st?.[0]?.name),
       row(s('joined'), d(emp.joined_on)),
       h('div', { class: 'fl full' }, h('label', null, t('access')),

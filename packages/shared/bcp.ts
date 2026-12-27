@@ -29,7 +29,7 @@ const EN = {
   leader: 'Leader', sentPush: 'Phone notification sent', noPush: 'No phone notification (alerts off)',
   sFire: 'Fire', sFlood: 'Flood', sPower: 'Power cut', sIt: 'IT outage', sSecurity: 'Security threat', sHealth: 'Health emergency', sWeather: 'Severe weather', sOther: 'Other',
   phoneAlerts: 'Emergency alerts on this phone', alertsOnHere: 'Alerts are on for this phone.', alertsOffHere: 'Alerts are off for this phone. Turn them on so you hear about an emergency even when the app is closed.',
-  turnOn: 'Turn on alerts', turnOff: 'Turn off on this phone', test: 'Send me a test', testSent: 'Test sent. It should arrive in a few seconds.',
+  alertsSwitch: 'Emergency alerts', turnOn: 'Turn on alerts', turnOff: 'Turn off on this phone', test: 'Send me a test', testSent: 'Test sent. It should arrive in a few seconds.',
   iphoneFirst: 'On iPhone, add the field app to your Home Screen first: tap Share, then Add to Home Screen. Open it from the Home Screen icon and turn alerts on there.',
   blocked: 'Notifications are blocked for this app in the phone settings. Allow them there, then try again.',
   noSupport: 'This browser cannot get notifications. Use Safari on iPhone (from the Home Screen) or Chrome on Android.',
@@ -57,7 +57,7 @@ const TH: typeof EN = {
   leader: 'หัวหน้า', sentPush: 'ส่งแจ้งเตือนแล้ว', noPush: 'ไม่ได้ส่งแจ้งเตือน (ปิดอยู่)',
   sFire: 'ไฟไหม้', sFlood: 'น้ำท่วม', sPower: 'ไฟฟ้าดับ', sIt: 'ระบบไอทีขัดข้อง', sSecurity: 'ภัยคุกคามความปลอดภัย', sHealth: 'เหตุฉุกเฉินด้านสุขภาพ', sWeather: 'สภาพอากาศรุนแรง', sOther: 'อื่น ๆ',
   phoneAlerts: 'การแจ้งเหตุฉุกเฉินบนโทรศัพท์นี้', alertsOnHere: 'เปิดการแจ้งเตือนบนโทรศัพท์นี้แล้ว', alertsOffHere: 'ยังไม่ได้เปิดการแจ้งเตือนบนโทรศัพท์นี้ เปิดไว้เพื่อให้รู้เมื่อเกิดเหตุฉุกเฉินแม้ปิดแอปอยู่',
-  turnOn: 'เปิดการแจ้งเตือน', turnOff: 'ปิดบนโทรศัพท์นี้', test: 'ส่งทดสอบถึงฉัน', testSent: 'ส่งทดสอบแล้ว ควรได้รับภายในไม่กี่วินาที',
+  alertsSwitch: 'แจ้งเตือนเหตุฉุกเฉิน', turnOn: 'เปิดการแจ้งเตือน', turnOff: 'ปิดบนโทรศัพท์นี้', test: 'ส่งทดสอบถึงฉัน', testSent: 'ส่งทดสอบแล้ว ควรได้รับภายในไม่กี่วินาที',
   iphoneFirst: 'บน iPhone ให้เพิ่มแอปภาคสนามไปที่หน้าจอโฮมก่อน: แตะแชร์ แล้วเลือกเพิ่มไปยังหน้าจอโฮม เปิดแอปจากไอคอนนั้นแล้วเปิดการแจ้งเตือน',
   blocked: 'การแจ้งเตือนของแอปนี้ถูกปิดในการตั้งค่าโทรศัพท์ อนุญาตที่นั่นก่อนแล้วลองอีกครั้ง',
   noSupport: 'เบราว์เซอร์นี้รับการแจ้งเตือนไม่ได้ ใช้ Safari บน iPhone (เปิดจากหน้าจอโฮม) หรือ Chrome บน Android',
@@ -300,19 +300,31 @@ export async function alertsCard(m: BcpMe | null, redraw: () => void): Promise<H
     const { error } = await sb.rpc('bcp_push_test');
     if (error) toast(errText(error), 'err'); else toast(bt('testSent'));
   };
-  if (!supported) body = [h('p', { class: 'sm' }, isIos() && !standalone() ? bt('iphoneFirst') : bt('noSupport'))];
-  else if (isIos() && !standalone()) body = [h('p', { class: 'sm' }, bt('iphoneFirst'))];
-  else if (sub && Notification.permission === 'granted') body = [h('div', { class: 'banner ok' }, bt('alertsOnHere')),
-    h('div', { class: 'row wrap' }, h('button', { class: 'btn', type: 'button', onclick: test }, bt('test')), h('button', { class: 'btn ghost', type: 'button', onclick: off }, bt('turnOff')))];
-  else body = [h('p', { class: 'sm' }, bt('alertsOffHere')), h('button', { class: 'btn p', type: 'button', onclick: on }, icon('bell'), ' ', bt('turnOn'))];
-  const mob = h('input', { type: 'tel', inputmode: 'tel', autocomplete: 'tel', maxlength: 20, value: m?.mobile ?? '' });
-  const saveMob = async () => {
+  // one switch: on subscribes this phone, off removes it (the browser asks for permission the first time)
+  const isOn = Boolean(sub && supported && Notification.permission === 'granted');
+  const canUse = supported && !(isIos() && !standalone());
+  const sw = h('input', { type: 'checkbox', role: 'switch', class: 'switch', checked: isOn || undefined, disabled: !canUse || undefined,
+    'aria-label': bt('phoneAlerts') }) as HTMLInputElement;
+  sw.addEventListener('change', async () => { sw.disabled = true; if (sw.checked) await on(); else await off(); sw.disabled = false; redraw(); });
+  body = [
+    h('label', { class: 'swrow' }, h('span', { class: 'grow' }, h('span', { class: 'b sm' }, bt('alertsSwitch')),
+      h('span', { class: 'xs mut' }, !supported ? bt('noSupport') : !canUse ? bt('iphoneFirst') : isOn ? bt('alertsOnHere') : bt('alertsOffHere'))), sw),
+    isOn ? h('div', { class: 'row wrap' }, h('button', { class: 'btn sm', type: 'button', onclick: test }, bt('test'))) : null,
+  ].filter(Boolean) as Node[];
+  return card(bt('phoneAlerts'), h('div', { class: 'swlist' }, ...body, msg));
+}
+
+/** Personal mobile for emergencies, shown in My profile under Phone. */
+export function emergencyMobileField(): HTMLElement {
+  const mob = h('input', { type: 'tel', inputmode: 'tel', autocomplete: 'tel', maxlength: 20 }) as HTMLInputElement;
+  void sb.rpc('bcp_me').then(({ data }) => { const v = (data as { mobile?: string | null } | null)?.mobile; if (v) mob.value = v; });
+  const save = async () => {
     const { error } = await sb.rpc('bcp_contact_save', { p_mobile: mob.value });
     if (error) toast(errText(error), 'err'); else toast(bt('saved'));
   };
-  return card(bt('phoneAlerts'), h('div', null, ...body, msg,
-    field(bt('myMobile'), mob, { full: true, help: bt('myMobileHelp') }),
-    h('button', { class: 'btn sm', type: 'button', onclick: saveMob }, bt('save'))));
+  return h('div', { class: 'fl full' }, h('label', null, bt('myMobile')),
+    h('div', { class: 'row' }, h('span', { class: 'grow' }, mob), h('button', { class: 'btn sm', type: 'button', onclick: save }, bt('save'))),
+    h('div', { class: 'help' }, bt('myMobileHelp')));
 }
 
 /** Past alerts and drills, for HR and coordinators. */

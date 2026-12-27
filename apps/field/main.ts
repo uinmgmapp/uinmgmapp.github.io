@@ -787,6 +787,8 @@ async function selfView() {
     // Same set and order as the portal's Self Apps (packages/shared/nav.ts selfApps); My phone stays on the portal.
     tile('profile', 'user', t('saProfile'), ''),
     tile('assets', 'box', t('fAssetsTile'), mine.length ? String(mine.length) : t('fNoneYet'), counts.handovers),
+    tile('docs', 'file', t('saDocs'), ''),
+    tile('points', 'coin', t('ptTitle'), pts?.on ? `${pts.balance} ${t('ptPts')}` : ''),
     tile('leave', 'calendar', t('fLeaveTile'), main ? `${main.remaining} ${t('fDaysLeft')}` : '', leaveWait),
     tile('time', 'clock', t('fTimeTile'), ''),
     tile('supplies', 'bag', t('fSupplies'), myReqWait ? `${myReqWait} ${t('waiting')}` : '', pending.filter((p) => p.kind === 'stock').length),
@@ -794,8 +796,6 @@ async function selfView() {
     tile('itaccess', 'key', t('saIt'), ''),
     tile('visitors', 'idcard', t('saVisitors'), ''),
     tile('purchase', 'cart', t('saPurchase'), ''),
-    tile('docs', 'file', t('saDocs'), ''),
-    tile('points', 'coin', t('ptTitle'), pts?.on ? `${pts.balance} ${t('ptPts')}` : ''),
     h('button', { class: 'stile', onclick: () => { sub = { kind: 'incident' }; window.scrollTo(0, 0); render(); } },
       h('span', { class: 'sti' }, icon('alert')), h('span', { class: 'stl' }, t('saIncident'))));
 }

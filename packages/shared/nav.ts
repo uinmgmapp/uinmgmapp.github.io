@@ -60,6 +60,8 @@ export function selfApps(me: Whoami, base: string): AppTile[] {
   return [
     x('profile', 'saProfile', 'saProfileSub', 'employee/#details', 'user', 'MP'),
     x('myassets', 'saAssets', 'saAssetsSub', 'employee/#myassets', 'box', 'MA'),
+    x('docs', 'saDocs', 'saDocsSub', 'employee/#docs', 'file', 'DC'),
+    x('points', 'ptTitle', 'ptSub', 'employee/#points', 'coin', 'PT'),
     x('leave', 'saLeave', 'saLeaveSub', 'employee/#leave', 'calendar', 'LV'),
     x('time', 'saTime', 'saTimeSub', 'employee/#attendance', 'clock', 'TA'),
     x('supplies', 'saSupplies', 'saSuppliesSub', 'employee/#supplies', 'bag', 'SU'),
@@ -67,8 +69,6 @@ export function selfApps(me: Whoami, base: string): AppTile[] {
     x('itaccess', 'saIt', 'saItSub', 'employee/#itaccess', 'key', 'IT'),
     x('visitors', 'saVisitors', 'saVisitorsSub', 'employee/#visitors', 'idcard', 'VI'),
     x('purchase', 'saPurchase', 'saPurchaseSub', 'employee/#purchase', 'cart', 'PR'),
-    x('docs', 'saDocs', 'saDocsSub', 'employee/#docs', 'file', 'DC'),
-    x('points', 'ptTitle', 'ptSub', 'employee/#points', 'coin', 'PT'),
     x('incident', 'saIncident', 'saIncidentSub', 'employee/#incident', 'alert', 'RI'),
     x('phone', 'saPhone', 'saPhoneSub', 'employee/#phone', 'phone', 'PH'),
   ].filter((a) => showTile(me, a.key)).map((a) => mark(me, a));

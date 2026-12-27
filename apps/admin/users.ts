@@ -4,6 +4,7 @@ import { sb, errText } from '../../packages/shared/supabase';
 import { h, mount, toast, fmtDateTime, fmtDate } from '../../packages/shared/ui';
 import { lang, t } from '../../packages/shared/i18n';
 import { card, field, sheet } from '../../packages/shared/shell';
+import './users.css';
 
 export type PUser = { id: string; name: string; email: string; employee_no: string | null; status: string; left_on: string | null; unit: string | null;
   account: boolean; signed_up: boolean; invited_at: string | null; last_sign_in: string | null; code: boolean; passkeys: number;
@@ -94,7 +95,7 @@ export type Ctx = { root: HTMLElement; acc: Acc[]; reload: () => Promise<void>; 
 export function usersView(ctx: Ctx, sub: string, setSub: (s: string) => void): Node {
   const box = h('div', null, h('div', { class: 'empty' }, h('span', { class: 'spin sm', role: 'status', 'aria-label': '…' })));
   const tabs: [string, string][] = [['users', ux('tUsers')], ['roles', ux('tRoles')], ['invite', ux('tInvite')], ['review', ux('tReview')]];
-  const chips = h('div', { class: 'chips' }, tabs.map(([k, l]) => h('span', { class: `chip ${sub === k ? 'on' : ''}`, onclick: () => setSub(k) }, l)));
+  const chips = h('div', { class: 'seg' }, tabs.map(([k, l]) => h('button', { type: 'button', class: sub === k ? 'on' : '', onclick: () => setSub(k) }, l)));
   void Promise.all([sb.rpc('admin_users'), sub === 'review' ? sb.rpc('admin_access_reviews') : Promise.resolve({ data: [], error: null })]).then(([r, rv]) => {
     if (r.error || rv.error) { mount(box, h('div', { class: 'banner bad' }, errText(r.error ?? rv.error))); return; }
     const users = r.data as PUser[];
@@ -128,7 +129,7 @@ function usersTab(ctx: Ctx, users: PUser[]): Node[] {
       h('div', { class: 'kpi grn' }, h('div', { class: 'v' }, n((u) => u.account && u.signed_up && u.status !== 'left')), h('div', { class: 'l' }, ux('aActive'))),
       h('div', { class: 'kpi amb' }, h('div', { class: 'v' }, n((u) => accountState(u).cls === 'amb')), h('div', { class: 'l' }, ux('aInvited'))),
       h('div', { class: 'kpi' }, h('div', { class: 'v' }, n((u) => !u.account && u.status !== 'left')), h('div', { class: 'l' }, ux('aNone')))),
-    h('div', { class: 'bar' }, q),
+    h('div', { class: 'ubar' }, q),
     card(`${ux('tUsers')} (${shown.length})`, h('div', { class: 'tw' }, h('table', { class: 't' },
       h('thead', null, h('tr', null, h('th', null, ux('user')), h('th', null, ux('account')), h('th', null, ux('access')), h('th', null, ux('signIn')), h('th', null, ux('lastIn')), h('th', null, ''))),
       body)), { flush: true }),

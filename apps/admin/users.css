@@ -1,0 +1,8 @@
+/* Admin > Users Management */
+.dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:0 0 6px;font-size:13px}
+.dl dt{color:var(--mut)}
+.dl dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.linkbox{width:100%;font-family:var(--f-mono);font-size:12px;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
+.ubar{margin:0 0 12px}
+.ubar input{width:100%;max-width:420px}
+.wrapcell .row{flex-wrap:wrap;gap:4px}

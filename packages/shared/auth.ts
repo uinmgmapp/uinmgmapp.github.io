@@ -269,6 +269,70 @@ export async function ensureMfa(_root?: HTMLElement, _onCancel?: () => void): Pr
   });
 }
 
+/** The phone's own Face ID or fingerprint check with the saved passkey, for when there is no signal. */
+export async function localPasskeyCheck(): Promise<boolean> {
+  try {
+    const cred = await navigator.credentials.get({ publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: location.hostname,
+      userVerification: 'required', timeout: 60_000,
+    } }) as PublicKeyCredential | null;
+    const flags = cred ? new Uint8Array((cred.response as AuthenticatorAssertionResponse).authenticatorData)[32] : 0;
+    return !!cred && (flags & 0x04) !== 0;   // the user-verified flag
+  } catch { return false; }
+}
+
+/**
+ * Asks the person to prove it's them right now, every time, even when the sign-in already counts as two-step:
+ * Face ID or fingerprint (passkey) first on a phone, the authenticator code as the fallback.
+ * Resolves true when confirmed.
+ */
+export async function confirmItsYou(opts: { local?: boolean } = {}): Promise<boolean> {
+  // local: the phone checks Face ID or fingerprint against the saved passkey itself (no new sign-in, works without signal);
+  // for things only shown on the phone, like the ID card. Nothing is sent to the server, so it never stands in for a server step.
+  if (opts.local && passkeysAvailable() && await localPasskeyCheck()) return true;
+  if (!navigator.onLine) { toast(t('offline'), 'err'); return false; }
+  const { data: factors } = await sb.auth.mfa.listFactors();
+  const totp = factors?.totp?.find((f) => f.status === 'verified');
+  if (!totp && !passkeysAvailable()) return ensureMfa();   // nothing set up yet: set up the authenticator (that counts as fresh)
+  return new Promise((resolve) => {
+    const dlg = h('dialog', { class: 'sheet mfa' });
+    let done = false;
+    const finish = (ok: boolean) => { if (done) return; done = true; dlg.close(); dlg.remove(); resolve(ok); };
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); finish(false); });
+    const msg = h('div', { class: 'msg' });
+    const code = h('input', { inputmode: 'numeric', autocomplete: 'one-time-code', pattern: '[0-9]{6}', maxlength: 6, required: true });
+    const pk = passkeysAvailable() ? h('div', { class: 'pkstep' },
+      h('button', { type: 'button', class: 'btn p', onclick: async () => {
+        msg.textContent = '';
+        const before = (await sb.auth.getUser()).data.user?.id;
+        const { data, error } = await sb.auth.signInWithPasskey();
+        if (error || !data?.session) { msg.textContent = passkeyErr(error); return; }
+        if (data.session.user.id !== before) { await sb.auth.signOut({ scope: 'local' }); location.reload(); return; }
+        await checkinNow().catch(() => undefined);
+        finish(true);
+      } }, t('mfaPasskey')),
+      totp ? h('div', { class: 'or' }, t('or')) : null) : null;
+    const form = h('form', { onsubmit: async (e: Event) => {
+      e.preventDefault();
+      if (!totp) return;
+      const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: totp.id, code: code.value.trim() });
+      if (error) { msg.textContent = errText(error); return; }
+      await sb.auth.refreshSession();
+      finish(true);
+    } },
+      h('div', { class: 'hd' }, h('h2', null, t('confirmYou')),
+        h('button', { type: 'button', class: 'btn ghost sm', onclick: () => finish(false), 'aria-label': t('close') }, '✕')),
+      pk,
+      h('div', { class: 'bd' }, ...(totp ? [h('label', null, t('mfaCode')), code] : []), msg),
+      h('div', { class: 'ft' }, totp ? h('button', { class: pk ? 'btn' : 'btn p', type: 'submit' }, t('verify')) : null,
+        h('button', { type: 'button', class: 'btn', onclick: () => finish(false) }, t('close'))));
+    dlg.appendChild(form);
+    document.body.appendChild(dlg);
+    dlg.showModal();
+    if (!pk) code.focus();
+  });
+}
+
 /** A plain message card, in the sign-in style. */
 export function notice(root: HTMLElement, title: string, text: string, ...extra: Node[]) {
   screen(root, title, text, ...extra);

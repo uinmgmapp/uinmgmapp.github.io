@@ -4,30 +4,22 @@
 // password signs in again, and it must be the same account. Offline: the
 // phone's own Face ID or fingerprint check with the saved passkey unlocks it.
 import { sb, errText } from '../../packages/shared/supabase';
-import { passkeysAvailable, signOut } from '../../packages/shared/auth';
+import { passkeysAvailable, signOut, localPasskeyCheck } from '../../packages/shared/auth';
+import { checkinNow } from '../../packages/shared/devices';
 import { h, mount } from '../../packages/shared/ui';
 import { t } from '../../packages/shared/i18n';
 
 /** True when this phone can lock the app: it can check a passkey, or it's online for the password. */
 export const canLock = () => passkeysAvailable() || navigator.onLine;
 
-/** The phone's own Face ID or fingerprint check, used when there is no signal. */
-async function localCheck(): Promise<boolean> {
-  try {
-    const cred = await navigator.credentials.get({ publicKey: {
-      challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: location.hostname,
-      userVerification: 'required', timeout: 60_000,
-    } }) as PublicKeyCredential | null;
-    const flags = cred ? new Uint8Array((cred.response as AuthenticatorAssertionResponse).authenticatorData)[32] : 0;
-    return !!cred && (flags & 0x04) !== 0;   // the user-verified flag
-  } catch { return false; }
-}
+const localCheck = localPasskeyCheck;
 
-export function relock(root: HTMLElement, who: { userId: string; email: string; name: string }): Promise<void> {
+/** who.label: the employee ID or the full name, as Admin > Field app sets. */
+export function relock(root: HTMLElement, who: { userId: string; email: string; label: string }): Promise<void> {
   return new Promise((done) => {
     const msg = h('div', { class: 'msg bad' });
     const sameUser = async (id: string | undefined) => {
-      if (id === who.userId) { done(); return true; }
+      if (id === who.userId) { await checkinNow().catch(() => undefined); done(); return true; }
       await signOut(); location.reload(); return false;   // another account: start again
     };
     const pk = passkeysAvailable() ? h('button', { type: 'button', class: 'go', onclick: async () => {
@@ -53,7 +45,7 @@ export function relock(root: HTMLElement, who: { userId: string; email: string; 
     root.className = '';
     mount(root, h('div', { class: 'auth' }, h('div', { class: 'box' },
       h('div', { class: 'tag' }, 'UIN'),
-      h('h1', null, t('locked')), h('p', null, `${who.name} · ${t('lockedSub')}`),
+      h('h1', null, t('locked')), h('p', null, `${who.label} · ${t('lockedSub')}`),
       pk, form, msg,
       h('div', { class: 'links' }, h('button', { type: 'button', class: 'lnk', onclick: async () => { await signOut(); location.reload(); } }, t('signOut'))))));
   });

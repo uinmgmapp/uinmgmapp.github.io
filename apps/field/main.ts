@@ -1,7 +1,7 @@
 import '../../packages/shared/fonts';
 import '../../packages/shared/styles.css';
 import { sb, whoami, errText, isNetworkError, type Whoami } from '../../packages/shared/supabase';
-import { requireSession, ensureMfa, signOut, notice, passkeysAvailable, savePasskey, aal } from '../../packages/shared/auth';
+import { requireSession, ensureMfa, signOut, notice, passkeysAvailable, savePasskey, aal, confirmItsYou } from '../../packages/shared/auth';
 import { card, sheet } from '../../packages/shared/shell';
 import { icon } from '../../packages/shared/icons';
 import { code128 } from '../../packages/shared/barcode';
@@ -68,7 +68,11 @@ async function checkLock() {
   localStorage.removeItem(AWAY_KEY);
   if (!me?.employee || locked || relockMin <= 0 || !away || Date.now() - away < relockMin * 60_000 || !canLock()) return;
   locked = true;
-  await relock(root, { userId: me.user_id, email: me.employee.email, name: me.employee.full_name });
+  const st = (await cache.get<Record<string, unknown>>('settings')) ?? {};
+  const p = await cache.get<Profile>('profile');
+  const empNo = p?.employee_no ?? me.employee.employee_no ?? '';
+  const label = st['field.lock_shows'] === 'name' || !empNo ? me.employee.full_name : `${t('empNo')} ${empNo}`;
+  await relock(root, { userId: me.user_id, email: me.employee.email, label });
   locked = false;
   await render();
 }
@@ -549,6 +553,8 @@ function companyLogo() {
 }
 
 async function showIdCard() {
+  // Face ID or fingerprint each time the card opens (works without signal too, with the passkey saved on this phone)
+  if (!(await confirmItsYou({ local: true }))) return;
   const p = await cache.get<Profile>('profile');
   const e = me!.employee!;
   const name = p?.full_name ?? e.full_name;

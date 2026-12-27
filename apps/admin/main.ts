@@ -382,12 +382,16 @@ function newJob() {
 // ---------- field app settings ----------
 function fieldAppView() {
   const mins = h('input', { type: 'number', min: 0, max: 1440, step: 1, value: String(settings['field.relock_minutes'] ?? 5), required: true });
+  const shows = h('select', null,
+    h('option', { value: 'employee_no', selected: settings['field.lock_shows'] !== 'name' || undefined }, t('lockShowsNo')),
+    h('option', { value: 'name', selected: settings['field.lock_shows'] === 'name' || undefined }, t('lockShowsName')));
   return card(t('fieldSettings'), h('form', { onsubmit: async (e: Event) => {
     e.preventDefault();
     settings = await rpc('admin_save_setting', { p_key: 'field.relock_minutes', p_value: Number(mins.value) }) as Record<string, unknown>;
+    settings = await rpc('admin_save_setting', { p_key: 'field.lock_shows', p_value: shows.value }) as Record<string, unknown>;
     toast(t('saved')); render();
   } },
-    h('div', { class: 'fg' }, field(t('relockMinutes'), mins, { help: t('relockHelp') })),
+    h('div', { class: 'fg' }, field(t('relockMinutes'), mins, { help: t('relockHelp') }), field(t('lockShows'), shows, { help: t('lockShowsHelp') })),
     h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn p' }, t('save')))));
 }
 

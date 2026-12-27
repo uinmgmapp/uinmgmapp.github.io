@@ -6,6 +6,7 @@ import { card, field, sheet } from './shell';
 import { icon } from './icons';
 import { h, toast, fmtDateTime } from './ui';
 import { lang } from './i18n';
+import { confirmItsYou } from './auth';
 
 const EN = {
   alert: 'Emergency alert', drill: 'Emergency drill', drillTag: 'DRILL', startedBy: 'Started by', at: 'at',
@@ -201,7 +202,8 @@ export async function startSheet(hooks: Hooks, drill = false) {
     field(bt('who'), h('div', null, who, site, unit)),
     h('label', { class: 'chk' }, isDrill, ' ', bt('isDrill')),
   ], [h('button', { class: 'btn d', type: 'submit' }, drill ? bt('startDrill') : bt('start'))], async () => {
-    if (!(await hooks.mfa())) return;
+    // a fresh Face ID, fingerprint or code every time, so a phone left unlocked cannot start one
+    if (!(await confirmItsYou())) return;
     const p = { scenario: scen.value, message: msg.value.trim(), drill: isDrill.checked,
       sites: who.value === 'site' && site.value ? [site.value] : [], units: who.value === 'unit' && unit.value ? [unit.value] : [] };
     const { error } = await sb.rpc('bcp_activate', { p });

@@ -3,7 +3,7 @@ import { h, mount, toast } from './ui';
 import { t, toggleLang, lang } from './i18n';
 import type { Session } from '@supabase/supabase-js';
 import { isPhone } from './device';
-import { deviceGuard, takeEndedNotice, appKind, checkinNow } from './devices';
+import { deviceGuard, takeEndedNotice, appKind, checkinNow, deviceLabel } from './devices';
 
 /** Passkeys (Face ID, fingerprint, screen lock) are offered on phones whose browser supports them. */
 export const passkeysAvailable = () => isPhone() && typeof window.PublicKeyCredential === 'function';
@@ -204,8 +204,49 @@ async function verified(): Promise<boolean> {
   if (!tok) return false;
   try {
     const claims = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as { amr?: { method?: string }[] };
-    return (claims.amr ?? []).some((a) => a.method === 'passkey');
-  } catch { return false; }
+    if ((claims.amr ?? []).some((a) => a.method === 'passkey')) return true;
+  } catch { /* fall through */ }
+  // a phone approval for this sign-in is known only to the server
+  if (!navigator.onLine) return false;
+  const { data: ok } = await sb.rpc('step_ok');
+  return ok === true;
+}
+
+/**
+ * On a computer: "Approve on my phone". Shows a 2-digit number; the field app on the person's registered phone shows
+ * three numbers, they pick this one and confirm with Face ID or fingerprint. Calls done(true) once approved.
+ */
+function phoneApproveBlock(done: (ok: boolean) => void): HTMLElement | null {
+  if (isPhone() || !navigator.onLine) return null;
+  const box = h('div', { class: 'pkstep' });
+  let timer = 0;
+  const stop = () => { if (timer) window.clearInterval(timer); timer = 0; };
+  const start = async () => {
+    stop();
+    const { data, error } = await sb.rpc('approval_request', { p_label: deviceLabel() });
+    if (error || !data) { box.replaceChildren(btn, h('div', { class: 'msg' }, errText(error))); return; }
+    const req = data as { id: string; code: number; expires_at: string };
+    const left = h('span', { class: 'xs mut' });
+    box.replaceChildren(
+      h('div', { class: 'sm' }, t('approveOnPhoneHelp')),
+      h('div', { class: 'apcode', 'aria-label': String(req.code) }, String(req.code)), left);
+    const tick = async () => {
+      if (!box.isConnected) { stop(); return; }
+      const secs = Math.max(0, Math.round((new Date(req.expires_at).getTime() - Date.now()) / 1000));
+      left.textContent = `${t('approveExpires')} ${secs}s`;
+      const { data: st } = await sb.rpc('approval_status', { p_id: req.id });
+      if (st === 'approved') { stop(); done(true); return; }
+      if (st === 'denied' || st === 'wrong' || st === 'expired' || secs === 0) {
+        stop();
+        box.replaceChildren(h('div', { class: 'msg' }, st === 'denied' ? t('approveDenied') : st === 'wrong' ? t('approveWrong') : t('approveExpired')), btn);
+      }
+    };
+    timer = window.setInterval(tick, 2000);
+    void tick();
+  };
+  const btn = h('button', { type: 'button', class: 'btn p', onclick: start }, t('approveOnPhone'));
+  box.append(btn, h('div', { class: 'or' }, t('or')));
+  return box;
 }
 
 export async function ensureMfa(_root?: HTMLElement, _onCancel?: () => void): Promise<boolean> {
@@ -223,7 +264,7 @@ export async function ensureMfa(_root?: HTMLElement, _onCancel?: () => void): Pr
     const body = h('div', { class: 'bd' });
     // on a phone, Face ID or fingerprint first (as at sign-in); the code stays below as the fallback
     const pkMsg = h('div', { class: 'msg' });
-    const pk = passkeysAvailable() ? h('div', { class: 'pkstep' },
+    const pk = !passkeysAvailable() ? phoneApproveBlock((ok) => finish(ok)) : h('div', { class: 'pkstep' },
       h('button', { type: 'button', class: 'btn p', onclick: async () => {
         pkMsg.textContent = '';
         const before = (await sb.auth.getUser()).data.user?.id;
@@ -233,7 +274,7 @@ export async function ensureMfa(_root?: HTMLElement, _onCancel?: () => void): Pr
         await checkinNow().catch(() => undefined);
         finish(true);
       } }, t('mfaPasskey')), pkMsg,
-      h('div', { class: 'or' }, t('or'))) : null;
+      h('div', { class: 'or' }, t('or')));
     const show = (factorId: string, qr?: string, secret?: string) => {
       body.replaceChildren(...[
         h('p', { class: 'sm' }, qr ? t('mfaScan') : t('mfaCode')),
@@ -293,7 +334,7 @@ export async function confirmItsYou(opts: { local?: boolean } = {}): Promise<boo
   if (!navigator.onLine) { toast(t('offline'), 'err'); return false; }
   const { data: factors } = await sb.auth.mfa.listFactors();
   const totp = factors?.totp?.find((f) => f.status === 'verified');
-  if (!totp && !passkeysAvailable()) return ensureMfa();   // nothing set up yet: set up the authenticator (that counts as fresh)
+  if (!totp && !passkeysAvailable() && isPhone()) return ensureMfa();   // nothing set up yet: set up the authenticator (that counts as fresh)
   return new Promise((resolve) => {
     const dlg = h('dialog', { class: 'sheet mfa' });
     let done = false;
@@ -301,7 +342,7 @@ export async function confirmItsYou(opts: { local?: boolean } = {}): Promise<boo
     dlg.addEventListener('cancel', (e) => { e.preventDefault(); finish(false); });
     const msg = h('div', { class: 'msg' });
     const code = h('input', { inputmode: 'numeric', autocomplete: 'one-time-code', pattern: '[0-9]{6}', maxlength: 6, required: true });
-    const pk = passkeysAvailable() ? h('div', { class: 'pkstep' },
+    const pk = !passkeysAvailable() ? phoneApproveBlock((ok) => finish(ok)) : h('div', { class: 'pkstep' },
       h('button', { type: 'button', class: 'btn p', onclick: async () => {
         msg.textContent = '';
         const before = (await sb.auth.getUser()).data.user?.id;
@@ -311,7 +352,7 @@ export async function confirmItsYou(opts: { local?: boolean } = {}): Promise<boo
         await checkinNow().catch(() => undefined);
         finish(true);
       } }, t('mfaPasskey')),
-      totp ? h('div', { class: 'or' }, t('or')) : null) : null;
+      totp ? h('div', { class: 'or' }, t('or')) : null);
     const form = h('form', { onsubmit: async (e: Event) => {
       e.preventDefault();
       if (!totp) return;

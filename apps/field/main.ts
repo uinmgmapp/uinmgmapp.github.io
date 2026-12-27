@@ -50,7 +50,7 @@ let me: Whoami | undefined;
 let bcpBoardId: string | null = null;
 const openFromHash = (hash: string) => {
   if (hash.startsWith('#team')) { view = 'team'; sub = null; bcpBoardId = null; }
-  else if (hash.startsWith('#bcp')) { view = 'home'; sub = null; bcpBoardId = null; }
+  else if (hash.startsWith('#bcp') || hash.startsWith('#approve')) { view = 'home'; sub = null; bcpBoardId = null; }
   else if (hash.startsWith('#more')) { view = 'more'; sub = null; bcpBoardId = null; }
 };
 if (!sub) openFromHash(location.hash);
@@ -202,6 +202,8 @@ async function refresh() {
   if (!sites.error) await cache.set('sites', sites.data);
   await downloadOps(w).catch((e) => console.warn(e));
   await refreshSelf(w).catch((e) => console.warn(e));
+  const ap = await sb.rpc('approval_pending');
+  if (!ap.error) await cache.set('approvals', ap.data);
   const bc = await sb.rpc('bcp_me');
   if (!bc.error) await cache.set('bcp', bc.data);
   const st = await sb.rpc('field_settings');
@@ -290,6 +292,34 @@ const bcpHooks = (): Hooks => ({
   openTeam: () => { view = 'team'; sub = null; bcpBoardId = null; window.scrollTo(0, 0); render(); },
   openBoard: (ev) => { bcpBoardId = ev.id; sub = null; window.scrollTo(0, 0); render(); },
 });
+type ApReq = { id: string; label: string | null; choices: number[]; created_at: string; expires_at: string };
+/** A computer is asking to confirm it's me: pick the number it shows, then Face ID or fingerprint. */
+function approvalBanners(list: ApReq[]): HTMLElement[] {
+  const live = list.filter((a) => new Date(a.expires_at).getTime() > Date.now());
+  const drop = async (id: string) => { await cache.set('approvals', ((await cache.get<ApReq[]>('approvals')) ?? []).filter((x) => x.id !== id)); };
+  return live.map((a) => {
+    const pick = async (n: number) => {
+      if (!navigator.onLine) { toast(t('offline'), 'err'); return; }
+      if (!(await confirmItsYou())) return;
+      const { data, error } = await sb.rpc('approval_decide', { p_id: a.id, p_pick: n, p_ok: true });
+      if (error) toast(errText(error), 'err');
+      else toast(data === 'approved' ? t('apApproved') : t('approveWrong'), data === 'approved' ? undefined : 'err');
+      await drop(a.id); render();
+    };
+    const notMe = async () => {
+      if (!confirm(t('apNotMeSure'))) return;
+      const { error } = await sb.rpc('approval_decide', { p_id: a.id, p_pick: null, p_ok: false });
+      if (error) toast(errText(error), 'err'); else toast(t('apDenied'));
+      await drop(a.id); render();
+    };
+    return h('section', { class: 'apban', role: 'alert' },
+      h('b', null, t('apTitle')),
+      h('div', { class: 'sm' }, `${a.label ?? 'Workplace'} ${t('apAsk')}`),
+      h('div', { class: 'apnums' }, ...a.choices.map((n) => h('button', { class: 'btn', type: 'button', onclick: () => pick(n) }, String(n)))),
+      h('button', { class: 'btn ghost sm d', type: 'button', onclick: notMe }, t('apNotMe')));
+  });
+}
+
 async function bcpBoardPage() {
   const back = h('button', { class: 'btn sm', onclick: () => { bcpBoardId = null; render(); } }, '← ', t('back'));
   if (!navigator.onLine) return h('div', null, back, h('div', { class: 'banner warn' }, t('offline')));
@@ -307,7 +337,7 @@ async function render() {
   const c = ctx();
   const bcp = await cache.get<BcpMe>('bcp');
   const leadsNow = (bcp?.events ?? []).some((e) => e.team_open > 0);
-  const banners = sub || bcpBoardId ? [] : alertBanners(bcp ?? null, bcpHooks());
+  const banners = sub || bcpBoardId ? [] : [...approvalBanners((await cache.get<ApReq[]>('approvals')) ?? []), ...alertBanners(bcp ?? null, bcpHooks())];
   const body = bcpBoardId ? await bcpBoardPage() : sub ? (sub.kind === 'job' ? await jobView(c, sub.id) : sub.kind === 'asset' ? await assetView(c, sub.code)
       : sub.kind === 'fault' ? await faultForm(c, sub.asset) : sub.kind === 'incident' ? await incidentForm(c, sub.asset) : await logForm(c))
     : view === 'home' ? await homeView() : view === 'self' ? await selfView() : view === 'work' ? await workTab(c) : view === 'team' ? await teamView() : await moreView();

@@ -428,7 +428,7 @@ async function homeView() {
         shiftOn(shift, wd) ? null : h('span', { class: 'pill' }, t('fDayOff'))) : h('div', { class: 'shiftline mut' }, t('fNoShift')),
       todayTimes(todays),
       h('div', { class: 'punch' }, b('in'), b('out')),
-      h('div', { class: 'fl' }, h('label', null, t('siteCode')), code), msg,
+      msg,
     ]),
     failedList());
 }

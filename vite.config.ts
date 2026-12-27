@@ -38,6 +38,26 @@ self.addEventListener('fetch', (e) => {
   }
   e.respondWith(caches.match(req).then((hit) => hit || fetch(req)));
 });
+// BCP alerts: show the notification even when the app is closed, and open the app at the answer screen when tapped
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { title: 'Emergency alert', body: e.data ? e.data.text() : '' }; }
+  const url = typeof d.url === 'string' && d.url.startsWith('/field/') ? d.url : '/field/#bcp';
+  e.waitUntil(self.registration.showNotification(d.title || 'Emergency alert', {
+    body: d.body || '', tag: d.tag || 'bcp', renotify: true, requireInteraction: true,
+    icon: '/field/icon-192.png', badge: '/field/icon-192.png', data: { url }, vibrate: [300, 150, 300, 150, 300],
+  }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || '/field/#bcp';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    for (const c of list) {
+      if (c.url.includes('/field/')) { c.postMessage({ bcp: url }); return c.focus(); }
+    }
+    return self.clients.openWindow(url);
+  }));
+});
 `;
       this.emitFile({ type: 'asset', fileName: 'field/sw.js', source: code });
     },

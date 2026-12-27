@@ -364,3 +364,19 @@ dialog.find::backdrop{background:rgba(10,20,25,.45)}
 .spin.sm{width:22px;height:22px;border-width:2.5px}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
+/* BCP alerts */
+.bcpban{background:var(--red-soft);border:2px solid var(--red);border-radius:12px;padding:12px 14px;margin-bottom:14px;display:flex;flex-direction:column;gap:8px}
+.bcpban.drill{background:var(--amb-soft);border-color:var(--amb)}
+.bcphd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--red)}.bcpban.drill .bcphd{color:var(--amb)}
+.bcphd b{font-size:15px}.bcphd svg.ic{width:20px;height:20px}
+.bcpmsg{margin:0;font-size:15px;font-weight:500;color:var(--ink)}
+.bcpans{display:grid;grid-template-columns:1fr;gap:8px}
+.bcpans .btn{min-height:46px;font-size:15px;justify-content:center}
+.btn.grn{background:var(--grn);border-color:var(--grn);color:#fff;font-weight:500}
+.btn.d.solid,.bcpans .btn.d{background:var(--red);border-color:var(--red);color:#fff;font-weight:500}
+.bcpme{display:flex;flex-direction:column;gap:6px}.bcpme summary{cursor:pointer;font-size:13px;color:var(--mut)}
+.bcpteam{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.tmrow{align-items:flex-start}.tmrow .grow{display:flex;flex-direction:column;gap:6px}
+.kpi.red{box-shadow:inset 3px 0 0 var(--red)}.kpi.red .v{color:var(--red)}
+.pad{padding:8px 14px}
+@media (min-width:560px){.bcpans{grid-template-columns:repeat(3,1fr)}}

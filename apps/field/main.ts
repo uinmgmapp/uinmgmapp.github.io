@@ -15,6 +15,7 @@ import { profileApp, itApp, visitorsApp, handoversCard, learnApp, openCourse, le
 import { loadMine, mineView, reqView, newReqSheet, type Req } from './pr';
 import { licensed, expired } from '../../packages/shared/nav';
 import { pointsView, loadPoints, coinBadge } from '../../packages/shared/points';
+import { alertBanners, teamList, boardView, startSheet, alertsCard, bt, type BcpMe, type BcpEvent, type Hooks } from '../../packages/shared/bcp';
 /** Licence each Self tile needs (Admin > App licences). */
 const TILE_LICENCE: Record<string, string> = { leave: 'hr', time: 'hr', profile: 'hr', supplies: 'facility', visitors: 'facility', assets: 'assets', training: 'training', itaccess: 'it', purchase: 'procurement', docs: 'documents', points: 'hr' };
 const lic = (k: string) => licensed(me!, TILE_LICENCE[k] ?? k);
@@ -45,6 +46,14 @@ let workApp: WorkApp = 'jobs';
 let sub: Sub | null = location.hash.includes('asset=') ? { kind: 'asset', code: assetCodeFrom(location.hash) } : null;
 if (sub) { view = 'work'; history.replaceState(null, '', location.pathname); }
 let me: Whoami | undefined;
+// BCP: the alert running now (kept on the phone) and the coordinator's board when open
+let bcpBoardId: string | null = null;
+const openFromHash = (hash: string) => {
+  if (hash.startsWith('#team')) { view = 'team'; sub = null; bcpBoardId = null; }
+  else if (hash.startsWith('#bcp')) { view = 'home'; sub = null; bcpBoardId = null; }
+  else if (hash.startsWith('#more')) { view = 'more'; sub = null; bcpBoardId = null; }
+};
+if (!sub) openFromHash(location.hash);
 let pending: OutboxItem[] = [];
 let syncing = false;
 // ask again after the app was away this long (Admin > Field app); 0 = never
@@ -91,6 +100,11 @@ async function start() {
   }
   if ('serviceWorker' in navigator && import.meta.env.PROD) {
     navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+    // a tapped emergency notification while the app is open
+    navigator.serviceWorker.addEventListener('message', (e: MessageEvent) => {
+      const url = (e.data as { bcp?: string } | null)?.bcp;
+      if (typeof url === 'string' && url.startsWith('/field/')) { openFromHash(url.slice(url.indexOf('#'))); void sync(); }
+    });
   }
   navigator.storage?.persist?.().catch(() => {});
   if (!navigator.onLine && localStorage.getItem(TOKEN_KEY)) {
@@ -121,7 +135,7 @@ async function start() {
 
 // ---------- sync ----------
 const RPC: Record<string, string> = { punch: 'punch', leave: 'request_leave', fault: 'report_fault', start: 'start_work',
-  work: 'save_work', log: 'add_log', incident: 'report_incident', patrol: 'patrol_scan', stock: 'stock_request', checkin: 'trn_check_in' };
+  work: 'save_work', log: 'add_log', incident: 'report_incident', patrol: 'patrol_scan', stock: 'stock_request', checkin: 'trn_check_in', bcp: 'bcp_ack' };
 
 /** Sends one waiting action. Photos upload the file first, then record it. */
 async function send(item: OutboxItem): Promise<unknown> {
@@ -142,7 +156,7 @@ async function queue(x: Omit<OutboxItem, 'user_id' | 'tries' | 'created_at'>) {
 }
 
 function ctx(): Ctx {
-  return { me: me!, root, pending, queue, checkIn: (raw: string) => trainingCheckIn(raw), go: (s) => { sub = s; window.scrollTo(0, 0); render(); }, render: () => { render(); } };
+  return { me: me!, root, pending, queue, checkIn: (raw: string) => trainingCheckIn(raw), go: (s) => { sub = s; bcpBoardId = null; window.scrollTo(0, 0); render(); }, render: () => { render(); } };
 }
 
 async function sync() {
@@ -184,6 +198,8 @@ async function refresh() {
   if (!sites.error) await cache.set('sites', sites.data);
   await downloadOps(w).catch((e) => console.warn(e));
   await refreshSelf(w).catch((e) => console.warn(e));
+  const bc = await sb.rpc('bcp_me');
+  if (!bc.error) await cache.set('bcp', bc.data);
   const st = await sb.rpc('field_settings');
   if (!st.error && st.data) { await cache.set('settings', st.data); relockMin = Number((st.data as Record<string, unknown>)['field.relock_minutes'] ?? 5); }
 }
@@ -252,25 +268,52 @@ function locate(): Promise<GeolocationPosition | null> {
 // ---------- views ----------
 const isSup = () => me!.access.field === 'supervisor' || me!.access.admin || me!.reports > 0;
 
+/** My answer to an alert: queued, so it is kept with the phone's time even without signal. */
+async function bcpAnswer(ev: BcpEvent, answer: string, note: string | null) {
+  const pos = answer === 'help' ? await locate() : null;
+  const id = crypto.randomUUID();
+  await queue({ id, kind: 'bcp', label: `${ev.ref} · ${answer === 'safe' ? bt('safe') : answer === 'help' ? bt('help') : bt('na')}`,
+    args: { p_event: ev.id, p_answer: answer, p_note: note, p_device_time: new Date().toISOString(), p_lat: pos?.coords.latitude ?? null, p_lng: pos?.coords.longitude ?? null } });
+  // show the answer straight away, also offline
+  const m = await cache.get<BcpMe>('bcp');
+  if (m) { for (const e of m.events) if (e.id === ev.id && e.me) { e.me.answer = answer; e.me.answered_at = new Date().toISOString(); } await cache.set('bcp', m); }
+  render();
+}
+const bcpHooks = (): Hooks => ({
+  mfa: () => ensureMfa(root, () => render()),
+  redraw: () => { void sync(); render(); },
+  answer: bcpAnswer,
+  openTeam: () => { view = 'team'; sub = null; bcpBoardId = null; window.scrollTo(0, 0); render(); },
+  openBoard: (ev) => { bcpBoardId = ev.id; sub = null; window.scrollTo(0, 0); render(); },
+});
+async function bcpBoardPage() {
+  const back = h('button', { class: 'btn sm', onclick: () => { bcpBoardId = null; render(); } }, '← ', t('back'));
+  if (!navigator.onLine) return h('div', null, back, h('div', { class: 'banner warn' }, t('offline')));
+  return h('div', null, h('div', { class: 'row' }, back), await boardView(bcpBoardId!, bcpHooks()));
+}
+
 async function render() {
   if (locked) return;
   pending = (await outbox.all()).filter((p) => p.user_id === me!.user_id);
   const counts = (await cache.get<{ handovers: number; team: number }>('counts')) ?? { handovers: 0, team: 0 };
   const failed = pending.filter((p) => p.error).length;
   const tabBtn = (k: View, ic: string, label: string, badge = 0) => h('button', { class: view === k && !sub ? 'on' : '', 'aria-label': label,
-    onclick: () => { if (k === 'self') selfApp = null; view = k; sub = null; window.scrollTo(0, 0); render(); } },
+    onclick: () => { if (k === 'self') selfApp = null; view = k; sub = null; bcpBoardId = null; window.scrollTo(0, 0); render(); } },
     h('span', { class: 'ti' }, icon(ic), badge ? h('span', { class: 'badge' }, badge > 9 ? '9+' : badge) : null), h('span', { class: 'tl' }, label));
   const c = ctx();
-  const body = sub ? (sub.kind === 'job' ? await jobView(c, sub.id) : sub.kind === 'asset' ? await assetView(c, sub.code)
+  const bcp = await cache.get<BcpMe>('bcp');
+  const leadsNow = (bcp?.events ?? []).some((e) => e.team_open > 0);
+  const banners = sub || bcpBoardId ? [] : alertBanners(bcp ?? null, bcpHooks());
+  const body = bcpBoardId ? await bcpBoardPage() : sub ? (sub.kind === 'job' ? await jobView(c, sub.id) : sub.kind === 'asset' ? await assetView(c, sub.code)
       : sub.kind === 'fault' ? await faultForm(c, sub.asset) : sub.kind === 'incident' ? await incidentForm(c, sub.asset) : await logForm(c))
     : view === 'home' ? await homeView() : view === 'self' ? await selfView() : view === 'work' ? await workTab(c) : view === 'team' ? await teamView() : await moreView();
   root.className = 'field';
-  mount(root, topBar(), h('div', { class: 'fview' }, syncBar(), body),
+  mount(root, topBar(), h('div', { class: 'fview' }, syncBar(), ...banners, body),
     h('nav', { class: 'tabs ios' },
       tabBtn('home', 'home', t('home'), failed),
       tabBtn('self', 'user', t('fSelf'), counts.handovers),
       licensed(me!, 'facility') ? tabBtn('work', 'briefcase', t('work')) : null,
-      isSup() && licensed(me!, 'hr') ? tabBtn('team', 'users', t('team'), counts.team) : null,
+      (isSup() && licensed(me!, 'hr')) || leadsNow ? tabBtn('team', 'users', t('team'), counts.team) : null,
       tabBtn('more', 'gear', t('more'))));
 }
 
@@ -470,6 +513,7 @@ async function teamView() {
     h('div', { class: 'kpis' },
       h('div', { class: leaves.length ? 'kpi amb' : 'kpi' }, h('div', { class: 'v' }, leaves.length), h('div', { class: 'l' }, t('pendingLeave'))),
       h('div', { class: 'kpi' }, h('div', { class: 'v' }, punches.length), h('div', { class: 'l' }, t('teamToday')))),
+    await teamList(bcpHooks()),
     card(t('toDecide'), !leaves.length ? h('div', { class: 'empty' }, t('nothing')) : h('ul', { class: 'list' }, leaves.map((r) => h('li', null,
       h('div', { class: 'grow' },
         h('div', { class: 'b' }, r.employee_name ?? ''),
@@ -881,6 +925,7 @@ async function moreView() {
   const e = me!.employee!;
   const row = (l: string, v: unknown) => (v ? h('div', { class: 'fl' }, h('label', null, l), h('div', null, String(v))) : null);
   const lvl = navigator.onLine ? await aal() : null;
+  const bcp = await cache.get<BcpMe>('bcp');
   const theme = localStorage.getItem('egrc-theme') ?? '';
   const setTheme = (v: string) => {
     if (v) { localStorage.setItem('egrc-theme', v); document.documentElement.dataset.theme = v; }
@@ -901,6 +946,11 @@ async function moreView() {
     navigator.onLine ? card(t('signInSec'), [
       h('div', { class: 'row' }, lvl?.current === 'aal2' ? h('span', { class: 'pill grn' }, t('mfaOn')) : h('span', { class: 'pill' }, t('fMfaOff'))),
     ]) : null,
+    navigator.onLine ? await alertsCard(bcp ?? null, () => render()) : null,
+    navigator.onLine && bcp?.coord ? card(bt('board'), h('div', { class: 'row wrap' },
+      h('button', { class: 'btn d', type: 'button', onclick: () => startSheet(bcpHooks(), false) }, bt('start')),
+      h('button', { class: 'btn', type: 'button', onclick: () => startSheet(bcpHooks(), true) }, bt('startDrill')),
+      ...(bcp.events.map((ev) => h('button', { class: 'btn sm', type: 'button', onclick: () => bcpHooks().openBoard!(ev) }, `${bt('openBoard')} ${ev.ref}`))))) : null,
     await passkeysCard(),
     await devicesCard(),
     card(t('fSettings'), [

@@ -8,6 +8,7 @@ import { t, lang, toggleLang } from '../../packages/shared/i18n';
 import { shell, card, sheet, type NavGroup } from '../../packages/shared/shell';
 import { selfApps, funcApps, bizApps, licensed, type AppTile } from '../../packages/shared/nav';
 import { CONFIG } from '../../packages/shared/config';
+import { loadBcp, alertBanners, teamList, boardView, type Hooks } from '../../packages/shared/bcp';
 
 const root = document.getElementById('app')!;
 
@@ -56,8 +57,27 @@ async function render(me: Whoami) {
   const titles: Record<Page, string> = { home: `${t('hello')}, ${me.employee.full_name}`, self: t('fSelf'), work: t('work'), team: t('team'), more: t('more') };
   const view = shell({ root, active: page, groups: portalNav(me, w.count - w.approvals.length, teamCount), title: titles[page], crumb: t('platform'),
     user: me.employee.email, onLang: () => render(me) });
-  mount(view, page === 'more' ? await profileView(me) : page === 'self' ? selfPage(me) : page === 'work' ? workPage(me, w)
+  const banners = alertBanners(await loadBcp(), bcpHooks(me));
+  mount(view, ...banners, page === 'more' ? await profileView(me) : page === 'self' ? selfPage(me) : page === 'work' ? workPage(me, w)
     : page === 'team' ? await teamPage(me, w) : await homePage(me, w));
+}
+
+/** BCP alerts in Workplace: answer, confirm, the board in a dialog, the team list. */
+function bcpHooks(me: Whoami): Hooks {
+  const hooks: Hooks = {
+    mfa: () => ensureMfa(root, () => render(me)),
+    redraw: () => render(me),
+    answer: async (ev, answer, note) => {
+      const { error } = await sb.rpc('bcp_ack', { p_event: ev.id, p_answer: answer, p_note: note, p_device_time: new Date().toISOString(), p_lat: null, p_lng: null });
+      if (error) toast(errText(error), 'err'); else { toast(t('saved')); render(me); }
+    },
+    openTeam: () => { location.hash = '#team'; render(me); },
+    openBoard: async (ev) => {
+      const box = h('div', null, await boardView(ev.id, { ...hooks, redraw: async () => { box.replaceChildren(await boardView(ev.id, hooks)); render(me); } }));
+      sheet(ev.ref, [box], []);
+    },
+  };
+  return hooks;
 }
 
 const tileOf = (x: AppTile) => h('a', { class: x.expired ? 'mod off' : 'mod', href: x.expired ? undefined : x.href },
@@ -170,6 +190,7 @@ async function teamPage(me: Whoami, w: Work): Promise<Node[]> {
   return [
     h('div', { class: 'kpis' }, kpi(w.approvals.length, t('pendingLeave'), w.approvals.length ? 'amb' : ''), kpi(punches.length, t('teamToday')),
       licensed(me, 'facility') ? kpi(toCheck.length, t('pJobsToCheck'), toCheck.length ? 'amb' : '') : null, kpi(incidents.length, t('pOpenIncidents'), incidents.length ? 'amb' : '')),
+    await teamList(bcpHooks(me)),
     card(t('toDecide'), !w.approvals.length ? h('div', { class: 'empty' }, t('nothing')) : h('ul', { class: 'list' }, w.approvals.map((r) => h('li', null,
       h('div', { class: 'grow' }, h('div', { class: 'b' }, r.employee_name ?? ''),
         h('div', { class: 'sm' }, `${r.leave_type} · ${dt(r.start_date)}${r.end_date !== r.start_date ? ' → ' + dt(r.end_date) : ''} · ${r.days} ${t('days')}`)),

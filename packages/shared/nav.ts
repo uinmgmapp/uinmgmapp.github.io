@@ -90,7 +90,7 @@ export function funcApps(me: Whoami, base: string): AppTile[] {
   const a = me.access;
   const x = (key: string, label: string, sub: string, href: string, icon: string, abbr: string): AppTile => ({ key, label: t(label as never), sub: t(sub as never), href, icon, abbr });
   return [
-    a.admin || a.portal === 'grc' ? x('egrc', 'tileEgrc', 'tileEgrcSub', CONFIG.egrcUrl, 'shield', 'GRC') : null,
+    a.admin || a.portal === 'grc' || Boolean(me.rights?.portal?.includes('egrc')) ? x('egrc', 'tileEgrc', 'tileEgrcSub', CONFIG.egrcUrl, 'shield', 'GRC') : null,
     a.admin || a.it || a.facility ? x('assets', 'tileAssets', 'tileAssetsSub', base + 'assets/', 'box', 'AS') : null,
     a.admin || a.it ? x('it', 'tileIt', 'tileItSub', base + 'it/', 'monitor', 'IT') : null,
     a.admin || a.facility ? x('facility', 'tileFac', 'tileFacSub', base + 'facility/', 'building', 'FM') : null,

@@ -1,6 +1,6 @@
 import '../../packages/shared/fonts';
 import '../../packages/shared/styles.css';
-import { sb, whoami, errText, isNetworkError, type Whoami } from '../../packages/shared/supabase';
+import { sb, whoami, errText, isNetworkError, type Whoami, can } from '../../packages/shared/supabase';
 import { requireSession, ensureMfa, signOut, notice, passkeysAvailable, savePasskey, aal, confirmItsYou, stepOk } from '../../packages/shared/auth';
 import { card, sheet } from '../../packages/shared/shell';
 import { icon } from '../../packages/shared/icons';
@@ -213,7 +213,7 @@ async function refresh() {
 /** What Self, Home's notices and More show: balance, assets held, handovers, team requests, profile. */
 async function refreshSelf(w: Whoami) {
   const id = w.employee!.id;
-  const isSup = w.access.field === 'supervisor' || w.access.admin || w.reports > 0;
+  const isSup = ['lead.assign', 'lead.verify', 'lead.incidents'].some((r) => can(w, 'field', r)) || w.reports > 0;
   const [bal, as, ho, tl, emp, sup, shift] = await Promise.all([
     sb.rpc('leave_balance', { p_employee: null, p_year: null }),
     sb.from('assets').select('id, code, name, name_th, asset_type, group_name, serial_no').eq('assigned_to', id).neq('status', 'retired').order('code'),
@@ -272,7 +272,8 @@ function locate(): Promise<GeolocationPosition | null> {
 }
 
 // ---------- views ----------
-const isSup = () => me!.access.field === 'supervisor' || me!.access.admin || me!.reports > 0;
+// supervising rights (Admin > Users Management > Roles & rights), or people reporting to them
+const isSup = () => ['lead.assign', 'lead.verify', 'lead.incidents'].some((r) => can(me!, 'field', r)) || me!.reports > 0;
 
 /** My answer to an alert: queued, so it is kept with the phone's time even without signal. */
 async function bcpAnswer(ev: BcpEvent, answer: string, note: string | null) {

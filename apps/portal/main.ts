@@ -2,7 +2,7 @@ import { loadPoints, coinBadge } from '../../packages/shared/points';
 import '../../packages/shared/fonts';
 import '../../packages/shared/styles.css';
 import { sb, whoami, errText, type Whoami } from '../../packages/shared/supabase';
-import { requireSession, aal, ensureMfa, signOut, notice, passkeysAvailable, savePasskey } from '../../packages/shared/auth';
+import { requireSession, aal, ensureMfa, signOut, notice, passkeysAvailable, savePasskey, stepOk } from '../../packages/shared/auth';
 import { h, mount, fmtDate, fmtDateTime, toast } from '../../packages/shared/ui';
 import { t, lang, toggleLang } from '../../packages/shared/i18n';
 import { shell, card, sheet, type NavGroup } from '../../packages/shared/shell';
@@ -116,8 +116,8 @@ async function homePage(me: Whoami, w: Work): Promise<Node[]> {
   const today = bkkToday();
   const since = new Date(Date.now() - 14 * 864e5).toISOString();
   const midnight = new Date(today + 'T00:00:00+07:00').toISOString();
-  const [lvl, sh, pu, dec, pts] = await Promise.all([
-    aal(),
+  const [stepDone, sh, pu, dec, pts] = await Promise.all([
+    stepOk(),
     licensed(me, 'hr') ? sb.rpc('my_shift') : Promise.resolve({ data: null }),
     licensed(me, 'hr') ? sb.from('punches').select('id, kind, device_time, site_name, voided').eq('employee_id', me.employee!.id).gte('device_time', midnight).order('device_time') : Promise.resolve({ data: [] }),
     licensed(me, 'hr') ? sb.from('leave_requests').select('id, leave_type, start_date, end_date, status, decision_note, decided_at').eq('employee_id', me.employee!.id).in('status', ['approved', 'rejected']).gte('decided_at', since).order('decided_at', { ascending: false }).limit(5) : Promise.resolve({ data: [] }),
@@ -142,7 +142,7 @@ async function homePage(me: Whoami, w: Work): Promise<Node[]> {
     h('div', { class: 'sm' }, `${t('leave')} ${dt(r.start_date)}${r.end_date !== r.start_date ? ' → ' + dt(r.end_date) : ''}`), r.decision_note ? h('div', { class: 'xs mut' }, r.decision_note) : null),
     h('span', { class: `pill ${r.status === 'approved' ? 'grn' : 'red'}` }, t(r.status === 'approved' ? 'approved' as never : 'rejected' as never)))));
   return [
-    lvl.current !== 'aal2' && (a.admin || a.field === 'supervisor')
+    !stepDone && (a.admin || a.field === 'supervisor')
       ? h('div', { class: 'banner warn row' }, h('span', { class: 'grow' }, t('mfaNeeded')),
           h('button', { class: 'btn sm', onclick: async () => { if (await ensureMfa(root, () => render(me))) render(await whoami()); } }, t('mfaSetup')))
       : null,
@@ -221,7 +221,7 @@ async function teamPage(me: Whoami, w: Work): Promise<Node[]> {
 async function needsStepUp() { const l = await aal(); return l.next === 'aal2' && l.current !== 'aal2'; }
 
 async function profileView(me: Whoami) {
-  const lvl = await aal();
+  const stepDone = await stepOk();
   const theme = localStorage.getItem('egrc-theme') ?? '';
   const setTheme = (v: string) => {
     if (v) { localStorage.setItem('egrc-theme', v); document.documentElement.dataset.theme = v; }
@@ -230,7 +230,7 @@ async function profileView(me: Whoami) {
   };
   return [
     card(t('signInSec'), [
-      h('div', { class: 'row' }, lvl.current === 'aal2' ? h('span', { class: 'pill grn' }, t('mfaOn'))
+      h('div', { class: 'row' }, stepDone ? h('span', { class: 'pill grn' }, t('mfaOn'))
         : h('button', { class: 'btn sm', onclick: async () => { if (await ensureMfa(root, () => render(me))) render(await whoami()); } }, t('mfaSetup'))),
       await passkeyBlock(me),
     ]),

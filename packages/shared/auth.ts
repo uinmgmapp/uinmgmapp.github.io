@@ -213,6 +213,9 @@ export async function aal() {
  * first time. Resolves true when the session is aal2.
  */
 /** True when this sign-in already counts as two-step: the authenticator code, or a passkey (Face ID, fingerprint or the phone's PIN). */
+/** True when this sign-in already counts as two-step (code, passkey, or approved on the phone). */
+export async function stepOk(): Promise<boolean> { return verified(); }
+
 async function verified(): Promise<boolean> {
   if ((await aal()).current === 'aal2') return true;
   const { data } = await sb.auth.getSession();

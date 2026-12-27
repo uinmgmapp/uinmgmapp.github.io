@@ -1,7 +1,7 @@
 import '../../packages/shared/fonts';
 import '../../packages/shared/styles.css';
 import { sb, whoami, errText, isNetworkError, type Whoami } from '../../packages/shared/supabase';
-import { requireSession, ensureMfa, signOut, notice, passkeysAvailable, savePasskey, aal, confirmItsYou } from '../../packages/shared/auth';
+import { requireSession, ensureMfa, signOut, notice, passkeysAvailable, savePasskey, aal, confirmItsYou, stepOk } from '../../packages/shared/auth';
 import { card, sheet } from '../../packages/shared/shell';
 import { icon } from '../../packages/shared/icons';
 import { code128 } from '../../packages/shared/barcode';
@@ -957,7 +957,7 @@ async function passkeysCard() {
 }
 
 async function moreView() {
-  const lvl = navigator.onLine ? await aal() : null;
+  const stepDone = navigator.onLine ? await stepOk() : false;
   const bcp = await cache.get<BcpMe>('bcp');
   const theme = localStorage.getItem('egrc-theme') ?? '';
   const setTheme = (v: string) => {
@@ -967,7 +967,7 @@ async function moreView() {
   };
   return h('div', null,
     navigator.onLine ? card(t('signInSec'), [
-      h('div', { class: 'row' }, lvl?.current === 'aal2' ? h('span', { class: 'pill grn' }, t('mfaOn')) : h('span', { class: 'pill' }, t('fMfaOff'))),
+      h('div', { class: 'row' }, stepDone ? h('span', { class: 'pill grn' }, t('mfaOn')) : h('span', { class: 'pill' }, t('fMfaOff'))),
     ]) : null,
     navigator.onLine ? await alertsCard(bcp ?? null, () => render()) : null,
     navigator.onLine && bcp?.coord ? card(bt('board'), h('div', { class: 'row wrap' },

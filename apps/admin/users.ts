@@ -1,0 +1,296 @@
+// Admin > Users Management and Organisation, modelled on eGRC Administration > Users & access and Organisation > Profile.
+// Admin manages platform users (account, sign-in, access to each platform). The employee record stays in HR.
+import { sb, errText } from '../../packages/shared/supabase';
+import { h, mount, toast, fmtDateTime, fmtDate } from '../../packages/shared/ui';
+import { lang, t } from '../../packages/shared/i18n';
+import { card, field, sheet } from '../../packages/shared/shell';
+
+export type PUser = { id: string; name: string; email: string; employee_no: string | null; status: string; left_on: string | null; unit: string | null;
+  account: boolean; signed_up: boolean; invited_at: string | null; last_sign_in: string | null; code: boolean; passkeys: number;
+  computer_seen: string | null; phone_seen: string | null };
+export type Acc = { employee_id: string; platform: string; role: string };
+
+const T = {
+  en: {
+    users: 'Users Management', org: 'Organisation', tUsers: 'Users', tRoles: 'Roles & rights', tInvite: 'Invite', tReview: 'Access review',
+    usersNote: 'Admin manages each person\'s platform account and what they can open. Their employee details (name, unit, position, status) are kept in HR.',
+    search: 'Search name, email or employee ID', user: 'User', account: 'Account', access: 'Access', signIn: 'Second step', lastIn: 'Last sign-in',
+    aActive: 'Active', aInvited: 'Invited', aNone: 'No account', aLeft: 'Left the company', noAccess: 'No access', editAccess: 'Edit access',
+    passkey: 'Passkey', code: 'Code', notSet: 'Not set up', never: 'Never', computer: 'Computer', phone: 'Phone',
+    details: 'Employee details', editInHr: 'Edit in HR', accessHelp: 'Leave a platform at — to give no access. Changes apply the next time the person opens that platform.',
+    sendEmail: 'Send invitation email', copyLink: 'Copy invite link', linkFor: 'Invite link for', copy: 'Copy', copied: 'Copied',
+    linkHelp: 'This link lets this one person sign in and choose a password. Send it only to them, in a private chat. It works once and expires after a day.',
+    inviteSent: 'Invitation sent.', noSmtp: 'Company email is not set up yet, so the email may not arrive. Copy the invite link instead.',
+    inviteNote: 'Pick someone HR has added who has no account yet. They get a link, choose a password and set up the second step, then open the platforms you give them.',
+    invitePick: 'Person', inviteNone: 'Everyone in HR already has an account. Add new people in HR first.', addInHr: 'Add a person in HR',
+    roleCol: 'Role', gives: 'What it gives', people: 'People',
+    reviewNote: 'Check every person who can open a platform: remove access people no longer need, and anyone who has left. Then record the review. eGRC asks for this every quarter.',
+    reviewDue: 'Access review is due', reviewLast: 'Last review', reviewNone: 'No access review recorded yet.',
+    fLeft: 'Has left but still has access', fIdle: 'No sign-in for 90 days', fNever: 'Never signed in', fAdmin: 'Admin',
+    reviewNoteLbl: 'Note', recordReview: 'Record review', reviewDone: 'Access review recorded', history: 'Past reviews',
+    reviewedBy: 'By', changes: 'Access changes', toCheck: 'To check',
+    oName: 'Organisation name', oLegal: 'Legal name', oReg: 'Registration number', oWeb: 'Website', oAddr: 'Address', oEmail: 'General email', oPhone: 'General phone',
+    oLang: 'Language for new users', oLangHelp: 'Each person can change it later.', saveProfile: 'Save profile', profile: 'Profile', saved: 'Saved',
+  },
+  th: {
+    users: 'จัดการผู้ใช้', org: 'องค์กร', tUsers: 'ผู้ใช้', tRoles: 'บทบาทและสิทธิ์', tInvite: 'เชิญ', tReview: 'ทบทวนสิทธิ์',
+    usersNote: 'ผู้ดูแลระบบจัดการบัญชีของแต่ละคนและสิทธิ์ที่เปิดได้ ข้อมูลพนักงาน (ชื่อ หน่วยงาน ตำแหน่ง สถานะ) อยู่ที่ฝ่ายบุคคล',
+    search: 'ค้นหาชื่อ อีเมล หรือรหัสพนักงาน', user: 'ผู้ใช้', account: 'บัญชี', access: 'สิทธิ์', signIn: 'ยืนยันขั้นที่สอง', lastIn: 'เข้าระบบล่าสุด',
+    aActive: 'ใช้งาน', aInvited: 'เชิญแล้ว', aNone: 'ยังไม่มีบัญชี', aLeft: 'ลาออกแล้ว', noAccess: 'ไม่มีสิทธิ์', editAccess: 'แก้ไขสิทธิ์',
+    passkey: 'พาสคีย์', code: 'รหัส', notSet: 'ยังไม่ได้ตั้งค่า', never: 'ไม่เคย', computer: 'คอมพิวเตอร์', phone: 'โทรศัพท์',
+    details: 'ข้อมูลพนักงาน', editInHr: 'แก้ไขที่ฝ่ายบุคคล', accessHelp: 'เลือก — เพื่อไม่ให้สิทธิ์ การเปลี่ยนแปลงมีผลเมื่อเปิดแพลตฟอร์มนั้นครั้งถัดไป',
+    sendEmail: 'ส่งอีเมลเชิญ', copyLink: 'คัดลอกลิงก์เชิญ', linkFor: 'ลิงก์เชิญสำหรับ', copy: 'คัดลอก', copied: 'คัดลอกแล้ว',
+    linkHelp: 'ลิงก์นี้ให้คนนี้คนเดียวเข้าระบบและตั้งรหัสผ่าน ส่งให้เขาเท่านั้นทางแชทส่วนตัว ใช้ได้ครั้งเดียวและหมดอายุใน 1 วัน',
+    inviteSent: 'ส่งคำเชิญแล้ว', noSmtp: 'ยังไม่ได้ตั้งค่าอีเมลบริษัท อีเมลอาจไม่ถึง ให้คัดลอกลิงก์เชิญแทน',
+    inviteNote: 'เลือกคนที่ฝ่ายบุคคลเพิ่มไว้และยังไม่มีบัญชี เขาจะได้ลิงก์ ตั้งรหัสผ่าน และตั้งค่าขั้นที่สอง แล้วเปิดแพลตฟอร์มที่คุณให้สิทธิ์ได้',
+    invitePick: 'บุคคล', inviteNone: 'ทุกคนในฝ่ายบุคคลมีบัญชีแล้ว เพิ่มคนใหม่ที่ฝ่ายบุคคลก่อน', addInHr: 'เพิ่มบุคคลที่ฝ่ายบุคคล',
+    roleCol: 'บทบาท', gives: 'สิ่งที่ได้', people: 'คน',
+    reviewNote: 'ตรวจทุกคนที่เปิดแพลตฟอร์มได้ ถอนสิทธิ์ที่ไม่จำเป็นและของคนที่ลาออกแล้ว แล้วบันทึกการทบทวน eGRC กำหนดให้ทำทุกไตรมาส',
+    reviewDue: 'ถึงกำหนดทบทวนสิทธิ์', reviewLast: 'ทบทวนล่าสุด', reviewNone: 'ยังไม่มีการบันทึกการทบทวนสิทธิ์',
+    fLeft: 'ลาออกแล้วแต่ยังมีสิทธิ์', fIdle: 'ไม่ได้เข้าระบบ 90 วัน', fNever: 'ยังไม่เคยเข้าระบบ', fAdmin: 'ผู้ดูแลระบบ',
+    reviewNoteLbl: 'หมายเหตุ', recordReview: 'บันทึกการทบทวน', reviewDone: 'บันทึกการทบทวนสิทธิ์แล้ว', history: 'การทบทวนที่ผ่านมา',
+    reviewedBy: 'โดย', changes: 'การเปลี่ยนสิทธิ์', toCheck: 'ต้องตรวจ',
+    oName: 'ชื่อองค์กร', oLegal: 'ชื่อตามกฎหมาย', oReg: 'เลขทะเบียนนิติบุคคล', oWeb: 'เว็บไซต์', oAddr: 'ที่อยู่', oEmail: 'อีเมลกลาง', oPhone: 'โทรศัพท์กลาง',
+    oLang: 'ภาษาสำหรับผู้ใช้ใหม่', oLangHelp: 'แต่ละคนเปลี่ยนเองได้ภายหลัง', saveProfile: 'บันทึกข้อมูล', profile: 'ข้อมูลองค์กร', saved: 'บันทึกแล้ว',
+  },
+};
+export const ux = (k: keyof typeof T.en) => T[lang][k];
+
+// Platforms, their roles and what each role gives, in the order people see them.
+export const PLATFORMS: { key: string; label: [string, string]; roles: [string, string, string][] }[] = [
+  { key: 'portal', label: ['Workplace', 'Workplace'], roles: [['member', 'Opens Workplace and the Self apps', 'เปิด Workplace และแอปส่วนตัว'], ['grc', 'Also sees eGRC links and GRC tasks', 'เห็นลิงก์ eGRC และงาน GRC เพิ่ม']] },
+  { key: 'field', label: ['Field app', 'แอปภาคสนาม'], roles: [['technician', 'Works jobs, patrols and reports on a phone', 'ทำงาน ตรวจตรา และรายงานบนโทรศัพท์'], ['supervisor', 'Also assigns and checks jobs', 'มอบหมายและตรวจงานได้เพิ่ม']] },
+  { key: 'admin', label: ['Admin', 'ผู้ดูแลระบบ'], roles: [['admin', 'Every platform, users, devices, licences and settings', 'ทุกแพลตฟอร์ม ผู้ใช้ อุปกรณ์ ใบอนุญาต และการตั้งค่า']] },
+  { key: 'hr', label: ['HR', 'ฝ่ายบุคคล'], roles: [['member', 'People, units, sites, leave, attendance, points and the call tree', 'พนักงาน หน่วยงาน สถานที่ การลา การลงเวลา คะแนน และผังการติดต่อ']] },
+  { key: 'documents', label: ['Document Center', 'ศูนย์เอกสาร'], roles: [['admin', 'Settings, templates and every document', 'การตั้งค่า แม่แบบ และเอกสารทั้งหมด'], ['member', 'Drafts and reviews documents for their unit', 'ร่างและทบทวนเอกสารของหน่วยงาน']] },
+  { key: 'it', label: ['IT', 'ไอที'], roles: [['member', 'Access requests, access reviews, leavers and the change log', 'คำขอสิทธิ์ การทบทวนสิทธิ์ ผู้ลาออก และบันทึกการเปลี่ยนแปลง']] },
+  { key: 'facility', label: ['Facility', 'อาคารสถานที่'], roles: [['member', 'Equipment, PM plans, jobs, visitors, keys, patrols, stock and archive', 'อุปกรณ์ แผนบำรุงรักษา งาน ผู้มาติดต่อ กุญแจ การตรวจตรา สต็อก และคลังเอกสาร']] },
+  { key: 'bizdev', label: ['Business Development', 'พัฒนาธุรกิจ'], roles: [['sales', 'Own leads and quotations', 'ลูกค้าเป้าหมายและใบเสนอราคาของตนเอง'], ['implementation', 'Handover and contracts to deliver', 'งานส่งมอบและสัญญาที่ต้องดำเนินการ'], ['salesadmin', 'Catalog, defaults and every quotation', 'แคตตาล็อก ค่าเริ่มต้น และใบเสนอราคาทั้งหมด'], ['head', 'Approves quotations and sees the team', 'อนุมัติใบเสนอราคาและเห็นทั้งทีม']] },
+  { key: 'training', label: ['Training', 'ฝึกอบรม'], roles: [['admin', 'Courses, licences and results', 'หลักสูตร ใบอนุญาต และผลการอบรม'], ['trainer', 'Runs classes and records results', 'จัดอบรมและบันทึกผล']] },
+  { key: 'projects', label: ['Project Management', 'บริหารโครงการ'], roles: [['admin', 'Settings and every project', 'การตั้งค่าและทุกโครงการ'], ['salesadmin', 'Starts project requests', 'เริ่มคำขอโครงการ'], ['member', 'Reviews requests for their department', 'ทบทวนคำขอของแผนก']] },
+  { key: 'procurement', label: ['Procurement', 'จัดซื้อ'], roles: [['admin', 'Settings and every request and order', 'การตั้งค่าและทุกคำขอและใบสั่งซื้อ'], ['accounting', 'Works requests into purchase orders', 'ทำคำขอเป็นใบสั่งซื้อ'], ['viewer', 'Reads requests and orders', 'อ่านคำขอและใบสั่งซื้อ']] },
+  { key: 'suppliers', label: ['Suppliers', 'ผู้ขาย'], roles: [['admin', 'Settings and every supplier', 'การตั้งค่าและผู้ขายทั้งหมด'], ['manager', 'Adds and updates suppliers', 'เพิ่มและแก้ไขผู้ขาย'], ['viewer', 'Reads suppliers', 'อ่านข้อมูลผู้ขาย']] },
+];
+const pName = (k: string) => { const p = PLATFORMS.find((x) => x.key === k); return p ? p.label[lang === 'th' ? 1 : 0] : k; };
+
+const opt = (value: string, label: string, selected: boolean) => h('option', { value, selected: selected || undefined }, label);
+const DAY = 864e5;
+
+export function accountState(u: PUser): { label: string; cls: string } {
+  if (u.status === 'left') return { label: ux('aLeft'), cls: 'red' };
+  if (u.account && u.signed_up) return { label: ux('aActive'), cls: 'grn' };
+  if (u.account || u.invited_at) return { label: ux('aInvited'), cls: 'amb' };
+  return { label: ux('aNone'), cls: '' };
+}
+const accPills = (acc: Acc[], id: string) => {
+  const mine = acc.filter((a) => a.employee_id === id);
+  return mine.length ? mine.map((a) => h('span', { class: 'pill acc' }, `${pName(a.platform)} · ${a.role}`)) : [h('span', { class: 'faint xs' }, ux('noAccess'))];
+};
+const stepText = (u: PUser) => [u.passkeys ? `${ux('passkey')}${u.passkeys > 1 ? ' ×' + u.passkeys : ''}` : '', u.code ? ux('code') : ''].filter(Boolean).join(' · ') || ux('notSet');
+
+// ---------- users ----------
+export type Ctx = { root: HTMLElement; acc: Acc[]; reload: () => Promise<void>; render: () => void; onChange: () => void };
+
+export function usersView(ctx: Ctx, sub: string, setSub: (s: string) => void): Node {
+  const box = h('div', null, h('div', { class: 'empty' }, h('span', { class: 'spin sm', role: 'status', 'aria-label': '…' })));
+  const tabs: [string, string][] = [['users', ux('tUsers')], ['roles', ux('tRoles')], ['invite', ux('tInvite')], ['review', ux('tReview')]];
+  const chips = h('div', { class: 'chips' }, tabs.map(([k, l]) => h('span', { class: `chip ${sub === k ? 'on' : ''}`, onclick: () => setSub(k) }, l)));
+  void Promise.all([sb.rpc('admin_users'), sub === 'review' ? sb.rpc('admin_access_reviews') : Promise.resolve({ data: [], error: null })]).then(([r, rv]) => {
+    if (r.error || rv.error) { mount(box, h('div', { class: 'banner bad' }, errText(r.error ?? rv.error))); return; }
+    const users = r.data as PUser[];
+    mount(box, sub === 'roles' ? rolesTab(ctx, users) : sub === 'invite' ? inviteTab(ctx, users) : sub === 'review' ? reviewTab(ctx, users, rv.data as Review[]) : usersTab(ctx, users));
+  });
+  return h('div', null, chips, box);
+}
+
+function usersTab(ctx: Ctx, users: PUser[]): Node[] {
+  const q = h('input', { class: 'inp', type: 'search', placeholder: ux('search') }) as HTMLInputElement;
+  const body = h('tbody');
+  const shown = users.filter((u) => u.account || u.invited_at || ctx.acc.some((a) => a.employee_id === u.id) || u.status !== 'left');
+  const draw = () => {
+    const s = q.value.trim().toLowerCase();
+    body.replaceChildren(...shown.filter((u) => !s || [u.name, u.email, u.employee_no ?? ''].some((x) => x.toLowerCase().includes(s))).map((u) => {
+      const st = accountState(u);
+      return h('tr', { class: 'r', onclick: () => editAccess(ctx, u) },
+        h('td', null, h('div', { class: 'b' }, u.name), h('div', { class: 'xs mut' }, [u.email, u.employee_no].filter(Boolean).join(' · '))),
+        h('td', null, h('span', { class: `pill ${st.cls}` }, st.label)),
+        h('td', { class: 'wrapcell' }, h('div', { class: 'row' }, accPills(ctx.acc, u.id))),
+        h('td', { class: 'sm' }, u.account ? stepText(u) : ''),
+        h('td', { class: 'sm' }, u.last_sign_in ? fmtDateTime(u.last_sign_in, lang) : h('span', { class: 'faint' }, ux('never'))),
+        h('td', null, h('button', { class: 'btn sm', onclick: (e: Event) => { e.stopPropagation(); editAccess(ctx, u); } }, ux('editAccess'))));
+    }));
+  };
+  q.addEventListener('input', draw); draw();
+  const n = (f: (u: PUser) => boolean) => users.filter(f).length;
+  return [
+    h('div', { class: 'banner info row' }, h('span', { class: 'grow' }, ux('usersNote')), h('a', { class: 'btn sm', href: '../hr/#people' }, t('tileHr'))),
+    h('div', { class: 'kpis' },
+      h('div', { class: 'kpi grn' }, h('div', { class: 'v' }, n((u) => u.account && u.signed_up && u.status !== 'left')), h('div', { class: 'l' }, ux('aActive'))),
+      h('div', { class: 'kpi amb' }, h('div', { class: 'v' }, n((u) => accountState(u).cls === 'amb')), h('div', { class: 'l' }, ux('aInvited'))),
+      h('div', { class: 'kpi' }, h('div', { class: 'v' }, n((u) => !u.account && u.status !== 'left')), h('div', { class: 'l' }, ux('aNone')))),
+    h('div', { class: 'bar' }, q),
+    card(`${ux('tUsers')} (${shown.length})`, h('div', { class: 'tw' }, h('table', { class: 't' },
+      h('thead', null, h('tr', null, h('th', null, ux('user')), h('th', null, ux('account')), h('th', null, ux('access')), h('th', null, ux('signIn')), h('th', null, ux('lastIn')), h('th', null, ''))),
+      body)), { flush: true }),
+  ];
+}
+
+function editAccess(ctx: Ctx, u: PUser) {
+  const sel: Record<string, HTMLSelectElement> = {};
+  for (const p of PLATFORMS) {
+    const cur = ctx.acc.find((a) => a.employee_id === u.id && a.platform === p.key)?.role ?? '';
+    sel[p.key] = h('select', null, opt('', '—', !cur), p.roles.map(([r]) => opt(r, r, r === cur)),
+      cur && !p.roles.some(([r]) => r === cur) ? opt(cur, cur, true) : null) as HTMLSelectElement;
+  }
+  const st = accountState(u);
+  const dl = (k: string, v: Node | string) => [h('dt', null, k), h('dd', null, v)];
+  const { close } = sheet(`${ux('editAccess')} · ${u.name}`, [
+    h('div', { class: 'dsec row' }, h('span', { class: 'grow' }, ux('details')), h('a', { class: 'btn sm', href: '../hr/#people' }, ux('editInHr'))),
+    h('dl', { class: 'dl' },
+      dl(t('email'), u.email), dl(t('empNo'), u.employee_no ?? '—'), dl(t('unit'), u.unit ?? '—'),
+      dl(ux('account'), h('span', { class: `pill ${st.cls}` }, st.label)),
+      u.account ? dl(ux('signIn'), stepText(u)) : [],
+      u.account ? dl(ux('lastIn'), u.last_sign_in ? fmtDateTime(u.last_sign_in, lang) : ux('never')) : [],
+      u.computer_seen || u.phone_seen ? dl(t('devices'), [u.computer_seen ? `${ux('computer')} ${fmtDateTime(u.computer_seen, lang)}` : '', u.phone_seen ? `${ux('phone')} ${fmtDateTime(u.phone_seen, lang)}` : ''].filter(Boolean).join(' · ')) : []),
+    h('div', { class: 'dsec' }, ux('access')),
+    h('div', { class: 'mut sm' }, ux('accessHelp')),
+    h('div', { class: 'fg' }, PLATFORMS.map((p) => field(p.label[lang === 'th' ? 1 : 0], sel[p.key]))),
+  ], [
+    !u.signed_up && u.status !== 'left' ? h('button', { type: 'button', class: 'btn', onclick: () => inviteLink(u) }, ux('copyLink')) : null,
+    h('button', { type: 'submit', class: 'btn p' }, t('save')),
+  ] as Node[], async () => {
+    let changed = 0;
+    for (const p of PLATFORMS) {
+      const cur = ctx.acc.find((a) => a.employee_id === u.id && a.platform === p.key)?.role ?? '';
+      if (sel[p.key].value === cur) continue;
+      const { error } = await sb.rpc('admin_set_access', { p_employee: u.id, p_platform: p.key, p_role: sel[p.key].value || null });
+      if (error) { toast(errText(error), 'err'); return; }
+      changed++;
+    }
+    if (changed) ctx.onChange();
+    toast(ux('saved')); close();
+    await ctx.reload(); ctx.render();
+  });
+}
+
+async function fnError(err: unknown) {
+  const c = (err as { context?: Response }).context;
+  try { const j = c ? await c.json() : null; if (j?.error) return String(j.error); } catch { /* fall through */ }
+  return errText(err);
+}
+
+async function inviteLink(u: PUser) {
+  const { data, error } = await sb.functions.invoke('core-invite', { body: { email: u.email, mode: 'link' } });
+  const err = error ? await fnError(error) : (data as { error?: string })?.error;
+  if (err) { toast(err, 'err'); return; }
+  const link = (data as { link: string }).link;
+  const box = h('textarea', { class: 'linkbox', rows: 4, readonly: true }, link) as HTMLTextAreaElement;
+  sheet(`${ux('linkFor')} ${u.name}`, [h('div', { class: 'banner warn' }, ux('linkHelp')), box], [
+    h('button', { type: 'button', class: 'btn p', onclick: async () => {
+      try { await navigator.clipboard.writeText(link); } catch { box.select(); document.execCommand('copy'); }
+      toast(ux('copied'));
+    } }, ux('copy')),
+  ]);
+  box.select();
+}
+
+async function inviteEmail(u: PUser) {
+  const { data, error } = await sb.functions.invoke('core-invite', { body: { email: u.email } });
+  const err = error ? await fnError(error) : (data as { error?: string })?.error;
+  if (err) { toast(err, 'err'); return; }
+  toast(`${ux('inviteSent')} ${ux('noSmtp')}`);
+}
+
+// ---------- roles & rights ----------
+function rolesTab(ctx: Ctx, users: PUser[]): Node[] {
+  const count = (pl: string, r: string) => ctx.acc.filter((a) => a.platform === pl && a.role === r && users.some((u) => u.id === a.employee_id)).length;
+  return PLATFORMS.map((p) => card(p.label[lang === 'th' ? 1 : 0], h('div', { class: 'tw' }, h('table', { class: 't' },
+    h('thead', null, h('tr', null, h('th', null, ux('roleCol')), h('th', null, ux('gives')), h('th', { class: 'n' }, ux('people')))),
+    h('tbody', null, p.roles.map(([r, en, th]) => h('tr', null, h('td', null, h('span', { class: 'pill acc' }, r)), h('td', { class: 'sm' }, lang === 'th' ? th : en), h('td', { class: 'n' }, String(count(p.key, r)))))))), { flush: true }));
+}
+
+// ---------- invite ----------
+function inviteTab(ctx: Ctx, users: PUser[]): Node[] {
+  const can = users.filter((u) => !u.signed_up && u.status !== 'left');
+  if (!can.length) return [card(ux('tInvite'), h('div', null, h('p', { class: 'sm' }, ux('inviteNone')), h('a', { class: 'btn', href: '../hr/#people' }, ux('addInHr'))))];
+  const who = h('select', null, can.map((u) => opt(u.id, `${u.name} · ${u.email}`, false))) as HTMLSelectElement;
+  const pick = () => can.find((u) => u.id === who.value)!;
+  return [card(ux('tInvite'), h('div', null,
+    h('p', { class: 'sm' }, ux('inviteNote')),
+    h('div', { class: 'fg' }, field(ux('invitePick'), who, { full: true })),
+    h('div', { class: 'banner warn sm' }, ux('noSmtp')),
+    h('div', { class: 'row' },
+      h('button', { class: 'btn p', onclick: () => inviteLink(pick()) }, ux('copyLink')),
+      h('button', { class: 'btn', onclick: () => inviteEmail(pick()) }, ux('sendEmail')),
+      h('button', { class: 'btn', onclick: () => editAccess(ctx, pick()) }, ux('editAccess')),
+      h('a', { class: 'btn ghost', href: '../hr/#people' }, ux('addInHr')))))];
+}
+
+// ---------- access review ----------
+type Review = { date: string; by_name: string | null; people: number; changes: number; note: string | null };
+let changesSinceOpen = 0;
+export const noteChange = () => { changesSinceOpen++; };
+
+function reviewTab(ctx: Ctx, users: PUser[], hist: Review[]): Node[] {
+  const withAcc = users.filter((u) => ctx.acc.some((a) => a.employee_id === u.id));
+  const flags = (u: PUser) => {
+    const f: [string, string][] = [];
+    if (u.status === 'left') f.push([ux('fLeft'), 'red']);
+    if (u.account && !u.last_sign_in) f.push([ux('fNever'), 'amb']);
+    else if (u.last_sign_in && Date.now() - Date.parse(u.last_sign_in) > 90 * DAY) f.push([ux('fIdle'), 'amb']);
+    if (ctx.acc.some((a) => a.employee_id === u.id && a.platform === 'admin')) f.push([ux('fAdmin'), '']);
+    return f;
+  };
+  const last = hist[hist.length - 1];
+  const due = !last || Date.now() - Date.parse(last.date) > 92 * DAY;
+  const note = h('input', { class: 'inp' }) as HTMLInputElement;
+  const toCheck = withAcc.filter((u) => flags(u).some(([, c]) => c)).length;
+  return [
+    due ? h('div', { class: 'banner warn' }, `${ux('reviewDue')}. ${last ? `${ux('reviewLast')}: ${fmtDate(last.date, lang)}` : ux('reviewNone')}`) : null,
+    h('div', { class: 'mut sm' }, ux('reviewNote')),
+    card(`${ux('access')} (${withAcc.length})${toCheck ? ` · ${ux('toCheck')} ${toCheck}` : ''}`, h('div', { class: 'tw' }, h('table', { class: 't' },
+      h('thead', null, h('tr', null, h('th', null, ux('user')), h('th', null, ux('access')), h('th', null, ux('lastIn')), h('th', null, ''), h('th', null, ''))),
+      h('tbody', null, withAcc.map((u) => h('tr', null,
+        h('td', null, h('div', { class: 'b' }, u.name), h('div', { class: 'xs mut' }, u.email)),
+        h('td', { class: 'wrapcell' }, h('div', { class: 'row' }, accPills(ctx.acc, u.id))),
+        h('td', { class: 'sm' }, u.last_sign_in ? fmtDate(u.last_sign_in, lang) : ux('never')),
+        h('td', null, h('div', { class: 'row' }, flags(u).map(([l, c]) => h('span', { class: `pill ${c}` }, l)))),
+        h('td', null, h('button', { class: 'btn sm', onclick: () => editAccess(ctx, u) }, ux('editAccess')))))))), { flush: true }),
+    card(ux('recordReview'), h('div', null,
+      h('div', { class: 'fg' }, field(ux('reviewNoteLbl'), note, { full: true })),
+      h('div', { class: 'row' }, h('button', { class: 'btn p', onclick: async () => {
+        const { error } = await sb.rpc('admin_access_review_done', { p_note: note.value, p_people: withAcc.length, p_changes: changesSinceOpen });
+        if (error) { toast(errText(error), 'err'); return; }
+        changesSinceOpen = 0; toast(ux('reviewDone')); ctx.render();
+      } }, ux('recordReview'))))),
+    hist.length ? card(ux('history'), h('div', { class: 'tw' }, h('table', { class: 't' },
+      h('thead', null, h('tr', null, h('th', null, (lang === 'th' ? 'วันที่' : 'Date')), h('th', null, ux('reviewedBy')), h('th', { class: 'n' }, ux('people')), h('th', { class: 'n' }, ux('changes')), h('th', null, ux('reviewNoteLbl')))),
+      h('tbody', null, hist.slice().reverse().map((x) => h('tr', null, h('td', null, fmtDateTime(x.date, lang)), h('td', null, x.by_name ?? ''), h('td', { class: 'n' }, String(x.people)), h('td', { class: 'n' }, String(x.changes)), h('td', { class: 'sm' }, x.note ?? '')))))), { flush: true }) : null,
+  ].filter(Boolean) as Node[];
+}
+
+// ---------- organisation profile ----------
+export function orgView(): Node {
+  const box = h('div', null, h('div', { class: 'empty' }, h('span', { class: 'spin sm', role: 'status', 'aria-label': '…' })));
+  void sb.rpc('org_profile').then(({ data, error }) => {
+    if (error) { mount(box, h('div', { class: 'banner bad' }, errText(error))); return; }
+    const o = (data ?? {}) as Record<string, string | null>;
+    const inp = (k: string, type = 'text') => h('input', { type, value: o[k] ?? '' }) as HTMLInputElement;
+    const f = { name: inp('name'), legal_name: inp('legal_name'), reg_no: inp('reg_no'), website: inp('website', 'url'),
+      address: h('textarea', { rows: 3 }, o.address ?? '') as HTMLTextAreaElement, email: inp('email', 'email'), phone: inp('phone', 'tel'),
+      lang: h('select', null, opt('en', 'English', (o.lang ?? 'en') === 'en'), opt('th', 'ไทย (Thai)', o.lang === 'th')) as HTMLSelectElement };
+    f.name.required = true;
+    mount(box, card(ux('profile'), h('form', { onsubmit: async (e: Event) => {
+      e.preventDefault();
+      const p: Record<string, string> = {};
+      for (const [k, el] of Object.entries(f)) p[k] = el.value;
+      const { error: err } = await sb.rpc('admin_org_save', { p });
+      if (err) { toast(errText(err), 'err'); return; }
+      toast(ux('saved'));
+    } },
+      h('div', { class: 'fg' }, field(ux('oName'), f.name), field(ux('oLegal'), f.legal_name), field(ux('oReg'), f.reg_no), field(ux('oWeb'), f.website),
+        field(ux('oAddr'), f.address, { full: true }), field(ux('oEmail'), f.email), field(ux('oPhone'), f.phone), field(ux('oLang'), f.lang, { help: ux('oLangHelp') })),
+      h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn p' }, ux('saveProfile'))))));
+  });
+  return box;
+}

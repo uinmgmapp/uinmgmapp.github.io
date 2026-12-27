@@ -405,6 +405,7 @@ export async function savePasskey(): Promise<string> {
 }
 
 export async function signOut() {
-  await sb.auth.signOut();
+  // this device only: the default ends every sign-in of the account, which signed the phone out when signing out on a computer
+  await sb.auth.signOut({ scope: 'local' });
   location.reload();
 }

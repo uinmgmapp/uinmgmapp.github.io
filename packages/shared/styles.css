@@ -380,3 +380,11 @@ dialog.find::backdrop{background:rgba(10,20,25,.45)}
 .kpi.red{box-shadow:inset 3px 0 0 var(--red)}.kpi.red .v{color:var(--red)}
 .pad{padding:8px 14px}
 @media (min-width:560px){.bcpans{grid-template-columns:repeat(3,1fr)}}
+/* the authenticator code pop-up (opens on top of any sheet) */
+dialog.sheet.mfa .bd{display:flex;flex-direction:column;gap:8px}
+dialog.sheet.mfa label{font-size:12.5px;color:var(--mut)}
+dialog.sheet.mfa input{font:600 22px var(--f-mono);letter-spacing:.35em;text-align:center;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+dialog.sheet.mfa .msg{font-size:13px;padding:8px 10px;border-radius:6px;background:var(--red-soft);color:var(--red)}
+dialog.sheet.mfa .msg:empty{display:none}
+dialog.sheet.mfa .qr{display:block;width:180px;height:180px;background:#fff;padding:8px;border-radius:8px;margin:8px auto}
+dialog.sheet.mfa .key{font:12px var(--f-mono);word-break:break-all;color:var(--mut);text-align:center}

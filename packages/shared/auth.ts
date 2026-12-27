@@ -196,38 +196,50 @@ export async function aal() {
  * Makes sure this session passed two-step sign-in. Enrolls a TOTP factor the
  * first time. Resolves true when the session is aal2.
  */
-export async function ensureMfa(root: HTMLElement, onCancel?: () => void): Promise<boolean> {
+export async function ensureMfa(_root?: HTMLElement, _onCancel?: () => void): Promise<boolean> {
   const lvl = await aal();
   if (lvl.current === 'aal2') return true;
   const { data: factors } = await sb.auth.mfa.listFactors();
   const totp = factors?.totp?.find((f) => f.status === 'verified');
+  // a pop-up of its own, so it opens on top of any sheet the person is filling in (that sheet stays as it was)
   return new Promise((resolve) => {
+    const dlg = h('dialog', { class: 'sheet mfa' });
+    let done = false;
+    const finish = (ok: boolean) => { if (done) return; done = true; dlg.close(); dlg.remove(); resolve(ok); };
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); finish(false); });
     const code = h('input', { inputmode: 'numeric', autocomplete: 'one-time-code', pattern: '[0-9]{6}', maxlength: 6, required: true });
     const msg = h('div', { class: 'msg bad' });
-    const back = onCancel ? h('div', { class: 'links' }, h('button', { type: 'button', class: 'lnk', onclick: () => { onCancel(); resolve(false); } }, '← ' + t('close'))) : null;
+    const body = h('div', { class: 'bd' });
     const show = (factorId: string, qr?: string, secret?: string) => {
-      screen(root, qr ? t('mfaSetup') : t('mfaTitle'), qr ? t('mfaScan') : t('mfaCode'),
+      body.replaceChildren(...[
+        h('p', { class: 'sm' }, qr ? t('mfaScan') : t('mfaCode')),
         qr ? h('img', { src: qr, alt: 'QR', class: 'qr' }) : null,
         secret ? h('div', { class: 'key' }, t('mfaKey'), ' ', secret) : null,
-        h('form', {
-          onsubmit: async (e: Event) => {
-            e.preventDefault();
-            const { error } = await sb.auth.mfa.challengeAndVerify({ factorId, code: code.value.trim() });
-            if (error) { msg.textContent = errText(error); return; }
-            await sb.auth.refreshSession();
-            toast(t('mfaOn'));
-            resolve(true);
-          },
-        }, h('label', null, t('mfaCode')), code, h('button', { class: 'go' }, t('verify'))),
-        msg, back);
+        h('label', null, t('mfaCode')), code, msg].filter(Boolean) as Node[]);
+      form.onsubmit = async (e: Event) => {
+        e.preventDefault();
+        const { error } = await sb.auth.mfa.challengeAndVerify({ factorId, code: code.value.trim() });
+        if (error) { msg.textContent = errText(error); return; }
+        await sb.auth.refreshSession();
+        toast(t('mfaOn'));
+        finish(true);
+      };
       code.focus();
     };
+    const form = h('form', null,
+      h('div', { class: 'hd' }, h('h2', null, totp ? t('mfaTitle') : t('mfaSetup')),
+        h('button', { type: 'button', class: 'btn ghost sm', onclick: () => finish(false), 'aria-label': t('close') }, '✕')),
+      body,
+      h('div', { class: 'ft' }, h('button', { class: 'btn p', type: 'submit' }, t('verify')), h('button', { type: 'button', class: 'btn', onclick: () => finish(false) }, t('close'))));
+    dlg.appendChild(form);
+    document.body.appendChild(dlg);
+    dlg.showModal();
     if (totp) { show(totp.id); return; }
     (async () => {
       // remove a half-finished enrolment, then start again
       for (const f of factors?.all ?? []) if (f.status === 'unverified') await sb.auth.mfa.unenroll({ factorId: f.id });
       const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Authenticator ' + new Date().toISOString().slice(0, 10) });
-      if (error || !data) { msg.textContent = errText(error); screen(root, t('mfaSetup'), null, msg, back); return; }
+      if (error || !data) { msg.textContent = errText(error); body.replaceChildren(msg); return; }
       show(data.id, data.totp.qr_code, data.totp.secret);
     })();
   });

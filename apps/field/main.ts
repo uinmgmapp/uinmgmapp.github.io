@@ -1,5 +1,6 @@
 import '../../packages/shared/fonts';
 import '../../packages/shared/styles.css';
+import { textSize, setTextSize, type TextSize } from './textsize';
 import { sb, whoami, errText, isNetworkError, type Whoami, can } from '../../packages/shared/supabase';
 import { requireSession, ensureMfa, signOut, notice, passkeysAvailable, savePasskey, aal, confirmItsYou, stepOk } from '../../packages/shared/auth';
 import { card, sheet } from '../../packages/shared/shell';
@@ -982,6 +983,9 @@ async function moreView() {
       h('div', { class: 'row' }, h('span', { class: 'mut sm' }, t('theme') + ':'),
         ...[['', t('themeDevice')], ['light', t('themeLight')], ['dark', t('themeDark')]].map(([v, l]) =>
           h('button', { class: `btn sm ${theme === v ? 'p' : ''}`, onclick: () => setTheme(v) }, l))),
+      h('div', { class: 'row' }, h('span', { class: 'mut sm' }, (lang === 'th' ? 'ขนาดตัวอักษร' : 'Text size') + ':'),
+        ...([['', lang === 'th' ? 'ปกติ' : 'Default'], ['l', lang === 'th' ? 'ใหญ่' : 'Large'], ['xl', lang === 'th' ? 'ใหญ่มาก' : 'Extra large']] as [TextSize, string][]).map(([v, l]) =>
+          h('button', { class: `btn sm ${textSize() === v ? 'p' : ''}`, onclick: () => { setTextSize(v); render(); } }, l))),
     ]),
     card(null, h('div', { class: 'row' },
       h('button', {

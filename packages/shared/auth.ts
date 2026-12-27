@@ -76,7 +76,21 @@ async function licenceStop(root: HTMLElement): Promise<boolean> {
 export async function requireSession(root: HTMLElement): Promise<Session> {
   const s = await signedIn(root);
   if (await licenceStop(root)) return new Promise<Session>(() => {});
+  await askSecondStep();
   return s;
+}
+
+/**
+ * On a computer, right after signing in: ask for the second step straight away (approve on my phone, or the code),
+ * for people who have set it up. Once per browser tab; closing it is fine, the next step that needs it asks again.
+ */
+async function askSecondStep() {
+  if (isPhone() || appKind() !== 'web' || !navigator.onLine || sessionStorage.getItem('uinmgm-2fa-asked')) return;
+  sessionStorage.setItem('uinmgm-2fa-asked', '1');
+  const lvl = await aal();
+  if (lvl.next !== 'aal2' || lvl.current === 'aal2') return;
+  if (await verified()) return;
+  await ensureMfa();
 }
 
 async function signedIn(root: HTMLElement): Promise<Session> {
@@ -133,6 +147,7 @@ async function signedIn(root: HTMLElement): Promise<Session> {
       msg);
     email.focus();
   });
+  sessionStorage.removeItem('uinmgm-2fa-asked');   // a new sign-in: ask for the second step again
   await guard(root);
   return got;
 }
@@ -386,6 +401,7 @@ export async function savePasskey(): Promise<string> {
 }
 
 export async function signOut() {
+  sessionStorage.removeItem('uinmgm-2fa-asked');
   await sb.auth.signOut();
   location.reload();
 }

@@ -542,9 +542,12 @@ async function leaveView() {
 async function teamView() {
   if (!navigator.onLine) return h('div', { class: 'banner warn' }, t('offline'));
   const today = new Date(); today.setHours(0, 0, 0, 0);
-  const [lv, pu] = await Promise.all([
+  // everything on this tab loads at the same time, not one after another
+  const [lv, pu, members, extras] = await Promise.all([
     sb.from('leave_requests').select('*').eq('status', 'pending').neq('employee_id', me!.employee!.id).order('start_date'),
     sb.from('punches').select('*').neq('employee_id', me!.employee!.id).gte('device_time', today.toISOString()).order('device_time', { ascending: false }),
+    teamList(bcpHooks()),
+    teamExtras(ctx()),
   ]);
   if (lv.error || pu.error) return h('div', { class: 'banner bad' }, errText(lv.error || pu.error));
   const needMfa = async () => ensureMfa(root, () => render());
@@ -569,7 +572,7 @@ async function teamView() {
     h('div', { class: 'kpis' },
       h('div', { class: leaves.length ? 'kpi amb' : 'kpi' }, h('div', { class: 'v' }, leaves.length), h('div', { class: 'l' }, t('pendingLeave'))),
       h('div', { class: 'kpi' }, h('div', { class: 'v' }, punches.length), h('div', { class: 'l' }, t('teamToday')))),
-    await teamList(bcpHooks()),
+    members,
     card(t('toDecide'), !leaves.length ? h('div', { class: 'empty' }, t('nothing')) : h('ul', { class: 'list' }, leaves.map((r) => h('li', null,
       h('div', { class: 'grow' },
         h('div', { class: 'b' }, r.employee_name ?? ''),
@@ -583,7 +586,7 @@ async function teamView() {
           h('span', { class: 'mono' }, new Date(p.device_time).toLocaleTimeString(lang === 'th' ? 'th-TH' : 'en-GB', { hour: '2-digit', minute: '2-digit' }))),
         h('div', { class: 'xs mut' }, [p.site_name, p.method === 'code' ? t('byCode') : p.inside_fence ? t('inside') : t('outside'), p.offline ? t('offline') : ''].filter(Boolean).join(' · '))),
       p.voided ? h('span', { class: 'pill red' }, t('voided')) : h('button', { class: 'btn sm', onclick: () => voidIt(p) }, t('voidEntry'))))), { flush: true }),
-    ...(await teamExtras(ctx())));
+    ...extras);
 }
 
 /** A mock-up of the employee ID card: photo (initials until photos are added), number, name and unit. */

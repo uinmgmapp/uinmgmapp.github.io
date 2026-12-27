@@ -5,6 +5,7 @@
 // phone's own Face ID or fingerprint check with the saved passkey unlocks it.
 import { sb, errText } from '../../packages/shared/supabase';
 import { passkeysAvailable, signOut, localPasskeyCheck } from '../../packages/shared/auth';
+import { passkeySignIn, preparePasskey } from '../../packages/shared/passkey';
 import { checkinNow } from '../../packages/shared/devices';
 import { h, mount } from '../../packages/shared/ui';
 import { t } from '../../packages/shared/i18n';
@@ -17,6 +18,7 @@ const localCheck = localPasskeyCheck;
 /** who.label: the employee ID or the full name, as Admin > Field app sets. */
 export function relock(root: HTMLElement, who: { userId: string; email: string; label: string }): Promise<void> {
   return new Promise((done) => {
+    preparePasskey();   // fetch the challenge now, so Face ID opens on the first tap
     const msg = h('div', { class: 'msg bad' });
     const sameUser = async (id: string | undefined) => {
       if (id === who.userId) { await checkinNow().catch(() => undefined); done(); return true; }
@@ -28,7 +30,7 @@ export function relock(root: HTMLElement, who: { userId: string; email: string; 
         if (await localCheck()) done(); else msg.textContent = t('unlockFailed');
         return;
       }
-      const { data, error } = await sb.auth.signInWithPasskey();
+      const { data, error } = await passkeySignIn();
       if (error || !data?.session) { msg.textContent = errText(error) || t('unlockFailed'); return; }
       await sameUser(data.session.user.id);
     } }, t('unlockPasskey')) : null;

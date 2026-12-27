@@ -1,3 +1,4 @@
+import { passkeySignIn, preparePasskey } from './passkey';
 import { sb, errText } from './supabase';
 import { h, mount, toast } from './ui';
 import { t, toggleLang, lang } from './i18n';
@@ -127,12 +128,13 @@ async function signedIn(root: HTMLElement): Promise<Session> {
       h('label', null, t('email')), email,
       h('label', null, t('password')), pw,
       go);
+    if (passkeysAvailable()) preparePasskey();   // so Face ID opens on the first tap
     const pk = passkeysAvailable() ? h('div', null,
       h('div', { class: 'links' }, h('span', null, t('or'))),
       h('button', {
         type: 'button', class: 'go alt', onclick: async () => {
           msg.className = 'msg bad'; msg.textContent = '';
-          const { data, error } = await sb.auth.signInWithPasskey();
+          const { data, error } = await passkeySignIn();
           if (error || !data?.session) { msg.textContent = passkeyErr(error); return; }
           resolve(data.session);
         },
@@ -286,11 +288,12 @@ export async function ensureMfa(_root?: HTMLElement, _onCancel?: () => void): Pr
     const body = h('div', { class: 'bd' });
     // on a phone, Face ID or fingerprint first (as at sign-in); the code stays below as the fallback
     const pkMsg = h('div', { class: 'msg' });
+    if (passkeysAvailable()) preparePasskey();   // so Face ID opens on the first tap
     const pk = !passkeysAvailable() ? phoneApproveBlock((ok) => finish(ok)) : h('div', { class: 'pkstep' },
       h('button', { type: 'button', class: 'btn p', onclick: async () => {
         pkMsg.textContent = '';
-        const before = (await sb.auth.getUser()).data.user?.id;
-        const { data, error } = await sb.auth.signInWithPasskey();
+        const before = (await sb.auth.getSession()).data.session?.user.id;
+        const { data, error } = await passkeySignIn();
         if (error || !data?.session) { pkMsg.textContent = passkeyErr(error); return; }
         if (data.session.user.id !== before) { await sb.auth.signOut({ scope: 'local' }); location.reload(); return; }
         await checkinNow().catch(() => undefined);
@@ -364,11 +367,12 @@ export async function confirmItsYou(opts: { local?: boolean } = {}): Promise<boo
     dlg.addEventListener('cancel', (e) => { e.preventDefault(); finish(false); });
     const msg = h('div', { class: 'msg' });
     const code = h('input', { inputmode: 'numeric', autocomplete: 'one-time-code', pattern: '[0-9]{6}', maxlength: 6, required: true });
+    if (passkeysAvailable()) preparePasskey();   // so Face ID opens on the first tap
     const pk = !passkeysAvailable() ? phoneApproveBlock((ok) => finish(ok)) : h('div', { class: 'pkstep' },
       h('button', { type: 'button', class: 'btn p', onclick: async () => {
         msg.textContent = '';
-        const before = (await sb.auth.getUser()).data.user?.id;
-        const { data, error } = await sb.auth.signInWithPasskey();
+        const before = (await sb.auth.getSession()).data.session?.user.id;
+        const { data, error } = await passkeySignIn();
         if (error || !data?.session) { msg.textContent = passkeyErr(error); return; }
         if (data.session.user.id !== before) { await sb.auth.signOut({ scope: 'local' }); location.reload(); return; }
         await checkinNow().catch(() => undefined);

@@ -403,3 +403,4 @@ input.switch:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .swlist{display:flex;flex-direction:column}
 .swrow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line2);cursor:pointer}
 .swrow:last-child{border-bottom:none}.swrow .grow{display:flex;flex-direction:column;gap:2px}
+.swrow>.grow{flex:1 1 auto;min-width:0}.swrow>input.switch{margin-left:auto}

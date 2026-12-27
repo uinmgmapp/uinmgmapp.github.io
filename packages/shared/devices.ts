@@ -34,6 +34,11 @@ async function ended() {
   location.reload();
 }
 
+/** After a new sign-in on this same device (a passkey check for an approval), register the new session in place of the old one. */
+export async function checkinNow() {
+  await sb.rpc('device_checkin', { p_kind: appKind(), p_label: deviceLabel(), p_device: deviceKey() });
+}
+
 let watching = false;
 /**
  * Registers this session as a device and keeps checking that it is still live.

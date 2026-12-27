@@ -3,7 +3,7 @@ import { h, mount, toast } from './ui';
 import { t, toggleLang, lang } from './i18n';
 import type { Session } from '@supabase/supabase-js';
 import { isPhone } from './device';
-import { deviceGuard, takeEndedNotice, appKind } from './devices';
+import { deviceGuard, takeEndedNotice, appKind, checkinNow } from './devices';
 
 /** Passkeys (Face ID, fingerprint, screen lock) are offered on phones whose browser supports them. */
 export const passkeysAvailable = () => isPhone() && typeof window.PublicKeyCredential === 'function';
@@ -196,9 +196,20 @@ export async function aal() {
  * Makes sure this session passed two-step sign-in. Enrolls a TOTP factor the
  * first time. Resolves true when the session is aal2.
  */
+/** True when this sign-in already counts as two-step: the authenticator code, or a passkey (Face ID, fingerprint or the phone's PIN). */
+async function verified(): Promise<boolean> {
+  if ((await aal()).current === 'aal2') return true;
+  const { data } = await sb.auth.getSession();
+  const tok = data.session?.access_token;
+  if (!tok) return false;
+  try {
+    const claims = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as { amr?: { method?: string }[] };
+    return (claims.amr ?? []).some((a) => a.method === 'passkey');
+  } catch { return false; }
+}
+
 export async function ensureMfa(_root?: HTMLElement, _onCancel?: () => void): Promise<boolean> {
-  const lvl = await aal();
-  if (lvl.current === 'aal2') return true;
+  if (await verified()) return true;
   const { data: factors } = await sb.auth.mfa.listFactors();
   const totp = factors?.totp?.find((f) => f.status === 'verified');
   // a pop-up of its own, so it opens on top of any sheet the person is filling in (that sheet stays as it was)
@@ -210,6 +221,19 @@ export async function ensureMfa(_root?: HTMLElement, _onCancel?: () => void): Pr
     const code = h('input', { inputmode: 'numeric', autocomplete: 'one-time-code', pattern: '[0-9]{6}', maxlength: 6, required: true });
     const msg = h('div', { class: 'msg bad' });
     const body = h('div', { class: 'bd' });
+    // on a phone, Face ID or fingerprint first (as at sign-in); the code stays below as the fallback
+    const pkMsg = h('div', { class: 'msg' });
+    const pk = passkeysAvailable() ? h('div', { class: 'pkstep' },
+      h('button', { type: 'button', class: 'btn p', onclick: async () => {
+        pkMsg.textContent = '';
+        const before = (await sb.auth.getUser()).data.user?.id;
+        const { data, error } = await sb.auth.signInWithPasskey();
+        if (error || !data?.session) { pkMsg.textContent = passkeyErr(error); return; }
+        if (data.session.user.id !== before) { await sb.auth.signOut({ scope: 'local' }); location.reload(); return; }
+        await checkinNow().catch(() => undefined);
+        finish(true);
+      } }, t('mfaPasskey')), pkMsg,
+      h('div', { class: 'or' }, t('or'))) : null;
     const show = (factorId: string, qr?: string, secret?: string) => {
       body.replaceChildren(...[
         h('p', { class: 'sm' }, qr ? t('mfaScan') : t('mfaCode')),
@@ -229,8 +253,8 @@ export async function ensureMfa(_root?: HTMLElement, _onCancel?: () => void): Pr
     const form = h('form', null,
       h('div', { class: 'hd' }, h('h2', null, totp ? t('mfaTitle') : t('mfaSetup')),
         h('button', { type: 'button', class: 'btn ghost sm', onclick: () => finish(false), 'aria-label': t('close') }, '✕')),
-      body,
-      h('div', { class: 'ft' }, h('button', { class: 'btn p', type: 'submit' }, t('verify')), h('button', { type: 'button', class: 'btn', onclick: () => finish(false) }, t('close'))));
+      pk, body,
+      h('div', { class: 'ft' }, h('button', { class: pk ? 'btn' : 'btn p', type: 'submit' }, t('verify')), h('button', { type: 'button', class: 'btn', onclick: () => finish(false) }, t('close'))));
     dlg.appendChild(form);
     document.body.appendChild(dlg);
     dlg.showModal();

@@ -388,3 +388,6 @@ dialog.sheet.mfa .msg{font-size:13px;padding:8px 10px;border-radius:6px;backgrou
 dialog.sheet.mfa .msg:empty{display:none}
 dialog.sheet.mfa .qr{display:block;width:180px;height:180px;background:#fff;padding:8px;border-radius:8px;margin:8px auto}
 dialog.sheet.mfa .key{font:12px var(--f-mono);word-break:break-all;color:var(--mut);text-align:center}
+dialog.sheet.mfa .pkstep{display:flex;flex-direction:column;gap:8px;padding:14px 16px 0}
+dialog.sheet.mfa .pkstep .btn{min-height:44px;justify-content:center}
+dialog.sheet.mfa .pkstep .or{text-align:center;font-size:12px;color:var(--mut)}

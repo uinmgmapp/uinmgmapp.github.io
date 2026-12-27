@@ -32,7 +32,10 @@ Deno.serve(async (req) => {
   const asCaller = createClient(url, anon, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
   const { data: me, error: meErr } = await asCaller.rpc('whoami');
   if (meErr || !me) return reply(401, { error: 'Sign in again.' });
-  if (!me.access?.admin && !me.access?.hr) return reply(403, { error: 'Only HR or an admin can send invitations.' });
+  // an admin, or someone with the 'Send sign-in invitations' right in HR (Admin > Users Management > Roles & rights)
+  const hrRights: string[] | undefined = me.rights?.hr;
+  const mayInvite = Boolean(me.access?.admin) || (hrRights ? hrRights.includes('people.invite') : Boolean(me.access?.hr));
+  if (!mayInvite) return reply(403, { error: 'Only HR or an admin can send invitations.' });
   if (me.aal !== 'aal2') return reply(403, { error: 'This step needs two-step sign-in (MFA).' });
 
   let body: { email?: string; mode?: string };

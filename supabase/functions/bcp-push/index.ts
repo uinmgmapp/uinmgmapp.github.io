@@ -15,29 +15,30 @@ function same(a: string, b: string) {
   let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return d === 0;
 }
-async function keys() {
+async function stored() {
   const { data, error } = await db.rpc('bcp_push_keys');
   if (error) throw error;
-  let k = (data ?? {}) as Record<string, string>;
-  if (!k.vapid_public || !k.vapid_private) {
-    const v = webpush.generateVAPIDKeys();
-    const { error: e2 } = await db.rpc('bcp_vapid_init', { p_public: v.publicKey, p_private: v.privateKey });
-    if (e2) throw e2;
-    const again = await db.rpc('bcp_push_keys');
-    k = (again.data ?? {}) as Record<string, string>;
-  }
-  return k;
+  return (data ?? {}) as Record<string, string>;
+}
+// The notification key pair is made on the first signed call, never on a call from someone else.
+async function withVapid(k: Record<string, string>) {
+  if (k.vapid_public && k.vapid_private) return k;
+  const v = webpush.generateVAPIDKeys();
+  const { error } = await db.rpc('bcp_vapid_init', { p_public: v.publicKey, p_private: v.privateKey });
+  if (error) throw error;
+  return stored();
 }
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json' } });
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
-  let input: { p_body?: string; p_sig?: string; init?: boolean };
+  let input: { p_body?: string; p_sig?: string };
   try { input = await req.json(); } catch { return json({ error: 'Bad request' }, 400); }
-  const k = await keys();
-  if (input.init) return json({ ready: !!k.vapid_public });
+  // every call must be signed by the database (security review 2026-12-28: an unsigned "init" call was accepted before)
+  let k = await stored();
   if (!k.bcp_push_secret || typeof input.p_body !== 'string' || typeof input.p_sig !== 'string') return json({ error: 'Bad request' }, 400);
   if (!same(await hmac(k.bcp_push_secret, input.p_body), input.p_sig)) return json({ error: 'Bad signature' }, 401);
+  k = await withVapid(k);
   const body = JSON.parse(input.p_body) as { ts: number; title: string; body: string; url: string; tag: string; subs: { id: string; endpoint: string; p256dh: string; auth: string }[] };
   if (Math.abs(Date.now() / 1000 - body.ts) > 300) return json({ error: 'Too old' }, 401);
   webpush.setVapidDetails('https://uinmgmapp.github.io/field/', k.vapid_public, k.vapid_private);

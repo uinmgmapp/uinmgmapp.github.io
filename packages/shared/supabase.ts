@@ -1,6 +1,21 @@
 import { createClient } from '@supabase/supabase-js';
 import { CONFIG } from './config';
 
+// Never run inside another site's frame (clickjacking). GitHub Pages cannot send a "do not frame" header,
+// and browsers ignore that rule in a page tag, so the page stops itself. Our own pages may frame each other.
+// Every app loads this file before anything else runs, so a throw here stops the whole app.
+function framedByOtherSite(): boolean {
+  if (window.top === window.self) return false;
+  try { return window.top!.location.origin !== location.origin; } catch { return true; }
+}
+if (framedByOtherSite()) {
+  const a = document.createElement('a');
+  a.href = location.href; a.target = '_top'; a.rel = 'noopener';
+  a.textContent = 'Open this page in its own window';
+  document.body.replaceChildren(a);
+  throw new Error('Stopped: this page was opened inside another site.');
+}
+
 export const sb = createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
 });

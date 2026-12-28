@@ -68,3 +68,5 @@ input.pin{font:600 28px var(--f-mono);letter-spacing:.3em;text-align:center;padd
 .prline{border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:8px;display:grid;gap:8px}
 .prline input,.prline select{padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel);min-width:0;font:inherit}
 .prrow{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}.prrow>*{flex:1 1 90px}.prrow>button{flex:0 0 auto}
+.ls-full{padding:0;background:#fff;align-items:center;justify-content:center}
+.ls-full img{width:100%;height:100%;object-fit:contain;display:block}

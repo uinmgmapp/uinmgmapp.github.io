@@ -5,7 +5,7 @@ import { h, toast } from '../../packages/shared/ui';
 import { lang } from '../../packages/shared/i18n';
 import { card, field } from '../../packages/shared/shell';
 
-export type Slide = { id: string; sort?: number; layout: 'title' | 'points' | 'picture' | 'quote'; heading: string; heading_th: string | null; body: string | null; body_th: string | null;
+export type Slide = { id: string; sort?: number; layout: 'title' | 'points' | 'picture' | 'quote' | 'full'; heading: string; heading_th: string | null; body: string | null; body_th: string | null;
   script: string | null; script_th: string | null; image_path: string | null; audio_en: string | null; audio_th: string | null; audio_en_for: string | null; audio_th_for: string | null };
 export type Section = { id: string; sort?: number; title: string; title_th: string | null; stop_en: number | null; stop_th: number | null; questions_n: number; passed: boolean; slides: Slide[] };
 export type Lesson = { course_id: string; mode: 'slides' | 'video'; video_en: string | null; video_th: string | null; voice_en: boolean; voice_th: boolean; final_n: number; sections: Section[] };
@@ -28,7 +28,7 @@ const T = {
     voiceEn: 'Read the English script with the device\'s voice when a slide has no audio file', voiceTh: 'Read the Thai script with the device\'s voice when a slide has no audio file',
     videoEn: 'English video (MP4)', videoTh: 'Thai video (MP4)', videoHelp: 'Up to 50 MB. People see the video in their language, or the other one if theirs is missing.',
     stopAtEn: 'Quiz stop at, English video (m:ss)', stopAtTh: 'Quiz stop at, Thai video (m:ss)', stopAtHelp: 'Where this section ends in the video. Leave empty for no stop.',
-    addSection: 'Section', addSlide: 'Slide', secTitle: 'Section title', secTitleTh: 'Section title (Thai)', layout: 'Layout', lay_title: 'Title', lay_points: 'Points', lay_picture: 'Picture and points', lay_quote: 'Big statement',
+    addSection: 'Section', addSlide: 'Slide', secTitle: 'Section title', secTitleTh: 'Section title (Thai)', layout: 'Layout', lay_title: 'Title', lay_points: 'Points', lay_picture: 'Picture and points', lay_quote: 'Big statement', lay_full: 'Uploaded slide (whole page)',
     heading: 'Heading', headingTh: 'Heading (Thai)', points: 'Points (one per line)', pointsTh: 'Points in Thai (one per line)', script: 'Script read out (English)', scriptTh: 'Script read out (Thai)',
     picture: 'Picture', pictureHelp: 'PNG, JPG or WebP, up to 5 MB.', removePic: 'Remove picture', audioEn: 'English audio file', audioTh: 'Thai audio file', audioHelp: 'MP3, M4A or WAV. Plays instead of the device\'s voice.',
     removeAudio: 'Remove audio', listen: 'Listen', stale: 'The script changed since this audio was added.', stopQs: 'Quiz stop', noStopQs: 'No quiz stop. Add questions to make people answer them before the next section.',
@@ -38,6 +38,9 @@ const T = {
     finalCard: 'Final test', deleteLesson: 'Remove the lesson', deleteAsk: 'Remove the whole lesson, its slides and quiz stop questions? Files stay in storage.', untitled: '(no heading)',
     edHelpLearner: 'Watch the lesson and answer the quiz stops along the way. When you finish, take the final test. A pass finishes this course for you.',
     secFor: 'Section {n}', slideN: 'Slide {n}', hasAudio: 'audio', hasPic: 'picture', script0: 'no script',
+    upSlides: 'Upload slides', upSlidesHelp: 'Add your own slides to this section: a PDF, or slide pictures (PNG or JPG). From PowerPoint, Keynote, Google Slides or Canva, save or download as PDF first. Each page becomes a slide; then add its English and Thai script.',
+    upReading: 'Reading page {a} of {b}…', upSending: 'Uploading slide {a} of {b}…', upDone: '{n} slides added. Add a script to each, then save the lesson.', upTooMany: 'This PDF has {n} pages. Up to 100 pages at a time.',
+    upFail: 'Could not read that file. Save it again as PDF and try once more.', upPdfText: 'Text on this page:',
   },
   th: {
     play: 'เล่น', pause: 'หยุดชั่วคราว', prev: 'สไลด์ก่อนหน้า', next: 'สไลด์ถัดไป', text: 'ข้อความ', lessonDone: 'คุณเรียนบทเรียนจบแล้ว', finalNext: 'ต่อไปทำแบบทดสอบท้ายบท ต้องผ่านจึงจะจบหลักสูตร',
@@ -52,7 +55,7 @@ const T = {
     voiceEn: 'ใช้เสียงของอุปกรณ์อ่านบทภาษาอังกฤษเมื่อสไลด์ไม่มีไฟล์เสียง', voiceTh: 'ใช้เสียงของอุปกรณ์อ่านบทภาษาไทยเมื่อสไลด์ไม่มีไฟล์เสียง',
     videoEn: 'วิดีโอภาษาอังกฤษ (MP4)', videoTh: 'วิดีโอภาษาไทย (MP4)', videoHelp: 'ไม่เกิน 50 MB ผู้เรียนจะเห็นวิดีโอภาษาของตน หรืออีกภาษาหนึ่งถ้าไม่มี',
     stopAtEn: 'จุดหยุดถามในวิดีโอภาษาอังกฤษ (น:วว)', stopAtTh: 'จุดหยุดถามในวิดีโอภาษาไทย (น:วว)', stopAtHelp: 'เวลาที่ส่วนนี้จบในวิดีโอ เว้นว่างถ้าไม่ต้องหยุด',
-    addSection: 'ส่วน', addSlide: 'สไลด์', secTitle: 'ชื่อส่วน', secTitleTh: 'ชื่อส่วน (ไทย)', layout: 'รูปแบบ', lay_title: 'หัวเรื่อง', lay_points: 'หัวข้อย่อย', lay_picture: 'ภาพและหัวข้อย่อย', lay_quote: 'ข้อความเด่น',
+    addSection: 'ส่วน', addSlide: 'สไลด์', secTitle: 'ชื่อส่วน', secTitleTh: 'ชื่อส่วน (ไทย)', layout: 'รูปแบบ', lay_title: 'หัวเรื่อง', lay_points: 'หัวข้อย่อย', lay_picture: 'ภาพและหัวข้อย่อย', lay_quote: 'ข้อความเด่น', lay_full: 'สไลด์ที่อัปโหลด (ทั้งหน้า)',
     heading: 'หัวเรื่อง (อังกฤษ)', headingTh: 'หัวเรื่อง (ไทย)', points: 'หัวข้อย่อย (อังกฤษ บรรทัดละข้อ)', pointsTh: 'หัวข้อย่อย (ไทย บรรทัดละข้อ)', script: 'บทบรรยาย (อังกฤษ)', scriptTh: 'บทบรรยาย (ไทย)',
     picture: 'ภาพ', pictureHelp: 'PNG, JPG หรือ WebP ไม่เกิน 5 MB', removePic: 'เอาภาพออก', audioEn: 'ไฟล์เสียงภาษาอังกฤษ', audioTh: 'ไฟล์เสียงภาษาไทย', audioHelp: 'MP3, M4A หรือ WAV เล่นแทนเสียงของอุปกรณ์',
     removeAudio: 'เอาเสียงออก', listen: 'ฟัง', stale: 'บทบรรยายเปลี่ยนไปหลังจากใส่ไฟล์เสียงนี้', stopQs: 'คำถามระหว่างบท', noStopQs: 'ยังไม่มีคำถาม เพิ่มคำถามเพื่อให้ผู้เรียนตอบก่อนไปส่วนถัดไป',
@@ -62,6 +65,9 @@ const T = {
     finalCard: 'แบบทดสอบท้ายบท', deleteLesson: 'ลบบทเรียน', deleteAsk: 'ลบบทเรียนทั้งหมด สไลด์ และคำถามระหว่างบท? ไฟล์ยังอยู่ในที่เก็บ', untitled: '(ไม่มีหัวเรื่อง)',
     edHelpLearner: 'ดูบทเรียนและตอบคำถามระหว่างบทไปตามลำดับ เมื่อจบแล้วทำแบบทดสอบท้ายบท ถ้าผ่านถือว่าจบหลักสูตรนี้',
     secFor: 'ส่วนที่ {n}', slideN: 'สไลด์ {n}', hasAudio: 'เสียง', hasPic: 'ภาพ', script0: 'ไม่มีบท',
+    upSlides: 'อัปโหลดสไลด์', upSlidesHelp: 'เพิ่มสไลด์ของคุณเองในส่วนนี้: ไฟล์ PDF หรือภาพสไลด์ (PNG หรือ JPG) จาก PowerPoint, Keynote, Google Slides หรือ Canva ให้บันทึกหรือดาวน์โหลดเป็น PDF ก่อน แต่ละหน้าจะเป็นหนึ่งสไลด์ แล้วเพิ่มบทอ่านภาษาอังกฤษและภาษาไทย',
+    upReading: 'กำลังอ่านหน้า {a} จาก {b}…', upSending: 'กำลังอัปโหลดสไลด์ {a} จาก {b}…', upDone: 'เพิ่มแล้ว {n} สไลด์ เพิ่มบทอ่านในแต่ละสไลด์ แล้วบันทึกบทเรียน', upTooMany: 'PDF นี้มี {n} หน้า อัปโหลดได้ครั้งละไม่เกิน 100 หน้า',
+    upFail: 'อ่านไฟล์นี้ไม่ได้ ลองบันทึกเป็น PDF ใหม่แล้วลองอีกครั้ง', upPdfText: 'ข้อความในหน้านี้:',
   },
 };
 type LK = keyof typeof T.en;
@@ -129,6 +135,7 @@ export function drawSlide(x: Slide, l: L, secTitle: string) {
   const head = pick(x.heading, x.heading_th, l);
   const pts = pick(x.body, x.body_th, l).split('\n').map((s) => s.trim()).filter(Boolean);
   const kids: (Node | null)[] = [];
+  if (x.layout === 'full') return h('div', { class: 'ls ls-full' }, x.image_path && url(x.image_path) ? h('img', { src: url(x.image_path), alt: head }) : h('div', { class: 'ls-kick' }, head));
   if (x.layout === 'title') kids.push(h('div', { class: 'ls-title' }, h('div', { class: 'ls-kick' }, secTitle), h('h2', null, head), pts.length ? h('p', null, pts.join(' ')) : null));
   else if (x.layout === 'quote') kids.push(h('div', { class: 'ls-quote' }, h('div', { class: 'ls-big' }, pts.join(' ') || head), pts.length && head ? h('div', { class: 'ls-by' }, head) : null));
   else {
@@ -347,6 +354,8 @@ export function closeEditor() { draft = null; if ('speechSynthesis' in window) s
 type Q = { id: string; section_id: string | null; text: string; text_th: string | null; options: { key: string; en: string; th?: string | null }[]; answer: string[]; active: boolean; sort: number };
 export function lessonEditor(courseId: string, server: Lesson | null, ctx: {
   ensureMfa: () => Promise<boolean>; questions: () => Q[]; editQuestion: (sectionId: string, q?: Q) => void; onBack: () => void; onPreview: () => void; onSaved: () => Promise<void>; rerender: () => void;
+  /** Training only: turn a PDF into page pictures. Left out where the lesson is only played. */
+  readPdf?: (f: File, onPage: (n: number, total: number) => void) => Promise<{ blob: Blob; text: string }[]>;
 }): HTMLElement[] {
   if (!draft || draft.course_id !== courseId) {
     const base: Lesson = server ? structuredClone(server) : { course_id: courseId, mode: 'slides', video_en: null, video_th: null, voice_en: true, voice_th: true, final_n: 0, sections: [blankSection(1)] };
@@ -418,12 +427,58 @@ export function lessonEditor(courseId: string, server: Lesson | null, ctx: {
         h('div', { class: 'xs mut' }, q.options.map((o) => (q.answer.includes(o.key) ? '✓ ' : '') + (lang === 'th' && o.th ? o.th : o.en)).join(' · ')))))) : h('div', { class: 'xs mut' }, lx('noStopQs')),
       h('button', { type: 'button', class: 'btn sm', onclick: () => { if (!D.saved.has(s.id) || D.dirty) { toast(lx('saveFirst'), 'err'); return; } ctx.editQuestion(s.id); } }, '+ ' + lx('addQ')));
     return card(lx('secFor').replace('{n}', String(i + 1)), [h('div', { class: 'fg' }, field(lx('secTitle'), tIn), field(lx('secTitleTh'), tTh), ...stops), slides,
-      D.mode === 'slides' ? h('button', { type: 'button', class: 'btn sm', onclick: () => { const x = blankSlide(); s.slides.push(x); D.openSlide = x.id; touch(); ctx.rerender(); } }, '+ ' + lx('addSlide')) : null,
+      D.mode === 'slides' ? h('div', { class: 'row pad0' },
+        h('button', { type: 'button', class: 'btn sm', onclick: () => { const x = blankSlide(); s.slides.push(x); D.openSlide = x.id; touch(); ctx.rerender(); } }, '+ ' + lx('addSlide')),
+        ctx.readPdf ? upBtn(s) : null) : null,
+      D.mode === 'slides' && ctx.readPdf ? h('div', { class: 'help' }, lx('upSlidesHelp')) : null,
       stopBox] as Node[], { acts: [
       h('button', { type: 'button', class: 'btn sm ghost', title: lx('up'), onclick: () => move(D.sections, i, -1) }, '↑'),
       h('button', { type: 'button', class: 'btn sm ghost', title: lx('down'), onclick: () => move(D.sections, i, 1) }, '↓'),
       h('button', { type: 'button', class: 'btn sm ghost', title: lx('remove'), onclick: () => { if (!confirm(lx('removeSec'))) return; D.sections.splice(i, 1); touch(); ctx.rerender(); } }, '✕')] });
   });
+
+  // Own slides: a PDF (one slide per page) or slide pictures, added to the end of a section as whole-page slides.
+  function upBtn(s: Section) {
+    const inp = h('input', { type: 'file', accept: 'application/pdf,.pdf,image/png,image/jpeg', multiple: true, hidden: true }) as HTMLInputElement;
+    inp.addEventListener('change', () => { const fs = [...(inp.files ?? [])]; inp.value = ''; if (fs.length) void addUploaded(s, fs); });
+    return h('span', null, inp, h('button', { type: 'button', class: 'btn sm', onclick: () => inp.click() }, '⬆ ' + lx('upSlides')));
+  }
+  async function addUploaded(s: Section, files: File[]) {
+    const pdfs = files.filter((f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
+    const pics = files.filter((f) => /^image\/(png|jpeg)$/.test(f.type)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    if ((!pdfs.length && !pics.length) || pdfs.length > 1 || (pdfs.length && pics.length) || files.some((f) => f.size > 50e6)) { toast(lx('fileBad'), 'err'); return; }
+    if (!(await ctx.ensureMfa())) return;
+    const note = (t: string) => { busy.textContent = t; };
+    const busy = h('div', { class: 'banner info le-busy' });
+    document.body.appendChild(busy);
+    try {
+      let pages: { blob: Blob; text: string; name: string }[];
+      if (pdfs.length) {
+        try { pages = (await ctx.readPdf!(pdfs[0], (a, b) => note(lx('upReading').replace('{a}', String(a)).replace('{b}', String(b))))).map((p, i) => ({ ...p, name: `${i + 1}` })); }
+        catch (e) { const m = /too-many:(\d+)/.exec(String((e as Error)?.message)); toast(m ? lx('upTooMany').replace('{n}', m[1]) : lx('upFail'), 'err'); return; }
+      } else pages = pics.map((f) => ({ blob: f, text: '', name: f.name.replace(/\.[^.]+$/, '') }));
+      const added: Slide[] = [];
+      for (let i = 0; i < pages.length; i++) {
+        note(lx('upSending').replace('{a}', String(i + 1)).replace('{b}', String(pages.length)));
+        const pg = pages[i];
+        if (pg.blob.size > 5e6) { toast(lx('fileBad'), 'err'); break; }
+        const ext = pg.blob.type === 'image/png' ? 'png' : 'jpg';
+        const path = `${courseId}/${crypto.randomUUID()}.${ext}`;
+        const up = await sb.storage.from(BUCKET).upload(path, pg.blob, { contentType: pg.blob.type || 'image/jpeg', upsert: false });
+        if (up.error) { toast(errText(up.error), 'err'); break; }
+        const first = pg.text.split('\n').map((z) => z.trim()).find(Boolean) ?? '';
+        added.push({ ...blankSlide(), layout: 'full', image_path: path, heading: (first || `${lx('slideN').replace('{n}', String(s.slides.length + added.length + 1))}`).slice(0, 120),
+          body: pg.text ? pg.text.slice(0, 4000) : null });
+      }
+      if (!added.length) return;
+      const blank = (x: Slide) => !x.heading.trim() && !x.heading_th && !x.body && !x.body_th && !x.script && !x.script_th && !x.image_path && !x.audio_en && !x.audio_th;
+      if (s.slides.length === 1 && blank(s.slides[0])) s.slides = [];
+      s.slides.push(...added);
+      await signed(added.map((x) => x.image_path));
+      D.openSlide = null; touch(); ctx.rerender();
+      toast(lx('upDone').replace('{n}', String(added.length)));
+    } finally { busy.remove(); }
+  }
 
   function slideRow(s: Section, x: Slide, j: number) {
     const open = D.openSlide === x.id;
@@ -460,7 +515,7 @@ export function lessonEditor(courseId: string, server: Lesson | null, ctx: {
         h('button', { type: 'button', class: 'btn sm', onclick: listen(l) }, '🔊 ' + lx('listen'))),
       l === 'en' ? staleEn : staleTh, h('div', { class: 'help' }, lx('audioHelp')));
     const lay = h('select', { onchange: (e: Event) => { x.layout = (e.target as HTMLSelectElement).value as Slide['layout']; touch(); refreshPrev(); } },
-      (['title', 'points', 'picture', 'quote'] as const).map((k) => h('option', { value: k, selected: x.layout === k || undefined }, lx(('lay_' + k) as LK))));
+      (['title', 'points', 'picture', 'quote', 'full'] as const).map((k) => h('option', { value: k, selected: x.layout === k || undefined }, lx(('lay_' + k) as LK))));
     const picRow = h('div', { class: 'fl' }, h('label', null, lx('picture')),
       h('div', { class: 'row pad0' }, x.image_path ? h('img', { class: 'le-thumb', 'data-p': x.image_path, src: url(x.image_path), alt: '' }) : h('span', { class: 'xs mut' }, '—'),
         fileBtn(x.image_path ? '↻' : '+', 'image/png,image/jpeg,image/webp', async (f) => { const p = await upload(f, 'image'); if (p) { x.image_path = p; touch(); ctx.rerender(); } }),
@@ -471,7 +526,7 @@ export function lessonEditor(courseId: string, server: Lesson | null, ctx: {
       h('div', { class: 'le-ed' },
         h('div', { class: 'le-prevs' }, prevEn, prevTh),
         h('div', { class: 'fg' }, field(lx('layout'), lay), picRow, field(lx('heading'), inp('heading')), field(lx('headingTh'), inp('heading_th')),
-          field(lx('points'), area('body', 4)), field(lx('pointsTh'), area('body_th', 4)), field(lx('script'), area('script', 6)), field(lx('scriptTh'), area('script_th', 6)),
+          field(x.layout === 'full' ? lx('upPdfText') : lx('points'), area('body', 4)), field(lx('pointsTh'), area('body_th', 4)), field(lx('script'), area('script', 6)), field(lx('scriptTh'), area('script_th', 6)),
           audioRow('audio_en', 'en'), audioRow('audio_th', 'th')),
         h('div', { class: 'row pad0' },
           h('button', { type: 'button', class: 'btn sm ghost', onclick: () => move(s.slides, j, -1) }, '↑ ' + lx('up')),

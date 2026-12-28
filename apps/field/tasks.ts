@@ -14,7 +14,6 @@ import { type Ctx, type WO, type Asset, type Site, jobs, jobLine, scan, back, pa
 export type TaskKey = 'inspect' | 'patrol' | 'itpm' | 'count';
 const ORDER: TaskKey[] = ['inspect', 'patrol', 'itpm', 'count'];
 const NAME: Record<TaskKey, Key> = { inspect: 'tInspect', patrol: 'tPatrol', itpm: 'tItpm', count: 'tCount' };
-const ICON: Record<TaskKey, string> = { inspect: 'wrench', patrol: 'route', itpm: 'monitor', count: 'clipboard' };
 const TEAM = { inspect: 'facility', itpm: 'it' } as const;
 /** Which licence a task needs. */
 const LICENCE: Record<TaskKey, string[]> = { inspect: ['facility'], patrol: ['facility'], itpm: ['it'], count: ['facility', 'it'] };
@@ -27,6 +26,18 @@ export const rightsFor = (me: Whoami, k: TaskKey): Rights =>
 export function myTasks(me: Whoami, licensed: (k: string) => boolean): TaskKey[] {
   return ORDER.filter((k) => LICENCE[k].some(licensed) && Object.values(rightsFor(me, k)).some(Boolean));
 }
+
+/** What the Work page shows: Equipment inspection (Facility) and IT asset PM (IT) share one icon, "Inspection & PM",
+ *  because they are the same workflow for two teams. Rights stay per task, so each person only sees their own team's jobs. */
+export type TileKey = 'ipm' | 'patrol' | 'count';
+const TILE_NAME: Record<TileKey, Key> = { ipm: 'tIpm', patrol: 'tPatrol', count: 'tCount' };
+const TILE_ICON: Record<TileKey, string> = { ipm: 'wrench', patrol: 'route', count: 'clipboard' };
+const tileOf = (k: TaskKey): TileKey => (k === 'inspect' || k === 'itpm' ? 'ipm' : k);
+const tasksOf = (tile: TileKey, all: TaskKey[]): TaskKey[] => all.filter((k) => tileOf(k) === tile);
+export function myTiles(me: Whoami, licensed: (k: string) => boolean): TileKey[] {
+  return [...new Set(myTasks(me, licensed).map(tileOf))];
+}
+const IPM_TAB = 'field.ipm_tab';
 
 type Round = { route_id: string; route_name: string; site_id: string; site_code: string; round_at: string; total: number; scanned: number; state: 'done' | 'missed' | 'now' | 'later' };
 export type Count = { id: string; ref: string; group_name: string; site_name: string | null; title: string; status: string; expected: number; found: number;
@@ -75,8 +86,9 @@ async function tally(ctx: Ctx, k: TaskKey, r: Rights): Promise<{ due: number; la
 }
 
 // ---------- the Work page ----------
-export async function workHome(ctx: Ctx, tasks: TaskKey[], open: (k: TaskKey) => void) {
+export async function workHome(ctx: Ctx, tiles: TileKey[], all: TaskKey[], open: (k: TileKey) => void) {
   const meId = ctx.me.employee!.id;
+  const tasks = all;
   type Row = { sort: string; el: HTMLElement };
   const rows: Row[] = [];
   for (const k of tasks) {
@@ -97,17 +109,19 @@ export async function workHome(ctx: Ctx, tasks: TaskKey[], open: (k: TaskKey) =>
     }
   }
   rows.sort((a, b) => a.sort.localeCompare(b.sort));
-  const tiles = await Promise.all(tasks.map(async (k) => {
-    const r = rightsFor(ctx.me, k);
-    const n = await tally(ctx, k, r);
+  const tileEls = await Promise.all(tiles.map(async (tile) => {
+    const ks = tasksOf(tile, tasks);
+    const n = { due: 0, late: 0, done: 0, open: undefined as number | undefined };
+    for (const k of ks) { const x = await tally(ctx, k, rightsFor(ctx.me, k)); n.due += x.due; n.late += x.late; n.done += x.done; if (x.open !== undefined) n.open = (n.open ?? 0) + x.open; }
+    const viewOnly = ks.every((k) => { const r = rightsFor(ctx.me, k); return !r.do && !r.assign; });
     const sub = n.open !== undefined ? `${n.open} ${t('tOpen')}` : [`${n.due} ${t('tDue')}`, n.late ? `${n.late} ${t('overdue').toLowerCase()}` : '', `${n.done} ${t('tDone')}`].filter(Boolean).join(' · ');
-    return h('button', { class: 'stile', onclick: () => open(k) },
-      h('span', { class: 'sti' }, icon(ICON[k]), n.late ? h('span', { class: 'badge' }, n.late > 9 ? '9+' : n.late) : null),
-      h('span', { class: 'stl' }, t(NAME[k])), h('span', { class: 'sts' }, !r.do && !r.assign ? t('viewOnly') : sub));
+    return h('button', { class: 'stile', onclick: () => open(tile) },
+      h('span', { class: 'sti' }, icon(TILE_ICON[tile]), n.late ? h('span', { class: 'badge' }, n.late > 9 ? '9+' : n.late) : null),
+      h('span', { class: 'stl' }, t(TILE_NAME[tile])), h('span', { class: 'sts' }, viewOnly ? t('viewOnly') : sub));
   }));
   // the tasks in one row, four across, sliding sideways when there are more; then today's jobs
   return h('div', null,
-    h('div', { class: 'stiles c4 trow' }, tiles),
+    h('div', { class: 'stiles c4 trow' }, tileEls),
     tasks.some((k) => rightsFor(ctx.me, k).do) ? card(t('jobsToday'), rows.length ? h('ul', { class: 'list' }, rows.map((x) => x.el)) : h('div', { class: 'empty' }, t('nothingToday')), { flush: true }) : null);
 }
 
@@ -118,13 +132,19 @@ function tagged(k: TaskKey, li: HTMLElement) {
   return li;
 }
 
-/** One task's page. With `home` set, a back link returns to the tiles. */
-export async function taskView(ctx: Ctx, k: TaskKey, home: (() => void) | null) {
+/** One icon's page. With `home` set, a back link returns to the tiles. Inspection & PM shows Facility and IT tabs
+ *  only for someone with rights to both; everyone else goes straight to their own team's jobs. */
+export async function taskView(ctx: Ctx, tile: TileKey, all: TaskKey[], home: (() => void) | null) {
+  const ks = tasksOf(tile, all);
+  const saved = localStorage.getItem(IPM_TAB) as TaskKey | null;
+  const k: TaskKey = ks.length > 1 && saved && ks.includes(saved) ? saved : ks[0];
   const r = rightsFor(ctx.me, k);
   const head = h('div', { class: 'row' }, home ? h('button', { class: 'btn sm ghost', onclick: home }, '← ' + t('back')) : null,
-    h('b', { class: 'grow' }, t(NAME[k])), !r.do && !r.assign ? h('span', { class: 'pill' }, t('viewOnly')) : null);
+    h('b', { class: 'grow' }, t(TILE_NAME[tile])), !r.do && !r.assign ? h('span', { class: 'pill' }, t('viewOnly')) : null);
+  const tabs = ks.length > 1 ? h('div', { class: 'seg' }, ks.map((x) => h('button', { class: x === k ? 'on' : '',
+    onclick: () => { localStorage.setItem(IPM_TAB, x); ctx.render(); } }, t(x === 'inspect' ? 'tileFac' : 'tileIt')))) : null;
   const body = k === 'patrol' ? await patrolView(ctx, { do: r.do, all: r.assign || r.view }) : k === 'count' ? await countsView(ctx, r) : await jobsView(ctx, k, r);
-  return h('div', null, head, body);
+  return h('div', null, head, tabs, body);
 }
 
 // ---------- equipment inspection and IT asset PM ----------

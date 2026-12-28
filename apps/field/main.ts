@@ -22,7 +22,7 @@ const TILE_LICENCE: Record<string, string> = { leave: 'hr', time: 'hr', profile:
 const lic = (k: string) => licensed(me!, TILE_LICENCE[k] ?? k);
 import { relock, canLock } from './lock';
 import { type Sub, type Ctx, type Asset, downloadOps, todayExtras, jobView, assetView, faultForm, incidentForm, logForm, teamExtras, assetCodeFrom } from './ops';
-import { type TaskKey, myTasks, workHome, taskView, countView } from './tasks';
+import { type TileKey, myTasks, myTiles, workHome, taskView, countView } from './tasks';
 import { newerPublished, updateReady, reloadInto, resumeView } from './update';
 /** Rights that make someone a supervisor in the field app (shows Team). */
 const SUP_RIGHTS = ['inspect.assign', 'itpm.assign', 'patrol.assign', 'count.assign', 'lead.incidents'];
@@ -61,7 +61,7 @@ const TOKEN_KEY = `sb-${new URL(CONFIG.supabaseUrl).hostname.split('.')[0]}-auth
 type View = 'home' | 'self' | 'work' | 'team' | 'more';
 let view: View = 'home';
 // Work shows the field tasks the person has rights to; with two or more, workApp is the one opened from its tile
-let workApp: TaskKey | null = null;
+let workApp: TileKey | null = null;
 // a screen opened on top of a tab: a job, an asset, or a report form
 let sub: Sub | null = location.hash.includes('asset=') ? { kind: 'asset', code: assetCodeFrom(location.hash) } : null;
 if (sub) { view = 'work'; history.replaceState(null, '', location.pathname); }
@@ -298,7 +298,8 @@ function locate(): Promise<GeolocationPosition | null> {
 // supervising rights (Admin > Users Management > Roles & rights), or people reporting to them
 const isSup = () => SUP_RIGHTS.some((r) => can(me!, 'field', r)) || me!.reports > 0;
 const tasks = () => myTasks(me!, (k) => licensed(me!, k));
-const workOn = () => tasks().length > 0 || (licensed(me!, 'facility') && can(me!, 'field', 'report'));
+const tiles = () => myTiles(me!, (k) => licensed(me!, k));
+const workOn = () => tasks().length > 0;
 
 /** My answer to an alert: queued, so it is kept with the phone's time even without signal. */
 async function bcpAnswer(ev: BcpEvent, answer: string, note: string | null) {
@@ -988,12 +989,13 @@ async function reportPage(c: Ctx, kind: 'fault' | 'incident', asset?: Asset) {
 }
 
 async function workPage(c: Ctx) {
-  const list = tasks();
+  const all = tasks();
+  const list = tiles();
   if (!list.length) return h('div', { class: 'empty' }, t('noTasks'));
-  if (list.length === 1) return h('div', null, await taskView(c, list[0], null));
-  if (workApp && list.includes(workApp)) return taskView(c, workApp, () => { workApp = null; window.scrollTo(0, 0); render(); });
+  if (list.length === 1) return h('div', null, await taskView(c, list[0], all, null));
+  if (workApp && list.includes(workApp)) return taskView(c, workApp, all, () => { workApp = null; window.scrollTo(0, 0); render(); });
   workApp = null;
-  return h('div', null, await workHome(c, list, (k) => { workApp = k; window.scrollTo(0, 0); render(); }));
+  return h('div', null, await workHome(c, list, all, (k) => { workApp = k; window.scrollTo(0, 0); render(); }));
 }
 
 async function addPasskey() {

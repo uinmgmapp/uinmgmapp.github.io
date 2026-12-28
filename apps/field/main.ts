@@ -833,11 +833,12 @@ async function selfView() {
     h(href ? 'a' : 'button', { class: 'stile', onclick: href ? undefined : open(k), href },
       h('span', { class: 'sti' }, icon(ic), badge ? h('span', { class: 'badge' }, badge > 9 ? '9+' : badge) : null),
       h('span', { class: 'stl' }, label), sub ? h('span', { class: 'sts' }, sub) : null);
-  // icon size: 2 or 4 tiles across, kept on this phone
-  const cols = localStorage.getItem('field.self_cols') === '4' ? '4' : '2';
-  const colTabs = h('div', { class: 'seg colpick' }, (['2', '4'] as const).map((c) => h('button', { class: cols === c ? 'on' : '',
-    onclick: () => { localStorage.setItem('field.self_cols', c); render(); } }, t(c === '2' ? 'cols2' : 'cols4'))));
-  return h('div', null, colTabs, h('div', { class: `stiles${cols === '4' ? ' c4' : ''}` },
+  // icon size: a list of rows, or 2 or 4 tiles across, kept on this phone
+  const saved = localStorage.getItem('field.self_cols');
+  const cols = saved === '4' || saved === '1' ? saved : '2';
+  const colTabs = h('div', { class: 'seg colpick' }, (['1', '2', '4'] as const).map((c) => h('button', { class: cols === c ? 'on' : '',
+    onclick: () => { localStorage.setItem('field.self_cols', c); render(); } }, t(c === '1' ? 'cols1' : c === '2' ? 'cols2' : 'cols4'))));
+  return h('div', null, colTabs, h('div', { class: `stiles${cols === '4' ? ' c4' : cols === '1' ? ' c1' : ''}` },
     // Same set and order as the portal's Self Apps (packages/shared/nav.ts selfApps); My phone stays on the portal.
     tile('profile', 'user', t('saProfile'), ''),
     tile('assets', 'box', t('fAssetsTile'), mine.length ? String(mine.length) : t('fNoneYet'), counts.handovers),

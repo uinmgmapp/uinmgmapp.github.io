@@ -771,7 +771,7 @@ async function purchaseApp(again: () => void): Promise<Node[]> {
 async function docsApp(again: () => void): Promise<Node[]> {
   const { data, error } = await sb.rpc('dc_library');
   if (error) return [h('div', { class: 'banner bad' }, errText(error))];
-  const rows = (data ?? []) as { id: string; no: string; title: string; title_th: string | null; type_name: string; version: string; read_ack: boolean; acked: boolean; pdf_path: string | null; from_design?: boolean }[];
+  const rows = (data ?? []) as { id: string; no: string; title: string; title_th: string | null; type_name: string; version: string; read_ack: boolean; acked: boolean; pdf_path: string | null; from_design?: boolean; form_path?: string | null; form_name?: string | null }[];
   const openPdf = async (path: string | null) => {
     if (!path) return;
     const w = window.open('', '_blank');
@@ -785,6 +785,7 @@ async function docsApp(again: () => void): Promise<Node[]> {
     h('div', { class: 'grow' }, h('div', null, h('span', { class: 'ref' }, x.no), ' ', lang === 'th' && x.title_th ? x.title_th : x.title), h('div', { class: 'xs mut' }, `${x.type_name} · v${x.version}`)),
     h('div', { class: 'row' },
       x.pdf_path ? h('button', { class: 'btn sm', onclick: () => openPdf(x.pdf_path) }, t('fDocsOpen')) : x.from_design ? h('span', { class: 'xs mut' }, t('fDocsOnPc')) : null,
+      x.form_path ? h('button', { class: 'btn sm', title: x.form_name ?? '', onclick: () => openPdf(x.form_path!) }, t('fDocsForm')) : null,
       x.read_ack && !x.acked ? h('button', { class: 'btn sm p', onclick: async () => { const r = await sb.rpc('dc_ack', { p_doc: x.id }); if (r.error) { toast(errText(r.error), 'err'); return; } toast(t('saved')); again(); } }, t('fDocsRead')) : null,
       x.read_ack && x.acked ? h('span', { class: 'pill grn' }, '✓') : null)))) : h('div', { class: 'empty' }, t('fDocsNone')), { flush: true })];
 }

@@ -148,14 +148,20 @@ export async function todayExtras(ctx: Ctx) {
   return mine.length ? [card(t('jobsDue'), h('ul', { class: 'list' }, mine.map((j) => jobLine(ctx, j))), { flush: true })] : [];
 }
 
-/** Report a fault, an incident or a log entry, and the site's daily log, for Work. */
+/** Report a fault or an incident, for Work. */
 export async function reportExtras(ctx: Ctx) {
-  const log = (await cache.get<LogEntry[]>('log')) ?? [];
   return [
     h('div', { class: 'qa' },
       h('button', { class: 'btn', onclick: () => ctx.go({ kind: 'fault' }) }, '🔧 ', t('reportFault')),
-      h('button', { class: 'btn', onclick: () => ctx.go({ kind: 'incident' }) }, '⚠️ ', t('reportIncident')),
-      h('button', { class: 'btn', onclick: () => ctx.go({ kind: 'log' }) }, '📝 ', t('addLog'))),
+      h('button', { class: 'btn', onclick: () => ctx.go({ kind: 'incident' }) }, '⚠️ ', t('reportIncident'))),
+  ];
+}
+
+/** The site's daily log, with Add to daily log for people who do patrols: part of the Patrol app. */
+async function dailyLog(ctx: Ctx, add: boolean) {
+  const log = (await cache.get<LogEntry[]>('log')) ?? [];
+  return [
+    add ? h('div', { class: 'qa' }, h('button', { class: 'btn', onclick: () => ctx.go({ kind: 'log' }) }, '📝 ', t('addLog'))) : null,
     card(t('dailyLog'), log.length ? h('ul', { class: 'list' }, log.slice(0, 20).map((l) => h('li', null,
       h('div', { class: 'grow' }, h('div', { class: 'sm' }, l.body),
         h('div', { class: 'xs mut' }, [time(l.device_time), l.employee_name, l.site_name, t(({ note: 'kNote', handover: 'kHandover', patrol: 'kPatrol', reading: 'kReading' } as Record<string, Key>)[l.kind] ?? 'kNote')].filter(Boolean).join(' · ')))))) : h('div', { class: 'empty' }, t('nothing')), { flush: true }),
@@ -240,7 +246,8 @@ export async function patrolView(ctx: Ctx, r = { do: true, all: false }) {
     mine.length ? card(t('cpMine'), h('ul', { class: 'list' }, mine.map((m) => h('li', null,
       h('div', { class: 'grow' }, h('span', { class: 'ref' }, m.code)),
       h('span', { class: 'xs mut' }, time(m.at), waiting.some((w) => w.args.p_code === m.code && w.args.p_device_time === m.at) ? ' · ' + t('waitingSend') : '')))), { flush: true }) : null,
-    r.all ? await recentScans() : null);
+    r.all ? await recentScans() : null,
+    ...(await dailyLog(ctx, r.do)));
 }
 
 /** For people who assign or view patrols: the latest scans at every site (needs signal). */

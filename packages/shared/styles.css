@@ -405,3 +405,14 @@ input.switch:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .swrow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line2);cursor:pointer}
 .swrow:last-child{border-bottom:none}.swrow .grow{display:flex;flex-direction:column;gap:2px}
 .swrow>.grow{flex:1 1 auto;min-width:0}.swrow>input.switch{margin-left:auto}
+
+/* the Workplace menu (Home, Self, Work, Team, More) behind one button at the bottom of a platform's sidebar */
+#side .foot .ham{border:0;padding:5px 4px;display:inline-flex;flex-direction:column;gap:3px;justify-content:center;align-items:center;width:28px;height:26px;border-radius:6px}
+#side .foot .ham:hover,#side .foot .ham[aria-expanded="true"]{background:var(--side2)}
+#side .foot .ham i{display:block;width:16px;height:2px;border-radius:2px;background:currentColor}
+.wpop{position:fixed;z-index:80;min-width:200px;background:var(--side);color:var(--side-ink);border:1px solid #2a3f47;border-radius:10px;padding:6px;box-shadow:0 12px 32px rgba(0,0,0,.35);display:grid;gap:2px}
+.wpop[hidden]{display:none}
+.wpop .ni{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:6px;color:var(--side-ink);text-decoration:none;cursor:pointer;font-size:13px;border:0;background:none;width:100%;text-align:left}
+.wpop .ni:hover,.wpop .ni.on{background:var(--side2);color:#fff}
+.wpop .ni svg.ic{width:16px;height:16px;flex:none;opacity:.75}
+.wpop .ni .cnt{font:500 10.5px var(--f-mono);background:#c4731b;color:#fff;border-radius:8px;padding:0 6px}

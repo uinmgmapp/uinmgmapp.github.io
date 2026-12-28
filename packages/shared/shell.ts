@@ -109,6 +109,27 @@ export function shell(o: {
     box.append(head, h('div', { class: 'fitems' }, items));
     return box;
   };
+  // Inside a platform, Home / Self / Work / Team / More sit behind one menu button at the bottom of the sidebar,
+  // so the platform's own menu starts at the top. Workplace itself (no brand) keeps them as its main menu.
+  const topIdx = o.brand ? o.groups.findIndex((g) => !g.hidden && !g.lead && !g.title) : -1;
+  document.querySelectorAll('.wpop').forEach((x) => x.remove());
+  const pop = h('div', { class: 'wpop', role: 'menu', hidden: true }, topIdx >= 0 ? o.groups[topIdx].items.map(ni) : []);
+  const shut = () => { pop.hidden = true; ham?.setAttribute('aria-expanded', 'false'); };
+  const ham = topIdx >= 0 ? h('button', { class: 'ham', type: 'button', title: t('menu'), 'aria-label': t('menu'), 'aria-expanded': 'false', onclick: (e: Event) => {
+    e.stopPropagation();
+    if (!pop.hidden) { shut(); return; }
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    pop.style.left = Math.max(8, r.left) + 'px'; pop.style.bottom = Math.max(8, window.innerHeight - r.top + 6) + 'px';
+    pop.hidden = false; ham!.setAttribute('aria-expanded', 'true');
+  } }, h('i'), h('i'), h('i')) : null;
+  if (ham) {
+    document.body.appendChild(pop);
+    pop.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('.ni')) shut(); });
+    const away = (e: Event) => { if (!document.body.contains(pop)) { document.removeEventListener('click', away); return; } if (!pop.contains(e.target as Node)) shut(); };
+    document.addEventListener('click', away);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') shut(); });
+    window.addEventListener('resize', shut);
+  }
   const mini = () => {
     const on = document.body.classList.toggle('side-mini');
     if (on) localStorage.setItem(MINI_KEY, '1'); else localStorage.removeItem(MINI_KEY);
@@ -119,11 +140,11 @@ export function shell(o: {
       h('div', { class: 'brand' }, h('div', { class: 'seal' }, 'UIN'), h('div', { class: 'bname' }, h('b', null, o.brand ?? t('platform')), h('small', null, o.brand ? t('platform') : t('platformSub'))),
         h('button', { class: 'sidetog', type: 'button', title: t('collapseMenu' as never), 'aria-label': t('collapseMenu' as never), onclick: mini }, h('span', { class: 'l' }, '«'), h('span', { class: 'r' }, '»'))),
       h('nav', null,
-        o.groups.filter((g) => !g.hidden && !g.lead).map((g) => g.title ? folder(g.title, g.items.map(ni)) : g.items.map(ni)),
+        o.groups.filter((g, i) => !g.hidden && !g.lead && i !== topIdx).map((g) => g.title ? folder(g.title, g.items.map(ni)) : g.items.map(ni)),
         // the platform's own menu sits in the sidebar, under Home, Self, Work, Team and More
         tabs.length ? folder(o.brand ?? t('menu' as never), tabs.map((tb) => h('button', { class: 'ni sub' + (tb.key === o.tab ? ' on' : ''), title: tb.label,
           onclick: () => { closeNav(); tb.onclick(); } }, (tb.icon ?? TAB_ICONS[tb.key]) ? icon(tb.icon ?? TAB_ICONS[tb.key]) : null, h('span', { class: 'lbl' }, tb.label), tb.count ? h('span', { class: 'cnt' }, tb.count) : null))) : null),
-      h('div', { class: 'foot' }, h('span', null, o.user),
+      h('div', { class: 'foot' }, ham, h('span', { class: 'fsp' }),
         h('button', { onclick: () => { toggleLang(); o.onLang(); } }, t('language')),
         h('button', { onclick: signOut }, t('signOut')))),
     h('div', { id: 'scrim', onclick: closeNav }),

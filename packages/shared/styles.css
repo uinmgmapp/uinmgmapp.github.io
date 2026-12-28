@@ -417,7 +417,7 @@ input.switch:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .wpop .ni svg.ic{width:16px;height:16px;flex:none;opacity:.75}
 .wpop .ni .cnt{font:500 10.5px var(--f-mono);background:#c4731b;color:#fff;border-radius:8px;padding:0 6px}
 /* field app: small tiles, four across (Self icon size choice, Work task row) */
-.colpick{max-width:300px;margin-left:auto}
+.colpick{width:100%}
 .stiles.c4{grid-template-columns:repeat(4,1fr);gap:8px}
 .stiles.c1{grid-template-columns:1fr;gap:8px}
 .stiles.c1 .stile{flex-direction:row;justify-content:flex-start;align-items:center;min-height:0;padding:12px 14px;gap:0 14px;border-radius:12px;text-align:left;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto}

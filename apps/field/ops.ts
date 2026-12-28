@@ -19,7 +19,7 @@ export type WO = { id: string; ref: string; kind: 'pm' | 'corrective' | 'inspect
   created_by: string | null; results: Record<string, unknown>; findings: string | null; completed_by: string | null;
   completed_at: string | null; verify_note: string | null; created_at: string; team?: 'facility' | 'it' };
 export type Asset = { id: string; code: string; name: string; name_th: string | null; category: string; site_id: string | null;
-  site_name: string | null; location: string | null; status: string };
+  site_name: string | null; location: string | null; status: string; make?: string | null; model?: string | null; serial_no?: string | null; photo_path?: string | null };
 export type Site = { id: string; code: string; name: string; name_th: string | null };
 type LogEntry = { id: string; employee_name: string; site_name: string | null; kind: string; body: string; device_time: string };
 type Incident = { id: string; ref: string; reported_by: string; reported_by_name: string; site_name: string | null; title: string;
@@ -54,7 +54,7 @@ export async function downloadOps(me: Whoami) {
   const day = new Date(); day.setHours(0, 0, 0, 0);
   const [w, a, l, pr, cp, cn] = await Promise.all([
     sb.from('work_orders').select('*').or(`status.in.(${OPEN.join(',')}),completed_at.gte.${day.toISOString()}`).order('due_on', { ascending: true, nullsFirst: false }).limit(500),
-    sb.from('assets').select('id, code, name, name_th, category, site_id, site_name, location, status').neq('status', 'retired').order('code').limit(3000),
+    sb.from('assets').select('id, code, name, name_th, category, site_id, site_name, location, status, make, model, serial_no, photo_path').neq('status', 'retired').order('code').limit(3000),
     sb.from('log_entries').select('id, employee_name, site_name, kind, body, device_time').gte('device_time', day.toISOString())
       .order('device_time', { ascending: false }).limit(100),
     sb.rpc('patrol_today'),

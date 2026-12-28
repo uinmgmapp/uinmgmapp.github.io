@@ -416,3 +416,14 @@ input.switch:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .wpop .ni:hover,.wpop .ni.on{background:var(--side2);color:#fff}
 .wpop .ni svg.ic{width:16px;height:16px;flex:none;opacity:.75}
 .wpop .ni .cnt{font:500 10.5px var(--f-mono);background:#c4731b;color:#fff;border-radius:8px;padding:0 6px}
+/* field app: small tiles, four across (Self icon size choice, Work task row) */
+.colpick{max-width:260px;margin-left:auto}
+.stiles.c4{grid-template-columns:repeat(4,1fr);gap:8px}
+.stiles.c4 .stile{min-height:82px;padding:10px 4px;gap:5px;border-radius:12px}
+.stiles.c4 .stile .sti .ic{width:26px;height:26px}
+.stiles.c4 .stile .stl{font-size:11.5px;font-weight:600;text-align:center}
+.stiles.c4 .stile .sts{display:none}
+.stiles.c4 .stile .sti .badge{right:-14px}
+.stiles.trow{display:flex;overflow-x:auto;padding-top:8px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding-bottom:4px;margin-bottom:12px;scrollbar-width:none}
+.stiles.trow::-webkit-scrollbar{display:none}
+.stiles.trow .stile{flex:0 0 calc((100% - 24px) / 4);scroll-snap-align:start}

@@ -105,9 +105,10 @@ export async function workHome(ctx: Ctx, tasks: TaskKey[], open: (k: TaskKey) =>
       h('span', { class: 'sti' }, icon(ICON[k]), n.late ? h('span', { class: 'badge' }, n.late > 9 ? '9+' : n.late) : null),
       h('span', { class: 'stl' }, t(NAME[k])), h('span', { class: 'sts' }, !r.do && !r.assign ? t('viewOnly') : sub));
   }));
+  // the tasks in one row, four across, sliding sideways when there are more; then today's jobs
   return h('div', null,
-    tasks.some((k) => rightsFor(ctx.me, k).do) ? card(t('jobsToday'), rows.length ? h('ul', { class: 'list' }, rows.map((x) => x.el)) : h('div', { class: 'empty' }, t('nothingToday')), { flush: true }) : null,
-    h('div', { class: 'stiles' }, tiles));
+    h('div', { class: 'stiles c4 trow' }, tiles),
+    tasks.some((k) => rightsFor(ctx.me, k).do) ? card(t('jobsToday'), rows.length ? h('ul', { class: 'list' }, rows.map((x) => x.el)) : h('div', { class: 'empty' }, t('nothingToday')), { flush: true }) : null);
 }
 
 /** Adds the task's name under a line in the mixed list. */

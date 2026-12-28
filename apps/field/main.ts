@@ -833,7 +833,11 @@ async function selfView() {
     h(href ? 'a' : 'button', { class: 'stile', onclick: href ? undefined : open(k), href },
       h('span', { class: 'sti' }, icon(ic), badge ? h('span', { class: 'badge' }, badge > 9 ? '9+' : badge) : null),
       h('span', { class: 'stl' }, label), sub ? h('span', { class: 'sts' }, sub) : null);
-  return h('div', { class: 'stiles' },
+  // icon size: 2 or 4 tiles across, kept on this phone
+  const cols = localStorage.getItem('field.self_cols') === '4' ? '4' : '2';
+  const colTabs = h('div', { class: 'seg colpick' }, (['2', '4'] as const).map((c) => h('button', { class: cols === c ? 'on' : '',
+    onclick: () => { localStorage.setItem('field.self_cols', c); render(); } }, t(c === '2' ? 'cols2' : 'cols4'))));
+  return h('div', null, colTabs, h('div', { class: `stiles${cols === '4' ? ' c4' : ''}` },
     // Same set and order as the portal's Self Apps (packages/shared/nav.ts selfApps); My phone stays on the portal.
     tile('profile', 'user', t('saProfile'), ''),
     tile('assets', 'box', t('fAssetsTile'), mine.length ? String(mine.length) : t('fNoneYet'), counts.handovers),
@@ -847,7 +851,7 @@ async function selfView() {
     tile('visitors', 'idcard', t('saVisitors'), ''),
     tile('purchase', 'cart', t('saPurchase'), ''),
     h('button', { class: 'stile', onclick: () => { sub = { kind: 'incident' }; window.scrollTo(0, 0); render(); } },
-      h('span', { class: 'sti' }, icon('alert')), h('span', { class: 'stl' }, t('saIncident'))));
+      h('span', { class: 'sti' }, icon('alert')), h('span', { class: 'stl' }, t('saIncident')))));
 }
 
 type MyTrn = { id: string; course_id: string; course_code: string; course_title: string; course_title_th: string | null; course_kind: string; course_link: string | null; hours: number | null;

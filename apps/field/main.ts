@@ -741,15 +741,6 @@ async function purchaseApp(again: () => void): Promise<Node[]> {
   return mineView(m, { open: (r) => { prOpen = r; window.scrollTo(0, 0); render(); }, again, newReq: () => void newReqSheet(m?.cats ?? [], null, again) });
 }
 
-/** A document issued from its Document Center design: the page, read-only, inside the app. */
-async function openDesign(x: { id: string; no: string; version: string }) {
-  try {
-    const { loadDesign, designPaper } = await import('../../packages/shared/docpaper');
-    const { data, logo } = await loadDesign(x.id);
-    sheet(`${x.no} · v${x.version}`, [designPaper(data, logo)], []);
-  } catch (e) { toast(errText(e), 'err'); }
-}
-
 /** Documents shared with me (Document Center library): open the current PDF, confirm reading where asked. */
 async function docsApp(again: () => void): Promise<Node[]> {
   const { data, error } = await sb.rpc('dc_library');
@@ -767,7 +758,7 @@ async function docsApp(again: () => void): Promise<Node[]> {
   return [card(`${t('saDocs')} (${rows.length})${todo.length ? ` · ${todo.length} ${t('fDocsToRead')}` : ''}`, rows.length ? h('ul', { class: 'list' }, rows.map((x) => h('li', null,
     h('div', { class: 'grow' }, h('div', null, h('span', { class: 'ref' }, x.no), ' ', lang === 'th' && x.title_th ? x.title_th : x.title), h('div', { class: 'xs mut' }, `${x.type_name} · v${x.version}`)),
     h('div', { class: 'row' },
-      x.pdf_path ? h('button', { class: 'btn sm', onclick: () => openPdf(x.pdf_path) }, t('fDocsOpen')) : x.from_design ? h('button', { class: 'btn sm', onclick: () => void openDesign(x) }, t('fDocsView')) : null,
+      x.pdf_path ? h('button', { class: 'btn sm', onclick: () => openPdf(x.pdf_path) }, t('fDocsOpen')) : x.from_design ? h('span', { class: 'xs mut' }, t('fDocsOnPc')) : null,
       x.read_ack && !x.acked ? h('button', { class: 'btn sm p', onclick: async () => { const r = await sb.rpc('dc_ack', { p_doc: x.id }); if (r.error) { toast(errText(r.error), 'err'); return; } toast(t('saved')); again(); } }, t('fDocsRead')) : null,
       x.read_ack && x.acked ? h('span', { class: 'pill grn' }, '✓') : null)))) : h('div', { class: 'empty' }, t('fDocsNone')), { flush: true })];
 }

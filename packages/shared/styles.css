@@ -425,6 +425,12 @@ input.switch:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .avtop{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px}
 .avpic{flex:none;width:96px;height:96px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);display:grid;place-items:center;overflow:hidden}
 .avpic img{width:100%;height:100%;object-fit:cover}
+.avpic img{cursor:zoom-in}
+.zoomdlg{border:0;padding:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:rgba(0,0,0,.92);display:grid;place-items:center}
+.zoomdlg:not([open]){display:none}
+.zoomdlg::backdrop{background:rgba(0,0,0,.92)}
+.zoomdlg img{max-width:100vw;max-height:100dvh;object-fit:contain}
+.zoomdlg .zx{position:fixed;top:max(14px,env(safe-area-inset-top));right:14px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:18px}
 .avrow{display:flex;gap:8px;font-size:13px;margin-top:3px}.avrow .mut{flex:none;min-width:84px}
 .swrow{display:flex;align-items:center;gap:12px;padding:10px 0;margin-bottom:8px;border-top:1px solid var(--line2);border-bottom:1px solid var(--line2)}
 .cdbig{font:600 30px/1.15 var(--f-mono);letter-spacing:-.5px;margin:2px 0}

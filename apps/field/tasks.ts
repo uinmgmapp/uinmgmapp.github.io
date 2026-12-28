@@ -324,7 +324,7 @@ function verifyAsset(a: AssetInfo, onList: boolean): Promise<{ condition: string
     const dlg = h('dialog', { class: 'sheet' }) as HTMLDialogElement;
     const pic = h('div', { class: 'avpic' }, h('span', { class: 'xs mut' }, t('cvNoPhoto')));
     if (a.photo_path && navigator.onLine) void sb.storage.from('asset-photos').createSignedUrl(a.photo_path, 600).then(({ data }) => {
-      if (data?.signedUrl) pic.replaceChildren(h('img', { src: data.signedUrl, alt: a.name }));
+      if (data?.signedUrl) pic.replaceChildren(h('img', { src: data.signedUrl, alt: a.name, role: 'button', title: t('cvZoom'), onclick: () => zoomPhoto(data.signedUrl, a.name) }));
     });
     const note = h('textarea', { rows: 2, maxlength: 500, placeholder: onList ? '' : t('cvWhere') }) as HTMLTextAreaElement;
     const wrong = h('input', { type: 'checkbox', class: 'switch', checked: !onList || undefined,
@@ -349,4 +349,13 @@ function verifyAsset(a: AssetInfo, onList: boolean): Promise<{ condition: string
     document.body.appendChild(dlg);
     dlg.showModal();
   });
+}
+
+/** Shows a picture full screen; a tap anywhere or the close button closes it. */
+function zoomPhoto(src: string, alt: string) {
+  const dlg = h('dialog', { class: 'zoomdlg', onclick: () => { dlg.close(); dlg.remove(); } }) as HTMLDialogElement;
+  dlg.append(h('img', { src, alt }), h('button', { type: 'button', class: 'zx', 'aria-label': t('close') }, '✕'));
+  dlg.addEventListener('cancel', () => dlg.remove());
+  document.body.appendChild(dlg);
+  dlg.showModal();
 }

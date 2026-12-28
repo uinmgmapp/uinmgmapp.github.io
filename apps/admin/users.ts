@@ -19,8 +19,8 @@ const T = {
     search: 'Search name, email or employee ID', user: 'User', account: 'Account', access: 'Access', signIn: 'Second step', lastIn: 'Last sign-in',
     aActive: 'Active', aInvited: 'Invited', aNone: 'No account', aLeft: 'Left the company', noAccess: 'No access', editAccess: 'Edit access',
     passkey: 'Passkey', code: 'Code', notSet: 'Not set up', never: 'Never', computer: 'Computer', phone: 'Phone',
-    details: 'Employee details', editInHr: 'Edit in HR', accessHelp: 'A role for a platform here wins over their own role on that platform. Leave it at — to use their own role there, or to give no access.',
-    roleSec: 'Role', ownRole: 'Their role', ownRoleHelp: 'Gives the rights you ticked for this role in Roles & rights, on platforms that use rights.', ownRoleNone: 'Make a role in Roles & rights first.',
+    details: 'Employee details', editInHr: 'Edit in HR', accessHelp: 'What their roles give them on each platform. Rights from all their roles add up.', from: 'From', rightsCol: 'Rights', platformCol: 'Platform', allRights: 'All', ofRights: '{0} of {1}', platformRoles: 'Platform roles (built in)', platformRolesHelp: 'One per platform. Untick to take it away.', adminAll: 'Every platform',
+    roleSec: 'Roles', ownRole: 'Their roles', ownRoleHelp: 'Tick every role they hold. Each role adds the rights you ticked for it in Roles & rights.', ownRoleNone: 'Make a role in Roles & rights first.',
     sendEmail: 'Send invitation email', copyLink: 'Copy invite link', linkFor: 'Invite link for', copy: 'Copy', copied: 'Copied',
     linkHelp: 'This link lets this one person sign in and choose a password. Send it only to them, in a private chat. It works once and expires after a day.',
     inviteSent: 'Invitation sent.', noSmtp: 'Company email is not set up yet, so the email may not arrive. Copy the invite link instead.',
@@ -41,8 +41,8 @@ const T = {
     search: 'ค้นหาชื่อ อีเมล หรือรหัสพนักงาน', user: 'ผู้ใช้', account: 'บัญชี', access: 'สิทธิ์', signIn: 'ยืนยันขั้นที่สอง', lastIn: 'เข้าระบบล่าสุด',
     aActive: 'ใช้งาน', aInvited: 'เชิญแล้ว', aNone: 'ยังไม่มีบัญชี', aLeft: 'ลาออกแล้ว', noAccess: 'ไม่มีสิทธิ์', editAccess: 'แก้ไขสิทธิ์',
     passkey: 'พาสคีย์', code: 'รหัส', notSet: 'ยังไม่ได้ตั้งค่า', never: 'ไม่เคย', computer: 'คอมพิวเตอร์', phone: 'โทรศัพท์',
-    details: 'ข้อมูลพนักงาน', editInHr: 'แก้ไขที่ฝ่ายบุคคล', accessHelp: 'บทบาทของแพลตฟอร์มที่เลือกตรงนี้มีผลเหนือบทบาทของเขาในแพลตฟอร์มนั้น เลือก — เพื่อใช้บทบาทของเขา หรือไม่ให้สิทธิ์',
-    roleSec: 'บทบาท', ownRole: 'บทบาทของเขา', ownRoleHelp: 'ให้สิทธิ์ตามที่ติ๊กไว้ในบทบาทและสิทธิ์ ในแพลตฟอร์มที่ใช้สิทธิ์แล้ว', ownRoleNone: 'สร้างบทบาทในบทบาทและสิทธิ์ก่อน',
+    details: 'ข้อมูลพนักงาน', editInHr: 'แก้ไขที่ฝ่ายบุคคล', accessHelp: 'สิ่งที่บทบาทของเขาให้ในแต่ละแพลตฟอร์ม สิทธิ์จากทุกบทบาทรวมกัน', from: 'ได้จาก', rightsCol: 'สิทธิ์', platformCol: 'แพลตฟอร์ม', allRights: 'ทั้งหมด', ofRights: '{0} จาก {1}', platformRoles: 'บทบาทของแพลตฟอร์ม (ในระบบ)', platformRolesHelp: 'แพลตฟอร์มละหนึ่งบทบาท เอาติ๊กออกเพื่อยกเลิก', adminAll: 'ทุกแพลตฟอร์ม',
+    roleSec: 'บทบาท', ownRole: 'บทบาทของเขา', ownRoleHelp: 'ติ๊กทุกบทบาทที่เขามี แต่ละบทบาทเพิ่มสิทธิ์ตามที่ติ๊กไว้ในบทบาทและสิทธิ์', ownRoleNone: 'สร้างบทบาทในบทบาทและสิทธิ์ก่อน',
     sendEmail: 'ส่งอีเมลเชิญ', copyLink: 'คัดลอกลิงก์เชิญ', linkFor: 'ลิงก์เชิญสำหรับ', copy: 'คัดลอก', copied: 'คัดลอกแล้ว',
     linkHelp: 'ลิงก์นี้ให้คนนี้คนเดียวเข้าระบบและตั้งรหัสผ่าน ส่งให้เขาเท่านั้นทางแชทส่วนตัว ใช้ได้ครั้งเดียวและหมดอายุใน 1 วัน',
     inviteSent: 'ส่งคำเชิญแล้ว', noSmtp: 'ยังไม่ได้ตั้งค่าอีเมลบริษัท อีเมลอาจไม่ถึง ให้คัดลอกลิงก์เชิญแทน',
@@ -94,7 +94,7 @@ const stepText = (u: PUser) => [u.passkeys ? `${ux('passkey')}${u.passkeys > 1 ?
 
 // ---------- users ----------
 let roles: RoleData | null = null;
-const ownRoleOf = (id: string) => roles?.roles.find((r) => r.id === roles?.assigned[id]);
+const ownRolesOf = (id: string) => (roles?.assigned[id] ?? []).map((rid) => roles?.roles.find((r) => r.id === rid)).filter(Boolean) as RoleData['roles'];
 export type Ctx = { root: HTMLElement; acc: Acc[]; reload: () => Promise<void>; render: () => void; onChange: () => void };
 
 export function usersView(ctx: Ctx, sub: string, setSub: (s: string) => void): Node {
@@ -121,7 +121,7 @@ function usersTab(ctx: Ctx, users: PUser[]): Node[] {
       return h('tr', { class: 'r', onclick: () => editAccess(ctx, u) },
         h('td', null, h('div', { class: 'b' }, u.name), h('div', { class: 'xs mut' }, [u.email, u.employee_no].filter(Boolean).join(' · '))),
         h('td', null, h('span', { class: `pill ${st.cls}` }, st.label)),
-        h('td', { class: 'wrapcell' }, h('div', { class: 'row' }, ownRoleOf(u.id) ? h('span', { class: 'pill grn' }, roleName(ownRoleOf(u.id)!)) : null, accPills(ctx.acc, u.id))),
+        h('td', { class: 'wrapcell' }, h('div', { class: 'row' }, ownRolesOf(u.id).map((r) => h('span', { class: 'pill grn' }, roleName(r))), accPills(ctx.acc, u.id))),
         h('td', { class: 'sm' }, u.account ? stepText(u) : ''),
         h('td', { class: 'sm' }, u.last_sign_in ? fmtDateTime(u.last_sign_in, lang) : h('span', { class: 'faint' }, ux('never'))),
         h('td', null, h('button', { class: 'btn sm', onclick: (e: Event) => { e.stopPropagation(); editAccess(ctx, u); } }, ux('editAccess'))));
@@ -142,16 +142,51 @@ function usersTab(ctx: Ctx, users: PUser[]): Node[] {
   ];
 }
 
+const fmt = (k: keyof typeof T.en, ...a: (string | number)[]) => ux(k).replace(/\{(\d)\}/g, (_, i) => String(a[+i]));
+
 function editAccess(ctx: Ctx, u: PUser) {
-  const sel: Record<string, HTMLSelectElement> = {};
+  const all = roles?.roles ?? [];
+  const own = all.filter((r) => !r.builtin);
+  const curOwn = new Set(roles?.assigned[u.id] ?? []);
+  const curBuilt: Record<string, string> = {};
+  for (const a of ctx.acc.filter((x) => x.employee_id === u.id)) curBuilt[a.platform] = a.role;
+  // what is ticked now: own roles, and at most one built-in role per platform
+  const ownTick: Record<string, HTMLInputElement> = {};
+  const builtTick: Record<string, Record<string, HTMLInputElement>> = {};
+  const access = h('tbody');
+  const totalOf = (p: string) => (roles?.rights ?? []).filter((r) => r.platform === p).length;
+  const builtName = (p: string, role: string) => { const r = all.find((x) => x.id === `${p}.${role}`); return r ? roleName(r) : role.charAt(0).toUpperCase() + role.slice(1); };
+  const draw = () => {
+    const isAdmin = Boolean(builtTick.admin?.admin?.checked);
+    access.replaceChildren(...PLATFORMS.filter((p) => p.key !== 'admin').map((p) => {
+      const built = Object.entries(builtTick[p.key] ?? {}).find(([, el]) => el.checked)?.[0];
+      const ownHere = own.filter((r) => ownTick[r.id]?.checked && (r.rights?.[p.key]?.length ?? 0) > 0);
+      const keys = new Set<string>([...(built ? all.find((x) => x.id === `${p.key}.${built}`)?.rights?.[p.key] ?? [] : []), ...ownHere.flatMap((r) => r.rights[p.key])]);
+      const from = [isAdmin ? ux('adminAll') : '', built ? builtName(p.key, built) : '', ...ownHere.map((r) => roleName(r))].filter(Boolean);
+      const total = totalOf(p.key);
+      const has = isAdmin || built || keys.size > 0;
+      return h('tr', { class: has ? '' : 'faint' },
+        h('td', null, p.label[lang === 'th' ? 1 : 0]),
+        h('td', { class: 'wrapcell' }, has ? h('div', { class: 'row' }, from.map((f) => h('span', { class: 'pill acc' }, f))) : ux('noAccess')),
+        h('td', { class: 'sm' }, isAdmin ? ux('allRights') : !has ? '—' : total ? fmt('ofRights', keys.size, total) : '—'));
+    }));
+  };
+  for (const r of own) ownTick[r.id] = h('input', { type: 'checkbox', checked: curOwn.has(r.id) || undefined, onchange: draw }) as HTMLInputElement;
   for (const p of PLATFORMS) {
-    const cur = ctx.acc.find((a) => a.employee_id === u.id && a.platform === p.key)?.role ?? '';
-    sel[p.key] = h('select', null, opt('', '—', !cur), p.roles.map(([r]) => opt(r, r, r === cur)),
-      cur && !p.roles.some(([r]) => r === cur) ? opt(cur, cur, true) : null) as HTMLSelectElement;
+    builtTick[p.key] = {};
+    const names = [...p.roles.map(([r]) => r), ...(curBuilt[p.key] && !p.roles.some(([r]) => r === curBuilt[p.key]) ? [curBuilt[p.key]] : [])];
+    for (const r of names) {
+      const el = h('input', { type: 'checkbox', checked: curBuilt[p.key] === r || undefined }) as HTMLInputElement;
+      el.addEventListener('change', () => { if (el.checked) for (const [k, o] of Object.entries(builtTick[p.key])) if (k !== r) o.checked = false; draw(); });
+      builtTick[p.key][r] = el;
+    }
   }
-  const own = (roles?.roles ?? []).filter((r) => !r.builtin);
-  const curOwn = roles?.assigned[u.id] ?? '';
-  const roleSel = h('select', null, opt('', '—', !curOwn), own.map((r) => opt(r.id, roleName(r), r.id === curOwn))) as HTMLSelectElement;
+  const tickLine = (el: HTMLInputElement, label: string, note?: string) => h('label', { class: 'fl chkline' }, el, h('span', null, label, note ? h('div', { class: 'xs mut' }, note) : null));
+  const builtBox = h('details', { class: 'pdet', open: Object.keys(curBuilt).length ? true : undefined },
+    h('summary', null, ux('platformRoles')), h('div', { class: 'mut xs' }, ux('platformRolesHelp')),
+    h('div', { class: 'rgroups' }, PLATFORMS.map((p) => h('div', { class: 'rgroup' }, h('div', { class: 'dsec' }, p.label[lang === 'th' ? 1 : 0]),
+      Object.entries(builtTick[p.key]).map(([r, el]) => tickLine(el, builtName(p.key, r), (p.roles.find(([k]) => k === r) ?? [])[lang === 'th' ? 2 : 1]))))));
+  draw();
   const st = accountState(u);
   const dl = (k: string, v: Node | string) => [h('dt', null, k), h('dd', null, v)];
   const { close } = sheet(`${ux('editAccess')} · ${u.name}`, [
@@ -163,24 +198,30 @@ function editAccess(ctx: Ctx, u: PUser) {
       u.account ? dl(ux('lastIn'), u.last_sign_in ? fmtDateTime(u.last_sign_in, lang) : ux('never')) : [],
       u.computer_seen || u.phone_seen ? dl(t('devices'), [u.computer_seen ? `${ux('computer')} ${fmtDateTime(u.computer_seen, lang)}` : '', u.phone_seen ? `${ux('phone')} ${fmtDateTime(u.phone_seen, lang)}` : ''].filter(Boolean).join(' · ')) : []),
     h('div', { class: 'dsec' }, ux('roleSec')),
-    h('div', { class: 'fg' }, field(ux('ownRole'), roleSel, { full: true, help: own.length ? ux('ownRoleHelp') : ux('ownRoleNone') })),
+    h('div', { class: 'fl full' }, h('label', null, ux('ownRole')),
+      own.length ? h('div', { class: 'rgroups' }, own.map((r) => tickLine(ownTick[r.id], roleName(r), r.description ?? undefined))) : null,
+      h('div', { class: 'help' }, own.length ? ux('ownRoleHelp') : ux('ownRoleNone'))),
+    builtBox,
     h('div', { class: 'dsec' }, ux('access')),
     h('div', { class: 'mut sm' }, ux('accessHelp')),
-    h('div', { class: 'fg' }, PLATFORMS.map((p) => field(p.label[lang === 'th' ? 1 : 0], sel[p.key]))),
+    h('div', { class: 'tw' }, h('table', { class: 't atab' },
+      h('thead', null, h('tr', null, h('th', null, ux('platformCol')), h('th', null, ux('from')), h('th', null, ux('rightsCol')))), access)),
   ], [
     !u.signed_up && u.status !== 'left' ? h('button', { type: 'button', class: 'btn', onclick: () => inviteLink(u) }, ux('copyLink')) : null,
     h('button', { type: 'submit', class: 'btn p' }, t('save')),
   ] as Node[], async () => {
     let changed = 0;
-    if (roleSel.value !== curOwn) {
-      const { error } = await sb.rpc('admin_user_role_set', { p_employee: u.id, p_role: roleSel.value || null });
+    const want = own.filter((r) => ownTick[r.id].checked).map((r) => r.id).sort();
+    if (want.join() !== [...curOwn].sort().join()) {
+      const { error } = await sb.rpc('admin_user_roles_set', { p_employee: u.id, p_roles: want });
       if (error) { toast(errText(error), 'err'); return; }
       changed++;
     }
     for (const p of PLATFORMS) {
-      const cur = ctx.acc.find((a) => a.employee_id === u.id && a.platform === p.key)?.role ?? '';
-      if (sel[p.key].value === cur) continue;
-      const { error } = await sb.rpc('admin_set_access', { p_employee: u.id, p_platform: p.key, p_role: sel[p.key].value || null });
+      const cur = curBuilt[p.key] ?? '';
+      const now = Object.entries(builtTick[p.key]).find(([, el]) => el.checked)?.[0] ?? '';
+      if (now === cur) continue;
+      const { error } = await sb.rpc('admin_set_access', { p_employee: u.id, p_platform: p.key, p_role: now || null });
       if (error) { toast(errText(error), 'err'); return; }
       changed++;
     }

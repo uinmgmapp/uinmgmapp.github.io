@@ -10,7 +10,7 @@ import { PLATFORMS } from './users';
 export type Right = { platform: string; key: string; label: string; label_th: string | null; grp: string | null };
 export type Role = { id: string; name: string; name_th: string | null; description: string | null; builtin: boolean; platform: string | null;
   rights: Record<string, string[]>; defaults?: Record<string, string[]> | null; people: number };
-export type RoleData = { ready: string[]; rights: Right[]; roles: Role[]; assigned: Record<string, string> };
+export type RoleData = { ready: string[]; rights: Right[]; roles: Role[]; assigned: Record<string, string[]> };
 
 const T = {
   en: {

@@ -1,7 +1,7 @@
 // core-invite: an admin or HR sends a Supabase invitation email to an employee, or (mode 'link')
 // gets the invitation link back to send it themselves by chat while company email (SMTP) isn't set up.
 // Deployed with JWT verification ON. The caller must be an active admin or HR member who passed
-// two-step sign-in; the employee must already exist, not have left and have no account.
+// two-step sign-in (code, passkey or phone approval); the employee must already exist, not have left and have no account.
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
 
 const APP_URL = Deno.env.get('CORE_APP_URL') ?? 'https://uinmgmapp.github.io/';
@@ -36,7 +36,9 @@ Deno.serve(async (req) => {
   const hrRights: string[] | undefined = me.rights?.hr;
   const mayInvite = Boolean(me.access?.admin) || (hrRights ? hrRights.includes('people.invite') : Boolean(me.access?.hr));
   if (!mayInvite) return reply(403, { error: 'Only HR or an admin can send invitations.' });
-  if (me.aal !== 'aal2') return reply(403, { error: 'This step needs two-step sign-in (MFA).' });
+  // the second step counts as the database counts it: authenticator code, passkey or phone approval
+  const { data: stepOk } = await asCaller.rpc('step_ok');
+  if (stepOk !== true) return reply(403, { error: 'This step needs two-step sign-in (MFA).' });
 
   let body: { email?: string; mode?: string };
   try { body = await req.json(); } catch { return reply(400, { error: 'Bad request.' }); }
@@ -58,8 +60,14 @@ Deno.serve(async (req) => {
       ({ data, error } = await admin.auth.admin.generateLink({ type: 'recovery', email, options: { redirectTo: APP_URL } }));
     }
     if (error || !data?.properties?.action_link) return reply(400, { error: error?.message ?? 'Could not make the link.' });
+    // whoever holds this link can set the password, so it is handed out only once it is in the audit log
+    const kind = data.properties.verification_type === 'recovery' ? 'password_link' : 'invite_link';
+    const { error: logErr } = await asCaller.rpc('invite_audit', { p_email: email, p_kind: kind });
+    if (logErr) return reply(500, { error: 'Could not record the link in the audit log, so it was not handed out.' });
     return reply(200, { ok: true, link: data.properties.action_link });
   }
+  const { error: logErr } = await asCaller.rpc('invite_audit', { p_email: email, p_kind: 'invite_email' });
+  if (logErr) return reply(500, { error: 'Could not record the invitation in the audit log, so it was not sent.' });
   const { error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: APP_URL });
   if (error) return reply(400, { error: error.message });
   return reply(200, { ok: true });

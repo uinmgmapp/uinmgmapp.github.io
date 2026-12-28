@@ -8,6 +8,7 @@ import { passkeysAvailable, signOut, localPasskeyCheck } from '../../packages/sh
 import { passkeySignIn, preparePasskey } from '../../packages/shared/passkey';
 import { checkinNow } from '../../packages/shared/devices';
 import { h, mount } from '../../packages/shared/ui';
+import { cache } from './store';
 import { t } from '../../packages/shared/i18n';
 
 /** True when this phone can lock the app: it can check a passkey, or it's online for the password. */
@@ -22,6 +23,7 @@ export function relock(root: HTMLElement, who: { userId: string; email: string; 
     const msg = h('div', { class: 'msg bad' });
     const sameUser = async (id: string | undefined) => {
       if (id === who.userId) { await checkinNow().catch(() => undefined); done(); return true; }
+      await cache.clear().catch(() => undefined);   // the earlier person's cached lists stay off this phone
       await signOut(); location.reload(); return false;   // another account: start again
     };
     const pk = passkeysAvailable() ? h('button', { type: 'button', class: 'go', onclick: async () => {

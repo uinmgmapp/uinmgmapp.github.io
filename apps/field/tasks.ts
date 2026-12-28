@@ -42,9 +42,11 @@ const IPM_TAB = 'field.ipm_tab';
 type Round = { route_id: string; route_name: string; site_id: string; site_code: string; round_at: string; total: number; scanned: number; state: 'done' | 'missed' | 'now' | 'later' };
 export type Count = { id: string; ref: string; group_name: string; site_name: string | null; title: string; status: string; expected: number; found: number;
   unexpected?: number; unknown?: number; closed_at: string | null };
-type CountItem = { code: string; name: string; location: string | null; found: boolean | null; at: string | null };
+type AssetInfo = { code: string; name: string; location: string | null; make?: string | null; model?: string | null; serial_no?: string | null;
+  photo_path?: string | null; site_name?: string | null; condition?: string | null; note?: string | null; wrong_location?: boolean };
+type CountItem = AssetInfo & { found: boolean | null; at: string | null };
 type CountDetail = { id: string; ref: string; title: string; status: string; unknown: string[]; can_scan: boolean; can_close: boolean;
-  items: CountItem[]; extra: { code: string; name: string; location: string | null }[] };
+  items: CountItem[]; extra: (AssetInfo & { at?: string | null })[] };
 
 const today = () => todayIso();
 const isToday = (iso: string | null) => Boolean(iso) && new Date(iso!).toDateString() === new Date().toDateString();
@@ -258,10 +260,17 @@ export async function countView(ctx: Ctx, id: string) {
   const mark = async (raw: string) => {
     const code = assetCodeFrom(raw);
     if (!code) return;
+    // show the asset so the counter can check it is the right one, then record its condition, a comment and whether it is in the wrong place
+    const listed = d.items.find((i) => i.code.toUpperCase() === code) ?? d.extra.find((i) => i.code.toUpperCase() === code);
+    const reg = ((await cache.get<Asset[]>('assets')) ?? []).find((a) => a.code.toUpperCase() === code);
+    const info: AssetInfo | null = listed ?? (reg ? { code: reg.code, name: reg.name, location: reg.location, make: reg.make, model: reg.model,
+      serial_no: reg.serial_no, photo_path: reg.photo_path, site_name: reg.site_name } : null);
+    const onList = known.has(code);
+    let res: { condition: string; note: string; wrong: boolean } | null = { condition: '', note: '', wrong: false };
+    if (info) { res = await verifyAsset(info, onList); if (!res) return; }
     await ctx.queue({ id: `count:${id}:${code}`, kind: 'count', label: `${d.ref} · ${code}`,
-      args: { p_count: id, p_asset_code: code, p_found: true, p_condition: null, p_note: null } });
-    const inRegister = ((await cache.get<Asset[]>('assets')) ?? []).some((a) => a.code.toUpperCase() === code);
-    toast(known.has(code) ? `${t('cCounted')}: ${code}` : inRegister || !navigator.onLine ? `${code}: ${t('cNotList')}` : `${code}: ${t('cUnknownCode')}`);
+      args: { p_count: id, p_asset_code: code, p_found: true, p_condition: res.condition || null, p_note: res.note || null, p_wrong_location: res.wrong } });
+    toast(onList ? `${t('cCounted')}: ${code}` : reg || !navigator.onLine ? `${code}: ${t('cNotList')}` : `${code}: ${t('cUnknownCode')}`);
     ctx.render();
   };
   const camera = async () => {
@@ -279,8 +288,11 @@ export async function countView(ctx: Ctx, id: string) {
     toast(t('saved'));
     ctx.go(null);
   };
-  const line = (i: { code: string; name: string; location: string | null }, extra?: string) => h('li', null,
-    h('div', { class: 'grow' }, h('div', null, h('span', { class: 'ref' }, i.code), ' ', i.name), i.location ? h('div', { class: 'xs mut' }, i.location) : null),
+  const line = (i: AssetInfo, extra?: string) => h('li', null,
+    h('div', { class: 'grow' }, h('div', null, h('span', { class: 'ref' }, i.code), ' ', i.name), i.location ? h('div', { class: 'xs mut' }, i.location) : null,
+      i.note ? h('div', { class: 'xs' }, i.note) : null),
+    i.wrong_location ? h('span', { class: 'pill amb' }, t('cvWrongLoc')) : null,
+    i.condition && i.condition !== 'Good' ? h('span', { class: 'pill red' }, condLabel(i.condition)) : null,
     extra ? h('span', { class: 'xs mut' }, extra) : null);
 
   return h('div', null, back(ctx),
@@ -299,4 +311,42 @@ export async function countView(ctx: Ctx, id: string) {
     d.unknown.length ? card(`${t('cUnknown')} (${d.unknown.length})`, h('ul', { class: 'list' }, d.unknown.map((c) => h('li', null, h('span', { class: 'ref' }, c)))), { flush: true }) : null,
     card(`${t('cFound')} (${found.length})`, found.length ? h('ul', { class: 'list' }, found.map((i) => line(i, i.at ? fmtDateTime(i.at, lang) : t('waitingSend')))) : h('div', { class: 'empty' }, t('nothing')), { flush: true }),
     open && d.can_close ? h('button', { class: 'btn d', onclick: closeCount }, t('cClose')) : null);
+}
+
+const CONDS: [string, Key][] = [['Good', 'cvGood'], ['Damaged', 'cvDamaged'], ['Not working', 'cvNotWorking']];
+const condLabel = (v: string) => { const c = CONDS.find(([x]) => x === v); return c ? t(c[1]) : v; };
+
+/** After an asset is scanned in a count: its picture and details to check it is the right one, then its condition,
+ *  whether it is in the wrong place, and a comment. Save records the scan; Cancel records nothing. */
+function verifyAsset(a: AssetInfo, onList: boolean): Promise<{ condition: string; note: string; wrong: boolean } | null> {
+  return new Promise((resolve) => {
+    let cond = 'Good';
+    const dlg = h('dialog', { class: 'sheet' }) as HTMLDialogElement;
+    const pic = h('div', { class: 'avpic' }, h('span', { class: 'xs mut' }, t('cvNoPhoto')));
+    if (a.photo_path && navigator.onLine) void sb.storage.from('asset-photos').createSignedUrl(a.photo_path, 600).then(({ data }) => {
+      if (data?.signedUrl) pic.replaceChildren(h('img', { src: data.signedUrl, alt: a.name }));
+    });
+    const note = h('textarea', { rows: 2, maxlength: 500, placeholder: onList ? '' : t('cvWhere') }) as HTMLTextAreaElement;
+    const wrong = h('input', { type: 'checkbox', class: 'switch', checked: !onList || undefined,
+      onchange: () => { note.placeholder = wrong.checked ? t('cvWhere') : ''; } }) as HTMLInputElement;
+    const seg = h('div', { class: 'seg' }, CONDS.map(([v, k], i) => h('button', { type: 'button', class: i === 0 ? 'on' : '',
+      onclick: (e: Event) => { cond = v; seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.currentTarget)); } }, t(k))));
+    const done = (v: { condition: string; note: string; wrong: boolean } | null) => { dlg.close(); dlg.remove(); resolve(v); };
+    const row = (k: Key, v: string | null | undefined) => (v ? h('div', { class: 'avrow' }, h('span', { class: 'mut' }, t(k)), h('span', null, v)) : null);
+    dlg.appendChild(h('form', { onsubmit: (e: Event) => { e.preventDefault(); done({ condition: cond, note: note.value.trim(), wrong: wrong.checked }); } },
+      h('div', { class: 'hd' }, h('h2', null, a.name || a.code)),
+      h('div', { class: 'bd' },
+        h('div', { class: 'avtop' }, pic, h('div', { class: 'grow' },
+          h('div', null, h('span', { class: 'ref' }, a.code)),
+          !onList ? h('span', { class: 'pill amb' }, t('cvNotOnList')) : null,
+          row('cvBrand', [a.make, a.model].filter(Boolean).join(' · ')), row('cvSerial', a.serial_no),
+          row('cvShouldBe', [a.site_name, a.location].filter(Boolean).join(' · ')))),
+        h('div', { class: 'xs mut' }, t('cvCondition')), seg,
+        h('label', { class: 'swrow' }, h('div', { class: 'grow' }, h('div', null, t('cvWrongLoc')), h('div', { class: 'xs mut' }, t('cvWrongLocSub'))), wrong),
+        h('label', { class: 'fl' }, h('span', null, t('cvNote')), note)),
+      h('div', { class: 'ft' }, h('button', { type: 'submit', class: 'btn p' }, t('save')), h('button', { type: 'button', class: 'btn', onclick: () => done(null) }, t('cvCancel')))));
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(null); });
+    document.body.appendChild(dlg);
+    dlg.showModal();
+  });
 }

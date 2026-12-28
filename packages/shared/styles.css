@@ -422,6 +422,11 @@ input.switch:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .btn.ibtn .ic{width:21px;height:21px;stroke-width:2}
 .codebar{display:flex;gap:8px;align-items:stretch}
 .cdrow{display:flex;gap:12px;align-items:center}
+.avtop{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px}
+.avpic{flex:none;width:96px;height:96px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);display:grid;place-items:center;overflow:hidden}
+.avpic img{width:100%;height:100%;object-fit:cover}
+.avrow{display:flex;gap:8px;font-size:13px;margin-top:3px}.avrow .mut{flex:none;min-width:84px}
+.swrow{display:flex;align-items:center;gap:12px;padding:10px 0;margin-bottom:8px;border-top:1px solid var(--line2);border-bottom:1px solid var(--line2)}
 .cdbig{font:600 30px/1.15 var(--f-mono);letter-spacing:-.5px;margin:2px 0}
 .cdacts{display:flex;gap:8px;flex:none}
 .cdacts .btn.ibtn{height:44px;width:44px}

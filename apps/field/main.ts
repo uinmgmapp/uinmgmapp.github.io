@@ -23,6 +23,7 @@ const lic = (k: string) => licensed(me!, TILE_LICENCE[k] ?? k);
 import { relock, canLock } from './lock';
 import { type Sub, type Ctx, downloadOps, todayExtras, reportExtras, jobView, assetView, faultForm, incidentForm, logForm, teamExtras, assetCodeFrom } from './ops';
 import { type TaskKey, myTasks, workHome, taskView, countView } from './tasks';
+import { newerPublished, updateReady, reloadInto, resumeView } from './update';
 /** Rights that make someone a supervisor in the field app (shows Team). */
 const SUP_RIGHTS = ['inspect.assign', 'itpm.assign', 'patrol.assign', 'count.assign', 'lead.incidents'];
 
@@ -64,6 +65,7 @@ let workApp: TaskKey | null = null;
 // a screen opened on top of a tab: a job, an asset, or a report form
 let sub: Sub | null = location.hash.includes('asset=') ? { kind: 'asset', code: assetCodeFrom(location.hash) } : null;
 if (sub) { view = 'work'; history.replaceState(null, '', location.pathname); }
+{ const rv = resumeView(); if (!sub && rv && ['home', 'self', 'work', 'team', 'more'].includes(rv)) view = rv as View; }
 let me: Whoami | undefined;
 // BCP: the alert running now (kept on the phone) and the coordinator's board when open
 let bcpBoardId: string | null = null;
@@ -149,8 +151,10 @@ async function start() {
     if (document.visibilityState === 'hidden') { markAway(); return; }
     await checkLock();
     sync();
+    void checkForUpdate(true);
   });
   setInterval(sync, 60_000);
+  setInterval(() => { if (document.visibilityState === 'visible') void checkForUpdate(); }, 15 * 60_000);
   await loadPasskeys();
   await render();
   sync();
@@ -348,8 +352,21 @@ async function bcpBoardPage() {
   return h('div', null, h('div', { class: 'row' }, back), await boardView(bcpBoardId!, bcpHooks()));
 }
 
+// ---------- auto-update ----------
+/** Nothing is open that an update would interrupt: no job, form, lesson, board or sheet, nothing being typed, nothing sending. */
+function idleForUpdate() {
+  const a = document.activeElement;
+  return !locked && !sub && !workApp && !selfApp && !prOpen && !bcpBoardId && !syncing
+    && !document.querySelector('dialog[open]') && !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+}
+async function checkForUpdate(force = false) {
+  if (await newerPublished(force) && idleForUpdate()) reloadInto(view);
+}
+
 async function render() {
   if (locked) return;
+  // a newer version was found while something was open: load it as soon as the person is back on a tab
+  if (updateReady() && idleForUpdate()) { reloadInto(view); return; }
   pending = (await outbox.all()).filter((p) => p.user_id === me!.user_id);
   const counts = (await cache.get<{ handovers: number; team: number }>('counts')) ?? { handovers: 0, team: 0 };
   const failed = pending.filter((p) => p.error).length;

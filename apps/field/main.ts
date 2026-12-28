@@ -21,7 +21,7 @@ import { alertBanners, teamList, boardView, startSheet, alertsCard, bt, type Bcp
 const TILE_LICENCE: Record<string, string> = { leave: 'hr', time: 'hr', profile: 'hr', supplies: 'facility', visitors: 'facility', assets: 'assets', training: 'training', itaccess: 'it', purchase: 'procurement', docs: 'documents', points: 'hr' };
 const lic = (k: string) => licensed(me!, TILE_LICENCE[k] ?? k);
 import { relock, canLock } from './lock';
-import { type Sub, type Ctx, downloadOps, todayExtras, reportExtras, jobView, assetView, faultForm, incidentForm, logForm, teamExtras, assetCodeFrom } from './ops';
+import { type Sub, type Ctx, type Asset, downloadOps, todayExtras, jobView, assetView, faultForm, incidentForm, logForm, teamExtras, assetCodeFrom } from './ops';
 import { type TaskKey, myTasks, workHome, taskView, countView } from './tasks';
 import { newerPublished, updateReady, reloadInto, resumeView } from './update';
 /** Rights that make someone a supervisor in the field app (shows Team). */
@@ -387,7 +387,7 @@ async function render() {
   const leadsNow = (bcp?.events ?? []).some((e) => e.team_open > 0);
   const banners = sub || bcpBoardId ? [] : [...approvalBanners((await cache.get<ApReq[]>('approvals')) ?? []), ...alertBanners(bcp ?? null, bcpHooks())];
   const body = bcpBoardId ? await bcpBoardPage() : sub ? (sub.kind === 'job' ? await jobView(c, sub.id) : sub.kind === 'asset' ? await assetView(c, sub.code)
-      : sub.kind === 'fault' ? await faultForm(c, sub.asset) : sub.kind === 'incident' ? await incidentForm(c, sub.asset) : sub.kind === 'count' ? await countView(c, sub.id) : await logForm(c))
+      : (sub.kind === 'fault' || sub.kind === 'incident') ? await reportPage(c, sub.kind, sub.asset) : sub.kind === 'count' ? await countView(c, sub.id) : await logForm(c))
     : view === 'home' ? await homeView() : view === 'self' ? await selfView() : view === 'work' ? await workTab(c) : view === 'team' ? await teamView() : await moreView();
   root.className = 'field';
   mount(root, topBar(), h('div', { class: 'fview' }, syncBar(), ...banners, body),
@@ -975,14 +975,24 @@ async function workTab(c: Ctx) {
   }
 }
 
+/** Self > Report: tabs for Report a fault (people with the report right) and Report an incident (everyone). Opened from an asset, the form shows alone. */
+async function reportPage(c: Ctx, kind: 'fault' | 'incident', asset?: Asset) {
+  const canFault = licensed(me!, 'facility') && can(me!, 'field', 'report');
+  if (kind === 'fault' && !canFault) kind = 'incident';
+  const form = kind === 'fault' ? await faultForm(c, asset) : await incidentForm(c, asset);
+  if (asset || !canFault) return form;
+  const tabs = h('div', { class: 'seg rtabs' }, (['fault', 'incident'] as const).map((k) => h('button', { class: kind === k ? 'on' : '',
+    onclick: () => { if (kind !== k) { sub = { kind: k }; render(); } } }, t(k === 'fault' ? 'reportFault' : 'reportIncident'))));
+  return h('div', null, tabs, form);
+}
+
 async function workPage(c: Ctx) {
   const list = tasks();
-  const report = licensed(me!, 'facility') && can(me!, 'field', 'report') ? h('div', null, ...(await reportExtras(c))) : null;
-  if (!list.length) return report ?? h('div', { class: 'empty' }, t('noTasks'));
-  if (list.length === 1) return h('div', null, await taskView(c, list[0], null), report);
+  if (!list.length) return h('div', { class: 'empty' }, t('noTasks'));
+  if (list.length === 1) return h('div', null, await taskView(c, list[0], null));
   if (workApp && list.includes(workApp)) return taskView(c, workApp, () => { workApp = null; window.scrollTo(0, 0); render(); });
   workApp = null;
-  return h('div', null, await workHome(c, list, (k) => { workApp = k; window.scrollTo(0, 0); render(); }), report);
+  return h('div', null, await workHome(c, list, (k) => { workApp = k; window.scrollTo(0, 0); render(); }));
 }
 
 async function addPasskey() {

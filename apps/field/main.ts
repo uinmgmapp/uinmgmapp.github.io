@@ -359,14 +359,23 @@ function idleForUpdate() {
   return !locked && !sub && !workApp && !selfApp && !prOpen && !bcpBoardId && !syncing
     && !document.querySelector('dialog[open]') && !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
 }
+// Ask, never update by surprise: once per return to the app, and only while nothing is open.
+let updAsked = false;
+function askUpdate() {
+  if (updAsked || !idleForUpdate()) return;
+  updAsked = true;
+  const { close } = sheet(t('updReady'), [h('p', { class: 'sm' }, t('updText'))],
+    [h('button', { type: 'button', class: 'btn p', onclick: () => { close(); reloadInto(view); } }, t('updNow'))]);
+}
 async function checkForUpdate(force = false) {
-  if (await newerPublished(force) && idleForUpdate()) reloadInto(view);
+  if (force) updAsked = false;
+  if (await newerPublished(force)) askUpdate();
 }
 
 async function render() {
   if (locked) return;
-  // a newer version was found while something was open: load it as soon as the person is back on a tab
-  if (updateReady() && idleForUpdate()) { reloadInto(view); return; }
+  // a newer version was found while something was open: ask once the person is back on a tab
+  if (updateReady()) setTimeout(askUpdate, 0);
   pending = (await outbox.all()).filter((p) => p.user_id === me!.user_id);
   const counts = (await cache.get<{ handovers: number; team: number }>('counts')) ?? { handovers: 0, team: 0 };
   const failed = pending.filter((p) => p.error).length;

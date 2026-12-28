@@ -6,6 +6,7 @@ import { sb, errText, can, type Whoami } from '../../packages/shared/supabase';
 import { ensureMfa } from '../../packages/shared/auth';
 import { card } from '../../packages/shared/shell';
 import { scanQr } from '../../packages/shared/qrscan';
+import { icon } from '../../packages/shared/icons';
 import { h, toast, fmtDate, fmtDateTime, todayIso } from '../../packages/shared/ui';
 import { t, lang, type Key } from '../../packages/shared/i18n';
 import { cache, type OutboxItem } from './store';
@@ -157,11 +158,10 @@ export async function reportExtras(ctx: Ctx) {
   ];
 }
 
-/** The site's daily log, with Add to daily log for people who do patrols: part of the Patrol app. */
-async function dailyLog(ctx: Ctx, add: boolean) {
+/** The site's daily log, part of the Patrol app (Add to daily log is the note icon on the countdown card). */
+async function dailyLog() {
   const log = (await cache.get<LogEntry[]>('log')) ?? [];
   return [
-    add ? h('div', { class: 'qa' }, h('button', { class: 'btn', onclick: () => ctx.go({ kind: 'log' }) }, '📝 ', t('addLog'))) : null,
     card(t('dailyLog'), log.length ? h('ul', { class: 'list' }, log.slice(0, 20).map((l) => h('li', null,
       h('div', { class: 'grow' }, h('div', { class: 'sm' }, l.body),
         h('div', { class: 'xs mut' }, [time(l.device_time), l.employee_name, l.site_name, t(({ note: 'kNote', handover: 'kHandover', patrol: 'kPatrol', reading: 'kReading' } as Record<string, Key>)[l.kind] ?? 'kNote')].filter(Boolean).join(' · ')))))) : h('div', { class: 'empty' }, t('nothing')), { flush: true }),
@@ -207,7 +207,7 @@ export async function scan(ctx: Ctx) {
 }
 
 // ---------- security patrols ----------
-type Round = { route_id: string; route_name: string; site_id: string; site_code: string; round_at: string; total: number; scanned: number; state: 'done' | 'missed' | 'now' | 'later' };
+type Round = { route_id: string; route_name: string; site_id: string; site_code: string; round_at: string; starts?: string; ends?: string; total: number; scanned: number; state: 'done' | 'missed' | 'now' | 'later' };
 type Checkpoint = { id: string; site_id: string; code: string; name: string; location: string | null };
 /** Checkpoint stickers hold "CP:" and the code; a bare CP- code works too. */
 const checkpointCode = (raw: string) => { const s = raw.trim().toUpperCase(); return s.startsWith('CP:') ? s.slice(3).trim() : /^CP-[A-Z0-9-]+$/.test(s) ? s : null; };
@@ -219,14 +219,77 @@ async function patrolScan(ctx: Ctx, code: string) {
   const cps = (await cache.get<Checkpoint[]>('checkpoints')) ?? [];
   const cp = cps.find((c) => c.code.toUpperCase() === code);
   if (!cp) { toast(t('cpUnknown'), 'err'); return; }
-  const id = crypto.randomUUID(), at = new Date().toISOString();
-  await ctx.queue({ id, kind: 'patrol', label: `${t('fPatrol')} · ${cp.code} ${cp.name}`,
-    args: { p_id: id, p_code: cp.code, p_device_time: at, p_lat: null, p_lng: null, p_note: null } });
+  // the time is taken when the sticker is scanned, not when Save is pressed
+  const at = new Date().toISOString();
+  const res = await checkpointResult(cp);
+  if (!res) { toast(t('cpNotSaved')); return; }
+  const id = crypto.randomUUID();
+  await ctx.queue({ id, kind: 'patrol', label: `${t('fPatrol')} · ${cp.code} ${cp.name}${res.abnormal ? ' · ' + t('cpAbnormal') : ''}`,
+    args: { p_id: id, p_code: cp.code, p_device_time: at, p_lat: null, p_lng: null, p_note: res.note || null, p_abnormal: res.abnormal } });
   // count it on this phone at once, so the round shows progress before the server answers
-  const mine = (await cache.get<{ code: string; at: string }[]>('patrol_mine')) ?? [];
-  await cache.set('patrol_mine', [{ code: cp.code, at }, ...mine].slice(0, 100));
+  const mine = (await cache.get<MyScan[]>('patrol_mine')) ?? [];
+  await cache.set('patrol_mine', [{ code: cp.code, at, abnormal: res.abnormal, note: res.note || null }, ...mine].slice(0, 100));
   toast(`${t('cpScanned')}: ${cp.name}`);
   ctx.render();
+}
+
+type MyScan = { code: string; at: string; abnormal?: boolean; note?: string | null };
+
+/** After a checkpoint scan: Normal or Abnormal, a comment (needed for Abnormal), then Save or Cancel. Cancel records nothing. */
+function checkpointResult(cp: Checkpoint): Promise<{ abnormal: boolean; note: string } | null> {
+  return new Promise((resolve) => {
+    let abnormal = false;
+    const dlg = h('dialog', { class: 'sheet' }) as HTMLDialogElement;
+    const note = h('textarea', { rows: 3, maxlength: 1000 }) as HTMLTextAreaElement;
+    const lbl = h('span', null, t('cpCommentOpt'));
+    const err = h('div', { class: 'xs', style: 'color:var(--red)' });
+    const done = (v: { abnormal: boolean; note: string } | null) => { dlg.close(); dlg.remove(); resolve(v); };
+    const pick = (v: boolean) => { abnormal = v; seg.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', (i === 1) === v));
+      lbl.textContent = t(v ? 'cpComment' : 'cpCommentOpt'); note.required = v; err.textContent = ''; };
+    const seg = h('div', { class: 'seg' },
+      h('button', { type: 'button', class: 'on', onclick: () => pick(false) }, t('cpNormal')),
+      h('button', { type: 'button', onclick: () => pick(true) }, t('cpAbnormal')));
+    dlg.appendChild(h('form', { onsubmit: (e: Event) => { e.preventDefault();
+        if (abnormal && !note.value.trim()) { err.textContent = t('cpCommentReq'); note.focus(); return; }
+        done({ abnormal, note: note.value.trim() }); } },
+      h('div', { class: 'hd' }, h('h2', null, `${cp.code} · ${cp.name}`)),
+      h('div', { class: 'bd' }, cp.location ? h('div', { class: 'mut sm' }, cp.location) : null, seg, h('label', { class: 'fl' }, lbl, note), err),
+      h('div', { class: 'ft' }, h('button', { type: 'submit', class: 'btn p' }, t('save')), h('button', { type: 'button', class: 'btn', onclick: () => done(null) }, t('cpCancel')))));
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(null); });
+    document.body.appendChild(dlg);
+    dlg.showModal();
+  });
+}
+
+/** Counts down to the next round's start, or to the end of the round under way. Stops itself once the card leaves the page. */
+function countdownCard(ctx: Ctx, rounds: Round[], doer: boolean) {
+  const at = (x: Round, k: 'starts' | 'ends') => (x[k] ? new Date(x[k]!).getTime() : NaN);
+  const pickRound = () => {
+    const now = Date.now();
+    const cur = rounds.filter((x) => x.state !== 'done' && at(x, 'starts') <= now && at(x, 'ends') > now).sort((a, b) => at(a, 'ends') - at(b, 'ends'))[0];
+    if (cur) return { r: cur, until: at(cur, 'ends'), now: true };
+    const next = rounds.filter((x) => at(x, 'starts') > now).sort((a, b) => at(a, 'starts') - at(b, 'starts'))[0];
+    return next ? { r: next, until: at(next, 'starts'), now: false } : null;
+  };
+  const head = h('div', { class: 'xs mut' });
+  const big = h('div', { class: 'cdbig' });
+  const what = h('div', { class: 'sm' });
+  const fmt = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); const hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60;
+    return (hh ? `${hh}:${String(mm).padStart(2, '0')}` : String(mm)) + ':' + String(ss).padStart(2, '0'); };
+  const tick = () => {
+    const p = pickRound();
+    if (!p) { head.textContent = t('cpNext'); big.textContent = '–'; what.textContent = t('cpNoMore'); return; }
+    head.textContent = `${t(p.now ? 'cpNowRound' : 'cpNext')} · ${t(p.now ? 'cpEndsIn' : 'cpStartsIn')}`;
+    big.textContent = fmt(p.until - Date.now());
+    what.textContent = `${p.r.round_at} · ${p.r.route_name} · ${p.r.site_code}${p.now ? ` · ${p.r.scanned}/${p.r.total}` : ''}`;
+  };
+  tick();
+  const el = card(null, h('div', { class: 'cdrow' }, h('div', { class: 'grow' }, head, big, what),
+    doer ? h('div', { class: 'cdacts' },
+      h('button', { class: 'btn ibtn p', type: 'button', title: t('scanCheckpoint'), 'aria-label': t('scanCheckpoint'), onclick: () => scan(ctx) }, icon('scan')),
+      h('button', { class: 'btn ibtn', type: 'button', title: t('addLog'), 'aria-label': t('addLog'), onclick: () => ctx.go({ kind: 'log' }) }, icon('note'))) : null));
+  const timer = window.setInterval(() => { if (!el.isConnected) { window.clearInterval(timer); return; } tick(); }, 1000);
+  return el;
 }
 
 export async function patrolView(ctx: Ctx, r = { do: true, all: false }) {
@@ -234,29 +297,32 @@ export async function patrolView(ctx: Ctx, r = { do: true, all: false }) {
   const all = (await cache.get<Round[]>('patrol')) ?? [];
   const rounds = !r.all && mySites.size && all.some((x) => mySites.has(x.site_id)) ? all.filter((x) => mySites.has(x.site_id)) : all;
   const today = new Date().toDateString();
-  const mine = ((await cache.get<{ code: string; at: string }[]>('patrol_mine')) ?? []).filter((m) => new Date(m.at).toDateString() === today);
+  const mine = ((await cache.get<MyScan[]>('patrol_mine')) ?? []).filter((m) => new Date(m.at).toDateString() === today);
   const waiting = ctx.pending.filter((p) => p.kind === 'patrol');
   const cls = (s: Round['state']) => (s === 'done' ? 'grn' : s === 'missed' ? 'red' : s === 'now' ? 'amb' : '');
   const lbl = (s: Round['state']) => t(({ done: 'rDone', missed: 'rMissed', now: 'rNow', later: 'rLater' } as const)[s]);
   return h('div', null,
-    r.do ? card(null, [h('div', { class: 'row' }, h('button', { class: 'btn p', onclick: () => scan(ctx) }, '▣ ' + t('scanCheckpoint'))), h('div', { class: 'mut sm' }, t('cpHelp'))]) : null,
+    countdownCard(ctx, rounds, r.do),
     card(t('fRounds'), rounds.length ? h('ul', { class: 'list' }, rounds.map((x) => h('li', null,
       h('div', { class: 'grow' }, h('div', null, h('b', null, x.round_at), ` · ${x.route_name}`), h('div', { class: 'xs mut' }, `${x.site_code} · ${x.scanned}/${x.total}`)),
       h('span', { class: `pill ${cls(x.state)}` }, lbl(x.state))))) : h('div', { class: 'empty' }, t('noRoundsToday')), { flush: true }),
     mine.length ? card(t('cpMine'), h('ul', { class: 'list' }, mine.map((m) => h('li', null,
-      h('div', { class: 'grow' }, h('span', { class: 'ref' }, m.code)),
+      h('div', { class: 'grow' }, h('span', { class: 'ref' }, m.code), m.note ? h('div', { class: 'xs mut' }, m.note) : null),
+      m.abnormal ? h('span', { class: 'pill red' }, t('cpAbnormal')) : null,
       h('span', { class: 'xs mut' }, time(m.at), waiting.some((w) => w.args.p_code === m.code && w.args.p_device_time === m.at) ? ' · ' + t('waitingSend') : '')))), { flush: true }) : null,
     r.all ? await recentScans() : null,
-    ...(await dailyLog(ctx, r.do)));
+    ...(await dailyLog()));
 }
 
 /** For people who assign or view patrols: the latest scans at every site (needs signal). */
 async function recentScans() {
   if (!navigator.onLine) return null;
-  const { data } = await sb.from('patrol_scans').select('id, checkpoint_code, checkpoint_name, employee_name, scanned_at').order('scanned_at', { ascending: false }).limit(30);
-  const list = (data ?? []) as { id: string; checkpoint_code: string; checkpoint_name: string; employee_name: string | null; scanned_at: string }[];
+  const { data } = await sb.from('patrol_scans').select('id, checkpoint_code, checkpoint_name, employee_name, scanned_at, note, abnormal').order('scanned_at', { ascending: false }).limit(30);
+  const list = (data ?? []) as { id: string; checkpoint_code: string; checkpoint_name: string; employee_name: string | null; scanned_at: string; note: string | null; abnormal: boolean }[];
   return card(t('recentScans'), list.length ? h('ul', { class: 'list' }, list.map((x) => h('li', null,
-    h('div', { class: 'grow' }, h('div', null, h('span', { class: 'ref' }, x.checkpoint_code), ' ', x.checkpoint_name), h('div', { class: 'xs mut' }, x.employee_name ?? '')),
+    h('div', { class: 'grow' }, h('div', null, h('span', { class: 'ref' }, x.checkpoint_code), ' ', x.checkpoint_name), h('div', { class: 'xs mut' }, x.employee_name ?? ''),
+      x.note ? h('div', { class: 'xs' }, x.note) : null),
+    x.abnormal ? h('span', { class: 'pill red' }, t('cpAbnormal')) : null,
     h('span', { class: 'xs mut' }, fmtDateTime(x.scanned_at, lang))))) : h('div', { class: 'empty' }, t('nothing')), { flush: true });
 }
 

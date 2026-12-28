@@ -421,6 +421,10 @@ input.switch:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .btn.ibtn{width:42px;padding:0;display:inline-grid;place-items:center;flex:none}
 .btn.ibtn .ic{width:21px;height:21px;stroke-width:2}
 .codebar{display:flex;gap:8px;align-items:stretch}
+.cdrow{display:flex;gap:12px;align-items:center}
+.cdbig{font:600 30px/1.15 var(--f-mono);letter-spacing:-.5px;margin:2px 0}
+.cdacts{display:flex;gap:8px;flex:none}
+.cdacts .btn.ibtn{height:44px;width:44px}
 .codebar .fl{flex:1;margin:0}
 .stiles.c4{grid-template-columns:repeat(4,1fr);gap:8px}
 .stiles.c1{grid-template-columns:1fr;gap:8px}

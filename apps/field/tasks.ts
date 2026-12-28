@@ -172,10 +172,9 @@ async function jobsView(ctx: Ctx, k: 'inspect' | 'itpm', r: Rights) {
   if (r.assign && unassigned.length && navigator.onLine) people = ((await sb.rpc('field_task_people', { p_task: k })).data ?? []) as typeof people;
 
   return h('div', null,
-    r.do ? card(null, [
-      h('div', { class: 'row' }, h('button', { class: 'btn p', onclick: () => scan(ctx) }, '▣ ' + t('scan'))),
-      h('form', { class: 'row', onsubmit: (e: Event) => { e.preventDefault(); find(); } }, h('div', { class: 'fl grow' }, code), h('button', { class: 'btn', type: 'submit' }, t('find'))),
-    ]) : null,
+    r.do ? card(null, h('form', { class: 'codebar', onsubmit: (e: Event) => { e.preventDefault(); find(); } }, h('div', { class: 'fl' }, code),
+      h('button', { class: 'btn ibtn', type: 'submit', title: t('find'), 'aria-label': t('find') }, icon('search')),
+      h('button', { class: 'btn ibtn', type: 'button', title: t('scan'), 'aria-label': t('scan'), onclick: () => scan(ctx) }, icon('scan')))) : null,
     r.do ? card(t('myJobs'), mine.length ? h('ul', { class: 'list' }, mine.map((j) => jobLine(ctx, j))) : h('div', { class: 'empty' }, t('noJobs')), { flush: true }) : null,
     r.do && open.length && !r.assign ? card(t('siteJobs'), h('ul', { class: 'list' }, open.map((j) => jobLine(ctx, j))), { flush: true }) : null,
     r.assign ? card(`${t('toCheck')} (${toCheck.length})`, !toCheck.length ? h('div', { class: 'empty' }, t('nothing')) : h('ul', { class: 'list' }, toCheck.map((j) => h('li', null,
@@ -288,9 +287,10 @@ export async function countView(ctx: Ctx, id: string) {
     card(null, [
       h('div', null, h('span', { class: 'ref' }, d.ref), ' ', h('span', { class: 'b' }, d.title)),
       h('div', { class: 'cntbig' }, `${found.length} ${t('cOf')} ${d.items.length}`),
-      open && d.can_scan ? h('div', { class: 'row' }, h('button', { class: 'btn p', onclick: camera }, '▣ ' + t('cScan'))) : null,
-      open && d.can_scan ? h('form', { class: 'row', onsubmit: (e: Event) => { e.preventDefault(); const v = code.value; code.value = ''; void mark(v); } },
-        h('div', { class: 'fl grow' }, code), h('button', { class: 'btn', type: 'submit' }, t('find'))) : null,
+      open && d.can_scan ? h('form', { class: 'codebar', onsubmit: (e: Event) => { e.preventDefault(); const v = code.value; code.value = ''; void mark(v); } },
+        h('div', { class: 'fl' }, code),
+        h('button', { class: 'btn ibtn', type: 'submit', title: t('find'), 'aria-label': t('find') }, icon('search')),
+        h('button', { class: 'btn ibtn', type: 'button', title: t('cScan'), 'aria-label': t('cScan'), onclick: camera }, icon('scan'))) : null,
       !open ? h('div', { class: 'banner info' }, t('cClosed')) : null,
     ].filter(Boolean) as Node[]),
     card(`${t('cMissing')} (${missing.length})`, missing.length ? h('ul', { class: 'list' }, missing.map((i) => line(i))) : h('div', { class: 'empty' }, t('nothing')), { flush: true }),

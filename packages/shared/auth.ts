@@ -168,6 +168,7 @@ async function guard(root: HTMLElement) {
 const SETUP_TEXT = {
   en: {
     suspTitle: 'Your company\'s account is suspended', suspSub: 'Nobody in your company can use the workplace right now. Your data is kept. Your admin can contact uinmgm to turn it back on.',
+    backTitle: 'This is an App Backend login', backSub: 'App Backend logins can\'t open Workplace. Sign out, then sign in with your employee login.',
     noLinkTitle: 'Your login isn\'t linked to an employee yet', noLinkSub: 'Ask your admin to invite you from Users Management, then sign in with the email they used.',
     phoneTitle: 'Finish setup on a computer', phoneSub: 'This system isn\'t set up yet. Sign in to Workplace on a computer to set it up, then use the field app.',
     title: 'Set up your workplace', sub: 'Nobody has set up this system yet. As the first person in, you set it up and become its Admin.',
@@ -179,6 +180,7 @@ const SETUP_TEXT = {
   },
   th: {
     suspTitle: 'บัญชีของบริษัทถูกระงับชั่วคราว', suspSub: 'ตอนนี้ทุกคนในบริษัทยังใช้งานระบบไม่ได้ ข้อมูลยังเก็บไว้ครบ ผู้ดูแลระบบของบริษัทติดต่อ uinmgm เพื่อเปิดใช้งานอีกครั้งได้',
+    backTitle: 'นี่คือบัญชีของ App Backend', backSub: 'บัญชีของ App Backend ใช้เข้า Workplace ไม่ได้ กรุณาออกจากระบบ แล้วเข้าสู่ระบบด้วยบัญชีพนักงานของคุณ',
     noLinkTitle: 'บัญชีนี้ยังไม่ได้เชื่อมกับพนักงาน', noLinkSub: 'ขอให้ผู้ดูแลระบบเชิญคุณจากการจัดการผู้ใช้ แล้วเข้าสู่ระบบด้วยอีเมลที่ใช้เชิญ',
     phoneTitle: 'ตั้งค่าระบบบนคอมพิวเตอร์ก่อน', phoneSub: 'ระบบนี้ยังไม่ได้ตั้งค่า เข้าสู่ระบบ Workplace บนคอมพิวเตอร์เพื่อตั้งค่า แล้วจึงใช้แอปภาคสนาม',
     title: 'ตั้งค่าที่ทำงานของคุณ', sub: 'ยังไม่มีใครตั้งค่าระบบนี้ คุณเป็นคนแรกที่เข้ามา จึงเป็นผู้ตั้งค่าและเป็นผู้ดูแลระบบ',
@@ -189,7 +191,7 @@ const SETUP_TEXT = {
     need: 'กรอกช่องที่ไม่ได้ระบุว่าไม่บังคับให้ครบ', done: 'ตั้งค่าเสร็จแล้ว คุณเป็นผู้ดูแลระบบ เพิ่มแอปได้ที่ ผู้ดูแลระบบ > มาร์เก็ตเพลส',
   },
 };
-type SetupState = { linked: boolean; open?: boolean; email?: string };
+type SetupState = { linked: boolean; open?: boolean; email?: string; backend?: boolean };
 
 /**
  * A login with no employee record. While the system has never been set up (no employee has a working login),
@@ -209,6 +211,10 @@ async function accountCheck(root: HTMLElement) {
   const st = data as SetupState;
   if (st.linked) return;
   const tx = SETUP_TEXT[lang === 'th' ? 'th' : 'en'];
+  if (st.backend) {
+    screen(root, tx.backTitle, tx.backSub, h('button', { type: 'button', class: 'go', onclick: signOut }, t('signOut')));
+    await new Promise<void>(() => {});
+  }
   if (st.open && !isPhone() && appKind() === 'web') { await firstRun(root, st); return; }
   screen(root, st.open ? tx.phoneTitle : tx.noLinkTitle, st.open ? tx.phoneSub : tx.noLinkSub,
     h('button', { type: 'button', class: 'go', onclick: signOut }, t('signOut')));

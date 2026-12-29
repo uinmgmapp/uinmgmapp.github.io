@@ -118,3 +118,9 @@ jobs:
           retention-days: ${{ env.RETENTION_DAYS }}
           if-no-files-found: error
           compression-level: 0
+
+      # Lets a company deletion (Delete Organization) run: it only goes ahead after a backup taken after the deletion date.
+      - name: Record the backup
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -c "select app.backup_recorded();"

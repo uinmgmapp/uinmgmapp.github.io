@@ -168,6 +168,9 @@ async function guard(root: HTMLElement) {
 const SETUP_TEXT = {
   en: {
     suspTitle: 'Your company\'s account is suspended', suspSub: 'Nobody in your company can use the workplace right now. Your data is kept. Your admin can contact uinmgm to turn it back on.',
+    delTitle: 'Your company is being deleted', delSub: 'Workplace closes for good on {d}, {n} days from now. Until then your data is kept, but nobody can use it.',
+    delAsk: 'Ask to restore', delAsked: 'You asked to restore it on {d}. uinmgm will turn Workplace back on.', delAskedNow: 'Restore requested. uinmgm will turn Workplace back on.',
+    delAdminOnly: 'Only your admin can ask to restore it, from a computer.',
     backTitle: 'This is an App Backend login', backSub: 'App Backend logins can\'t open Workplace. Sign out, then sign in with your employee login.',
     noLinkTitle: 'Your login isn\'t linked to an employee yet', noLinkSub: 'Ask your admin to invite you from Users Management, then sign in with the email they used.',
     phoneTitle: 'Finish setup on a computer', phoneSub: 'This system isn\'t set up yet. Sign in to Workplace on a computer to set it up, then use the field app.',
@@ -180,6 +183,9 @@ const SETUP_TEXT = {
   },
   th: {
     suspTitle: 'บัญชีของบริษัทถูกระงับชั่วคราว', suspSub: 'ตอนนี้ทุกคนในบริษัทยังใช้งานระบบไม่ได้ ข้อมูลยังเก็บไว้ครบ ผู้ดูแลระบบของบริษัทติดต่อ uinmgm เพื่อเปิดใช้งานอีกครั้งได้',
+    delTitle: 'บริษัทของคุณกำลังจะถูกลบ', delSub: 'Workplace จะปิดถาวรในวันที่ {d} อีก {n} วัน ระหว่างนี้ข้อมูลยังเก็บไว้ แต่ยังไม่มีใครใช้งานได้',
+    delAsk: 'ขอเปิดใช้งานคืน', delAsked: 'คุณขอเปิดใช้งานคืนเมื่อ {d} แล้ว uinmgm จะเปิด Workplace ให้อีกครั้ง', delAskedNow: 'ส่งคำขอแล้ว uinmgm จะเปิด Workplace ให้อีกครั้ง',
+    delAdminOnly: 'เฉพาะผู้ดูแลระบบของบริษัทที่ขอเปิดใช้งานคืนได้ จากคอมพิวเตอร์',
     backTitle: 'นี่คือบัญชีของ App Backend', backSub: 'บัญชีของ App Backend ใช้เข้า Workplace ไม่ได้ กรุณาออกจากระบบ แล้วเข้าสู่ระบบด้วยบัญชีพนักงานของคุณ',
     noLinkTitle: 'บัญชีนี้ยังไม่ได้เชื่อมกับพนักงาน', noLinkSub: 'ขอให้ผู้ดูแลระบบเชิญคุณจากการจัดการผู้ใช้ แล้วเข้าสู่ระบบด้วยอีเมลที่ใช้เชิญ',
     phoneTitle: 'ตั้งค่าระบบบนคอมพิวเตอร์ก่อน', phoneSub: 'ระบบนี้ยังไม่ได้ตั้งค่า เข้าสู่ระบบ Workplace บนคอมพิวเตอร์เพื่อตั้งค่า แล้วจึงใช้แอปภาคสนาม',
@@ -200,7 +206,25 @@ type SetupState = { linked: boolean; open?: boolean; email?: string; backend?: b
 async function accountCheck(root: HTMLElement) {
   if (!navigator.onLine) return;
   const ts = await sb.rpc('tenant_state');
-  const tst = (ts.data as { status?: string } | null)?.status;
+  const tsd = ts.data as { status?: string; delete_on?: string; restore_asked_at?: string; can_restore?: boolean } | null;
+  const tst = tsd?.status;
+  if (!ts.error && tst === 'deleting' && tsd) {
+    const tx = SETUP_TEXT[lang === 'th' ? 'th' : 'en'];
+    const day = (iso?: string) => iso ? new Date(iso).toLocaleDateString(lang === 'th' ? 'th-TH' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Bangkok' }) : '';
+    const left = Math.max(0, Math.ceil((new Date(tsd.delete_on ?? Date.now()).getTime() - Date.now()) / 86400e3));
+    const note = h('p', { class: 'xs' }, tsd.restore_asked_at ? tx.delAsked.replace('{d}', day(tsd.restore_asked_at)) : tsd.can_restore && !isPhone() ? '' : tx.delAdminOnly);
+    const ask = tsd.can_restore && !isPhone() && !tsd.restore_asked_at ? h('button', { type: 'button', class: 'go', onclick: async (e: Event) => {
+      const b = e.currentTarget as HTMLButtonElement;
+      if (!(await ensureMfa())) return;
+      b.disabled = true;
+      const { error: er } = await sb.rpc('org_restore_ask');
+      if (er) { b.disabled = false; toast(errText(er), 'err'); return; }
+      b.remove(); note.textContent = tx.delAskedNow;
+    } }, tx.delAsk) : null;
+    screen(root, tx.delTitle, tx.delSub.replace('{d}', day(tsd.delete_on)).replace('{n}', String(left)), note, ask,
+      h('button', { type: 'button', class: ask ? 'lnk' : 'go', onclick: signOut }, t('signOut')));
+    await new Promise<void>(() => {});
+  }
   if (!ts.error && tst && tst !== 'active') {
     const tx = SETUP_TEXT[lang === 'th' ? 'th' : 'en'];
     screen(root, tx.suspTitle, tx.suspSub, h('button', { type: 'button', class: 'go', onclick: signOut }, t('signOut')));

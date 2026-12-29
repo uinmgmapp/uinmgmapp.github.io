@@ -8,17 +8,17 @@ import { lang } from '../../packages/shared/i18n';
 import { card, field, sheet } from '../../packages/shared/shell';
 import { APPS, appName, lk } from './licences';
 
-type Lic = { app: string; plan: string; ends_on: string | null; state: 'active' | 'ending' | 'expired' | 'future' | 'off' };
+type Lic = { app: string; plan: string; ends_on: string | null; state: 'active' | 'ending' | 'expired' | 'future' | 'off' | 'none' };
 type Price = { app: string; plan: string; base_fee: number; seat_fee: number };
 type Req = { id: string; app: string; plan: string; seats: number | null; note: string | null; status: 'pending' | 'approved' | 'declined' | 'cancelled';
   requested_at: string; by: string | null; decided_at: string | null; decided_note: string | null };
-type Info = { prices: Price[]; trials: Record<string, string>; requests: Req[]; trial_days: number };
+type Info = { catalog: Lic[]; prices: Price[]; trials: Record<string, string>; requests: Req[]; trial_days: number };
 
 const T = {
   en: {
     title: 'Marketplace', help: 'Add apps to your workplace. A free trial turns an app on straight away for 30 days, once per app. Buying sends a request to uinmgm, who turn the paid plan on once payment is in. Prices are per month, before 7% VAT.',
     core: 'Included', coreText: 'Workplace, Admin, the field app, the Employee portal, Report an incident and Profile are always on.',
-    base: 'base', seat: 'per seat', on: 'On', trialOn: 'Free trial until', endsOn: 'until', expired: 'Expired', off: 'Not added',
+    base: 'base', seat: 'per seat', on: 'On', trialOn: 'Free trial until', endsOn: 'until', expired: 'Expired', off: 'Not added', turnedOff: 'Turned off',
     trial: 'Start free trial', trialUsed: 'Free trial used', buy: 'Buy', waiting: 'Buy request waiting', cancel: 'Cancel request', soon: 'Coming soon',
     trialQ: 'Start a 30-day free trial of {a}? Staff with access see it straight away. It switches off by itself after 30 days unless you buy it.',
     trialDone: 'Free trial started.', buyT: 'Buy {a}', plan: 'Plan', seats: 'Seats', seatsHelp: 'How many people will use it. Leave empty if you aren\'t sure yet.',
@@ -29,7 +29,7 @@ const T = {
   th: {
     title: 'มาร์เก็ตเพลส', help: 'เพิ่มแอปให้ที่ทำงานของคุณ ทดลองใช้ฟรีจะเปิดแอปทันที 30 วัน ได้ครั้งเดียวต่อแอป การซื้อจะส่งคำขอถึง uinmgm ซึ่งจะเปิดแพ็กเกจเมื่อได้รับชำระเงิน ราคาเป็นรายเดือน ยังไม่รวม VAT 7%',
     core: 'รวมอยู่แล้ว', coreText: 'Workplace ผู้ดูแลระบบ แอปภาคสนาม พอร์ทัลพนักงาน แจ้งเหตุการณ์ และโปรไฟล์ เปิดใช้งานเสมอ',
-    base: 'ค่าพื้นฐาน', seat: 'ต่อผู้ใช้', on: 'เปิดอยู่', trialOn: 'ทดลองใช้ฟรีถึง', endsOn: 'ถึง', expired: 'หมดอายุ', off: 'ยังไม่ได้เพิ่ม',
+    base: 'ค่าพื้นฐาน', seat: 'ต่อผู้ใช้', on: 'เปิดอยู่', trialOn: 'ทดลองใช้ฟรีถึง', endsOn: 'ถึง', expired: 'หมดอายุ', off: 'ยังไม่ได้เพิ่ม', turnedOff: 'ปิดอยู่',
     trial: 'ทดลองใช้ฟรี', trialUsed: 'ใช้สิทธิ์ทดลองแล้ว', buy: 'ซื้อ', waiting: 'คำขอซื้อรอดำเนินการ', cancel: 'ยกเลิกคำขอ', soon: 'เร็วๆ นี้',
     trialQ: 'เริ่มทดลองใช้ {a} ฟรี 30 วัน? ผู้ที่มีสิทธิ์จะเห็นทันที และจะปิดเองเมื่อครบ 30 วันถ้าไม่ได้ซื้อ',
     trialDone: 'เริ่มทดลองใช้แล้ว', buyT: 'ซื้อ {a}', plan: 'แพ็กเกจ', seats: 'จำนวนผู้ใช้', seatsHelp: 'จำนวนคนที่จะใช้ เว้นว่างได้ถ้ายังไม่แน่ใจ',
@@ -48,9 +48,9 @@ export const marketTitle = () => mx('title');
 
 export function marketView(root: HTMLElement, again: () => void): Node[] {
   const box = h('div', null, h('div', { class: 'empty' }, h('span', { class: 'spin sm', role: 'status', 'aria-label': '…' })));
-  void Promise.all([sb.rpc('admin_licences'), sb.rpc('mk_info')]).then(([l, i]) => {
-    if (l.error || i.error) { box.replaceChildren(h('div', { class: 'banner bad' }, errText(l.error ?? i.error))); return; }
-    const lics = l.data as Lic[]; const info = i.data as Info;
+  void sb.rpc('mk_info').then((i) => {
+    if (i.error) { box.replaceChildren(h('div', { class: 'banner bad' }, errText(i.error))); return; }
+    const info = i.data as Info; const lics = info.catalog;
     const priceOf = (app: string, plan: string) => info.prices.find((p) => p.app === app && p.plan === plan);
     const pending = (app: string) => info.requests.find((r) => r.app === app && r.status === 'pending');
     const order = [...lics].sort((a, b) => Number(SOON.includes(a.app)) - Number(SOON.includes(b.app)) || appName(a.app).localeCompare(appName(b.app)));
@@ -59,7 +59,7 @@ export function marketView(root: HTMLElement, again: () => void): Node[] {
       const req = pending(lc.app);
       const soon = SOON.includes(lc.app);
       const state = on ? h('span', { class: `pill ${lc.state === 'ending' ? 'amb' : 'grn'}` }, lc.plan === 'trial' ? `${mx('trialOn')} ${d(lc.ends_on)}` : `${mx('on')} · ${lk('p_' + lc.plan)}${lc.ends_on ? ` ${mx('endsOn')} ${d(lc.ends_on)}` : ''}`)
-        : lc.state === 'expired' ? h('span', { class: 'pill red' }, mx('expired')) : soon ? h('span', { class: 'pill' }, mx('soon')) : h('span', { class: 'pill' }, mx('off'));
+        : lc.state === 'expired' ? h('span', { class: 'pill red' }, mx('expired')) : soon ? h('span', { class: 'pill' }, mx('soon')) : h('span', { class: 'pill' }, lc.state === 'off' ? mx('turnedOff') : mx('off'));
       const prices = h('div', { class: 'mkprices' }, (['standard', 'enterprise'] as const).map((p) => {
         const pr = priceOf(lc.app, p);
         return pr ? h('div', null, h('b', null, mx(p)), ' ', h('span', { class: 'sm' }, `${money(pr.base_fee)} ${mx('base')} + ${money(pr.seat_fee)} ${mx('seat')}`)) : null;

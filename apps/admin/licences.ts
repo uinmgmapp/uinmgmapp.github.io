@@ -12,7 +12,7 @@ type Lic = { app: string; plan: string; licence_key: string; seats: number | nul
 const T = {
   en: {
     help: 'What your company is licensed for. Each app needs an active licence. Without one, the app and its Self Apps are hidden from staff. When it expires, they show greyed out and can\'t be opened. Nothing is deleted, and everything comes back once the licence is on again. To add an app, start a free trial or ask to buy it in Marketplace. uinmgm changes plans, seats and end dates.',
-    toMarket: 'Open Marketplace',
+    toMarket: 'Open Marketplace', empty: 'No apps added yet. Start a free trial or ask to buy one in Marketplace.',
     core: 'Workplace core, always included', coreList: 'Application portal, Admin, Field app, Employee portal, Report an incident, My phone, Profile',
     app: 'App', covers: 'Self Apps it includes', plan: 'Plan', seats: 'Seats', seatsHelp: 'Leave empty for unlimited. Used counts people given access to the app in Admin > Employees > Access.',
     period: 'Period', key: 'Licence key', keyHelp: 'Leave empty to make a new one.', starts: 'Starts', ends: 'Ends', endsHelp: 'Leave empty for no end date.', note: 'Note',
@@ -24,7 +24,7 @@ const T = {
   },
   th: {
     help: 'ไลเซนส์ที่บริษัทของคุณมี แต่ละแอปต้องมีไลเซนส์ที่ใช้งานได้ ถ้าไม่มี แอปและ Self App ของแอปจะถูกซ่อนจากพนักงาน ถ้าหมดอายุ จะแสดงเป็นสีจางและเปิดไม่ได้ ข้อมูลไม่ถูกลบ และจะกลับมาเมื่อไลเซนส์ใช้งานได้อีกครั้ง เพิ่มแอปได้โดยทดลองใช้ฟรีหรือขอซื้อในมาร์เก็ตเพลส uinmgm เป็นผู้เปลี่ยนแพ็กเกจ จำนวนผู้ใช้ และวันสิ้นสุด',
-    toMarket: 'เปิดมาร์เก็ตเพลส',
+    toMarket: 'เปิดมาร์เก็ตเพลส', empty: 'ยังไม่ได้เพิ่มแอป ทดลองใช้ฟรีหรือขอซื้อได้ในมาร์เก็ตเพลส',
     core: 'ส่วนหลักของระบบ รวมอยู่เสมอ', coreList: 'พอร์ทัลแอปพลิเคชัน ผู้ดูแลระบบ แอปภาคสนาม พอร์ทัลพนักงาน แจ้งเหตุการณ์ โทรศัพท์ของฉัน โปรไฟล์',
     app: 'แอป', covers: 'Self App ที่รวมอยู่', plan: 'แพ็กเกจ', seats: 'จำนวนผู้ใช้', seatsHelp: 'เว้นว่างถ้าไม่จำกัด จำนวนที่ใช้คือผู้ที่ได้รับสิทธิ์แอปนี้ใน ผู้ดูแลระบบ > พนักงาน > สิทธิ์',
     period: 'ระยะเวลา', key: 'รหัสไลเซนส์', keyHelp: 'เว้นว่างเพื่อสร้างรหัสใหม่', starts: 'เริ่ม', ends: 'สิ้นสุด', endsHelp: 'เว้นว่างถ้าไม่มีวันสิ้นสุด', note: 'หมายเหตุ',
@@ -65,6 +65,7 @@ export function licencesView(toMarket?: () => void): Node[] {
   void sb.rpc('admin_licences').then(({ data, error }) => {
     if (error) { box.replaceChildren(h('div', { class: 'banner bad' }, errText(error))); return; }
     const ls = data as Lic[];
+    if (!ls.length) { box.replaceChildren(card(null, h('div', { class: 'empty' }, lx('empty')))); return; }
     box.replaceChildren(card(null, h('div', { class: 'tw' }, h('table', { class: 't' },
       h('thead', null, h('tr', null, h('th', null, lx('app')), h('th', null, lx('covers')), h('th', null, lx('plan')), h('th', null, lx('seats')), h('th', null, lx('period')), h('th', null, ''))),
       h('tbody', null, ls.map((l) => {

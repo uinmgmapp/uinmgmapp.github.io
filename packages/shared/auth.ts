@@ -157,11 +157,138 @@ async function signedIn(root: HTMLElement): Promise<Session> {
 
 /** Checks the device in. A phone that was never used for the field app asks for the activation code first. */
 async function guard(root: HTMLElement) {
+  await accountCheck(root);
   let r = await deviceGuard();
   while (r.needsCode) {
     await activatePhone(root);
     r = await deviceGuard();
   }
+}
+
+const SETUP_TEXT = {
+  en: {
+    noLinkTitle: 'Your login isn\'t linked to an employee yet', noLinkSub: 'Ask your admin to invite you from Users Management, then sign in with the email they used.',
+    phoneTitle: 'Finish setup on a computer', phoneSub: 'This system isn\'t set up yet. Sign in to Workplace on a computer to set it up, then use the field app.',
+    title: 'Set up your workplace', sub: 'Nobody has set up this system yet. As the first person in, you set it up and become its Admin.',
+    step: 'Step', of: 'of', next: 'Next', back: 'Back', finish: 'Finish setup',
+    codeT: 'Setup code', codeS: 'Someone with access to the Supabase project can read it in Table editor > app.setup, column code.', codeL: 'Setup code',
+    mfaT: 'Second step', mfaS: 'Set up an authenticator app. You\'ll use its code each time you sign in on a computer.', mfaGo: 'Set up authenticator', mfaDone: 'Second step is set up.', mfaFail: 'The second step wasn\'t finished. Try again.',
+    orgT: 'Company', orgS: 'You can change these later in Admin.', orgName: 'Company name', orgLegal: 'Legal name (optional)', orgAddr: 'Address (optional)', orgPhone: 'Phone (optional)', orgEmail: 'Company email (optional)',
+    unitT: 'First unit', unitS: 'The top of your organization chart. You add the rest in HR > Organization Chart.', unitName: 'Unit name', unitTh: 'Unit name in Thai (optional)', unitCode: 'Unit code',
+    meT: 'Your details', meS: 'This becomes your employee record. Your work email comes from this login:', meName: 'Full name', meTh: 'Full name in Thai (optional)', meNo: 'Employee ID (optional)', mePos: 'Position (optional)', mePhone: 'Phone (optional)',
+    need: 'Fill in the fields that aren\'t optional.', done: 'Setup is done. You\'re the Admin.',
+  },
+  th: {
+    noLinkTitle: 'บัญชีนี้ยังไม่ได้เชื่อมกับพนักงาน', noLinkSub: 'ขอให้ผู้ดูแลระบบเชิญคุณจากการจัดการผู้ใช้ แล้วเข้าสู่ระบบด้วยอีเมลที่ใช้เชิญ',
+    phoneTitle: 'ตั้งค่าระบบบนคอมพิวเตอร์ก่อน', phoneSub: 'ระบบนี้ยังไม่ได้ตั้งค่า เข้าสู่ระบบ Workplace บนคอมพิวเตอร์เพื่อตั้งค่า แล้วจึงใช้แอปภาคสนาม',
+    title: 'ตั้งค่าที่ทำงานของคุณ', sub: 'ยังไม่มีใครตั้งค่าระบบนี้ คุณเป็นคนแรกที่เข้ามา จึงเป็นผู้ตั้งค่าและเป็นผู้ดูแลระบบ',
+    step: 'ขั้นที่', of: 'จาก', next: 'ถัดไป', back: 'ย้อนกลับ', finish: 'ตั้งค่าให้เสร็จ',
+    codeT: 'รหัสตั้งค่า', codeS: 'ผู้ที่เข้าถึงโปรเจกต์ Supabase อ่านได้ที่ Table editor > app.setup คอลัมน์ code', codeL: 'รหัสตั้งค่า',
+    mfaT: 'การยืนยันขั้นที่สอง', mfaS: 'ตั้งค่าแอปยืนยันตัวตน คุณจะใช้รหัสจากแอปทุกครั้งที่เข้าสู่ระบบบนคอมพิวเตอร์', mfaGo: 'ตั้งค่าแอปยืนยันตัวตน', mfaDone: 'ตั้งค่าขั้นที่สองแล้ว', mfaFail: 'ยังไม่ได้ทำขั้นที่สองให้เสร็จ ลองอีกครั้ง',
+    orgT: 'บริษัท', orgS: 'แก้ไขภายหลังได้ในผู้ดูแลระบบ', orgName: 'ชื่อบริษัท', orgLegal: 'ชื่อนิติบุคคล (ไม่บังคับ)', orgAddr: 'ที่อยู่ (ไม่บังคับ)', orgPhone: 'โทรศัพท์ (ไม่บังคับ)', orgEmail: 'อีเมลบริษัท (ไม่บังคับ)',
+    unitT: 'หน่วยงานแรก', unitS: 'หน่วยงานบนสุดของผังองค์กร เพิ่มหน่วยงานอื่นได้ที่ HR > ผังองค์กร', unitName: 'ชื่อหน่วยงาน', unitTh: 'ชื่อหน่วยงานภาษาไทย (ไม่บังคับ)', unitCode: 'รหัสหน่วยงาน',
+    meT: 'ข้อมูลของคุณ', meS: 'ข้อมูลนี้จะเป็นประวัติพนักงานของคุณ อีเมลงานมาจากบัญชีที่เข้าสู่ระบบ:', meName: 'ชื่อ-นามสกุล', meTh: 'ชื่อ-นามสกุลภาษาไทย (ไม่บังคับ)', meNo: 'รหัสพนักงาน (ไม่บังคับ)', mePos: 'ตำแหน่ง (ไม่บังคับ)', mePhone: 'โทรศัพท์ (ไม่บังคับ)',
+    need: 'กรอกช่องที่ไม่ได้ระบุว่าไม่บังคับให้ครบ', done: 'ตั้งค่าเสร็จแล้ว คุณเป็นผู้ดูแลระบบ',
+  },
+};
+type SetupState = { linked: boolean; open?: boolean; email?: string; org?: Record<string, string> | null };
+
+/**
+ * A login with no employee record. While the system has never been set up (no employee has a working login),
+ * the first person on a computer goes through first-run setup and becomes Admin; anyone else is told to ask for an invite.
+ */
+async function accountCheck(root: HTMLElement) {
+  if (!navigator.onLine) return;
+  const { data, error } = await sb.rpc('setup_state');
+  if (error || !data) return;
+  const st = data as SetupState;
+  if (st.linked) return;
+  const tx = SETUP_TEXT[lang === 'th' ? 'th' : 'en'];
+  if (st.open && !isPhone() && appKind() === 'web') { await firstRun(root, st); return; }
+  screen(root, st.open ? tx.phoneTitle : tx.noLinkTitle, st.open ? tx.phoneSub : tx.noLinkSub,
+    h('button', { type: 'button', class: 'go', onclick: signOut }, t('signOut')));
+  await new Promise<void>(() => {});
+}
+
+function firstRun(root: HTMLElement, st: SetupState): Promise<void> {
+  const tx = SETUP_TEXT[lang === 'th' ? 'th' : 'en'];
+  const org = st.org ?? {};
+  const inp = (attrs: Record<string, unknown> = {}) => h('input', attrs) as HTMLInputElement;
+  const f = {
+    code: inp({ autocomplete: 'off', autocapitalize: 'characters', placeholder: 'XXXX-XXXX-XXXX' }),
+    orgName: inp({ value: org.name ?? '' }), orgLegal: inp({ value: org.legal_name ?? '' }), orgAddr: inp({ value: org.address ?? '' }),
+    orgPhone: inp({ value: org.phone ?? '', inputmode: 'tel' }), orgEmail: inp({ value: org.email ?? '', type: 'email' }),
+    unitName: inp(), unitTh: inp(), unitCode: inp({ autocapitalize: 'characters', maxlength: 20 }),
+    meName: inp({ autocomplete: 'name' }), meTh: inp(), meNo: inp(), mePos: inp(), mePhone: inp({ inputmode: 'tel', autocomplete: 'tel' }),
+  };
+  const lab = (text: string, el: HTMLElement) => [h('label', null, text), el];
+  let step = 0;
+  return new Promise((resolve) => {
+    const msg = h('div', { class: 'msg bad' });
+    const steps: { title: string; sub: string; body: () => Node[]; next: () => Promise<boolean> }[] = [
+      { title: tx.codeT, sub: tx.codeS, body: () => lab(tx.codeL, f.code), next: async () => {
+        if (!f.code.value.trim()) { msg.textContent = tx.need; return false; }
+        const { data, error } = await sb.rpc('setup_check_code', { p_code: f.code.value });
+        if (error) { msg.textContent = errText(error); return false; }
+        const r = data as { ok: boolean; msg?: string };
+        if (!r.ok) { msg.textContent = r.msg ?? ''; return false; }
+        return true;
+      } },
+      { title: tx.mfaT, sub: tx.mfaS, body: () => [h('div', { class: 'mfaInfo' })], next: async () => {
+        if (await verified()) return true;
+        const ok = await ensureMfa(undefined, undefined, { noPhone: true });
+        if (!ok) { msg.textContent = tx.mfaFail; return false; }
+        return true;
+      } },
+      { title: tx.orgT, sub: tx.orgS, body: () => [...lab(tx.orgName, f.orgName), ...lab(tx.orgLegal, f.orgLegal), ...lab(tx.orgAddr, f.orgAddr),
+        ...lab(tx.orgPhone, f.orgPhone), ...lab(tx.orgEmail, f.orgEmail)], next: async () => {
+        if (!f.orgName.value.trim()) { msg.textContent = tx.need; return false; }
+        return true;
+      } },
+      { title: tx.unitT, sub: tx.unitS, body: () => [...lab(tx.unitName, f.unitName), ...lab(tx.unitTh, f.unitTh), ...lab(tx.unitCode, f.unitCode)], next: async () => {
+        if (!f.unitName.value.trim() || !f.unitCode.value.trim()) { msg.textContent = tx.need; return false; }
+        return true;
+      } },
+      { title: tx.meT, sub: `${tx.meS} ${st.email ?? ''}`, body: () => [...lab(tx.meName, f.meName), ...lab(tx.meTh, f.meTh), ...lab(tx.meNo, f.meNo),
+        ...lab(tx.mePos, f.mePos), ...lab(tx.mePhone, f.mePhone)], next: async () => {
+        if (!f.meName.value.trim()) { msg.textContent = tx.need; return false; }
+        const v = (el: HTMLInputElement) => el.value.trim();
+        const { data, error } = await sb.rpc('setup_finish', {
+          p_code: f.code.value,
+          p_org: { name: v(f.orgName), legal_name: v(f.orgLegal), address: v(f.orgAddr), phone: v(f.orgPhone), email: v(f.orgEmail) },
+          p_unit: { name: v(f.unitName), name_th: v(f.unitTh), code: v(f.unitCode) },
+          p_me: { full_name: v(f.meName), full_name_th: v(f.meTh), employee_no: v(f.meNo), position: v(f.mePos), phone: v(f.mePhone) },
+        });
+        if (error) { msg.textContent = errText(error); return false; }
+        const r = data as { ok: boolean; msg?: string };
+        if (!r.ok) { msg.textContent = r.msg ?? ''; step = 0; return false; }
+        return true;
+      } },
+    ];
+    const draw = () => {
+      const s = steps[step];
+      msg.textContent = msg.textContent || '';
+      const go = h('button', { class: 'go', type: 'submit' }, step === steps.length - 1 ? tx.finish : tx.next) as HTMLButtonElement;
+      const form = h('form', {
+        onsubmit: async (e: Event) => {
+          e.preventDefault();
+          msg.textContent = ''; go.disabled = true;
+          const ok = await s.next().catch((err) => { msg.textContent = errText(err); return false; });
+          go.disabled = false;
+          if (!ok) { draw(); return; }
+          if (step === steps.length - 1) { toast(tx.done); resolve(); return; }
+          step += 1; draw();
+        },
+      }, h('h2', null, `${tx.step} ${step + 1} ${tx.of} ${steps.length}: ${s.title}`), h('p', { class: 'sm mut' }, s.sub), ...s.body(), go);
+      screen(root, tx.title, tx.sub, form,
+        h('div', { class: 'links' },
+          step > 0 ? h('button', { type: 'button', class: 'lnk', onclick: () => { msg.textContent = ''; step -= 1; draw(); } }, tx.back) : h('span'),
+          h('button', { type: 'button', class: 'lnk', onclick: signOut }, t('signOut'))),
+        msg);
+      (form.querySelector('input') as HTMLInputElement | null)?.focus();
+    };
+    draw();
+  });
 }
 
 function activatePhone(root: HTMLElement): Promise<void> {
@@ -273,7 +400,7 @@ function phoneApproveBlock(done: (ok: boolean) => void): HTMLElement | null {
   return box;
 }
 
-export async function ensureMfa(_root?: HTMLElement, _onCancel?: () => void): Promise<boolean> {
+export async function ensureMfa(_root?: HTMLElement, _onCancel?: () => void, opts: { noPhone?: boolean } = {}): Promise<boolean> {
   if (await verified()) return true;
   const { data: factors } = await sb.auth.mfa.listFactors();
   const totp = factors?.totp?.find((f) => f.status === 'verified');
@@ -289,7 +416,7 @@ export async function ensureMfa(_root?: HTMLElement, _onCancel?: () => void): Pr
     // on a phone, Face ID or fingerprint first (as at sign-in); the code stays below as the fallback
     const pkMsg = h('div', { class: 'msg' });
     if (passkeysAvailable()) preparePasskey();   // so Face ID opens on the first tap
-    const pk = !passkeysAvailable() ? phoneApproveBlock((ok) => finish(ok)) : h('div', { class: 'pkstep' },
+    const pk = !passkeysAvailable() ? (opts.noPhone ? null : phoneApproveBlock((ok) => finish(ok))) : h('div', { class: 'pkstep' },
       h('button', { type: 'button', class: 'btn p', onclick: async () => {
         pkMsg.textContent = '';
         const before = (await sb.auth.getSession()).data.session?.user.id;

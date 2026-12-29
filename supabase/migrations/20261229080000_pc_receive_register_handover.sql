@@ -169,3 +169,7 @@ returns boolean language sql stable security definer set search_path = '' as $$
     or (p_category in ('facility', 'stock') and app.can('facility', 'intake.register'))
     or app.pc_is_acct()), false);
 $$;
+
+-- applied live as pc_handover_partly_ordered: a request with only some items on an order stays "approved";
+-- handover_n in public.pc_requisitions counts for status in ('approved','ordered') and pc_handover_confirm accepts both.
+select app.mig_swap('public.pc_handover_confirm(uuid,text)', $q$if r.status <> 'ordered' then$q$, $q$if r.status not in ('approved', 'ordered') then$q$);

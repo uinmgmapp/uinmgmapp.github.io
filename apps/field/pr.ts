@@ -158,7 +158,7 @@ export function reqView(r: Req, m: Mine, o: { back: () => void; again: () => voi
           : NAMED.includes(a.kind) ? (a.approver_name ? [a.approver_name, a.backup_name].filter(Boolean).join(' / ') : px('notAssigned')) : '')),
       h('span', { class: `pill ${a.status === 'approved' ? 'grn' : a.status === 'pending' ? 'amb' : a.status === 'rejected' ? 'red' : ''}` }, pk('a_' + a.status))))), { flush: true }),
     mineNow ? h('div', { class: 'row' }, h('button', { class: 'btn p', onclick: () => decide(mineNow, true) }, px('approve')), h('button', { class: 'btn d', onclick: () => decide(mineNow, false) }, px('reject'))) : null,
-    r.employee_id === o.myId && r.status === 'ordered' && lines.some((l) => Number(l.ready_qty) > Number(l.handed_qty))
+    r.employee_id === o.myId && ['approved', 'ordered'].includes(r.status) && lines.some((l) => Number(l.ready_qty) > Number(l.handed_qty))
       ? h('div', { class: 'row' }, h('button', { class: 'btn p', onclick: () => handoverSheet(r, lines, o.again) }, px('confirm'))) : null,
     r.employee_id === o.myId && ['pending', 'approved'].includes(r.status) && !lines.some((l) => l.order_id) ? h('div', { class: 'row' },
       h('button', { class: 'btn ghost d', onclick: async () => { if (!confirm(px('cancelQ'))) return; try { await rpc('pc_requisition_cancel', { p_id: r.id, p_note: null }); o.again(); } catch { /* shown */ } } }, px('cancel'))) : null,

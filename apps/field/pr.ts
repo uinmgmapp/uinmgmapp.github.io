@@ -17,7 +17,7 @@ const T = {
     confirm: 'Confirm received', arrivedOn: 'Arrived on', received: 'received', ordered: 'Ordered', onOrder: 'on order', recorded: 'Recorded. Thank you.', nothingArrived: 'Enter how many arrived.',
     needSignal: 'This page needs a signal. Try again when you are online.', requester: 'Requested by', lineOf: 'of',
     s_pending: 'Waiting for approval', s_approved: 'Approved, with Accounting', s_rejected: 'Turned down', s_cancelled: 'Cancelled', s_ordered: 'Ordered', s_received: 'Received',
-    a_waiting: 'Not yet', a_pending: 'Now', a_approved: 'Approved', a_rejected: 'Turned down', a_skipped: 'Skipped',
+    selfAppr: 'Self-approved', a_waiting: 'Not yet', a_pending: 'Now', a_approved: 'Approved', a_rejected: 'Turned down', a_skipped: 'Skipped',
   },
   th: {
     newReq: 'สร้างใบขอซื้อ', myReqs: 'ใบขอซื้อของฉัน', none: 'ยังไม่มีใบขอซื้อ', reason: 'เหตุผลที่ต้องใช้', neededBy: 'ต้องการภายใน', deliverTo: 'ส่งที่',
@@ -29,7 +29,7 @@ const T = {
     confirm: 'ยืนยันการรับ', arrivedOn: 'ได้รับเมื่อ', received: 'ได้รับแล้ว', ordered: 'สั่งซื้อแล้ว', onOrder: 'อยู่ในใบสั่งซื้อ', recorded: 'บันทึกแล้ว ขอบคุณ', nothingArrived: 'กรอกจำนวนที่ได้รับ',
     needSignal: 'หน้านี้ต้องใช้สัญญาณ ลองอีกครั้งเมื่อออนไลน์', requester: 'ผู้ขอ', lineOf: 'จาก',
     s_pending: 'รออนุมัติ', s_approved: 'อนุมัติแล้ว อยู่ที่ฝ่ายบัญชี', s_rejected: 'ไม่อนุมัติ', s_cancelled: 'ยกเลิก', s_ordered: 'สั่งซื้อแล้ว', s_received: 'ได้รับแล้ว',
-    a_waiting: 'ยังไม่ถึง', a_pending: 'ตอนนี้', a_approved: 'อนุมัติ', a_rejected: 'ไม่อนุมัติ', a_skipped: 'ข้าม',
+    selfAppr: 'อนุมัติเอง', a_waiting: 'ยังไม่ถึง', a_pending: 'ตอนนี้', a_approved: 'อนุมัติ', a_rejected: 'ไม่อนุมัติ', a_skipped: 'ข้าม',
   },
 } as const;
 type K = keyof typeof T.en;
@@ -38,11 +38,11 @@ const pk = (k: string) => (T[lang] as Record<string, string>)[k] ?? k;
 
 export type Cat = { key: string; en: string; th: string };
 export type Req = { id: string; ref: string; employee_id: string; employee_name: string; unit_name: string | null; site_id: string | null; site_name: string | null; needed_by: string | null;
-  reason: string; supplier_hint: string | null; files: string[]; total: number; status: string; note: string | null; created_at: string; lines_n: number; waiting_on: string | null; can_decide: boolean };
+  reason: string; supplier_hint: string | null; files: string[]; total: number; status: string; note: string | null; created_at: string; lines_n: number; waiting_on: string | null; can_decide: boolean; self_approved?: boolean };
 export type Line = { id: string; req_id: string; line_no: number; description: string; category: string; stock_item_id: string | null; stock_code: string | null; is_asset: boolean;
   qty: number; unit: string; est_price: number; order_id: string | null; order_ref: string | null; order_status: string | null };
 export type Approval = { id: string; req_id: string; step: number; kind: string; label: string; label_th: string | null; approver_name: string | null; backup_name: string | null;
-  status: string; decided_by_name: string | null; decided_at: string | null; note: string | null; can_decide: boolean };
+  status: string; decided_by_name: string | null; decided_at: string | null; note: string | null; can_decide: boolean; self_approved?: boolean };
 type OLine = { id: string; order_id: string; description: string; qty: number; unit: string; received_qty: number; mine: boolean; req_ref: string | null };
 type Order = { id: string; ref: string | null; supplier_name: string; status: string; deliver_by: string | null };
 type Site = { id: string; code: string; name: string };
@@ -92,6 +92,7 @@ export function mineView(m: Mine | null, o: { open: (r: Req) => void; again: () 
   const reqLi = (r: Req, who = false) => h('li', { class: 'r', onclick: () => o.open(r) },
     h('div', { class: 'grow' }, h('div', null, h('span', { class: 'ref' }, r.ref), ' ', who ? r.employee_name : r.reason.slice(0, 60)),
       h('div', { class: 'xs mut' }, [num(r.total), `${r.lines_n} ${px('items')}`, d(r.created_at), r.status === 'pending' && r.waiting_on ? `${px('waitingOn')} ${r.waiting_on}` : null].filter(Boolean).join(' · '))),
+    r.self_approved ? h('span', { class: 'pill amb' }, px('selfAppr')) : null,
     reqPill(r.status));
   return [
     h('div', { class: 'row' }, h('button', { class: 'btn p', onclick: o.newReq }, '+ ' + px('newReq'))),
@@ -139,6 +140,7 @@ export function reqView(r: Req, m: Mine, o: { back: () => void; again: () => voi
       h('div', { class: 'grow' }, h('div', null, lang === 'th' && a.label_th ? a.label_th : a.label),
         h('div', { class: 'xs mut' }, a.decided_by_name ? `${px('by')} ${a.decided_by_name} · ${fmtDateTime(a.decided_at!, lang)}${a.note ? ' · ' + a.note : ''}`
           : ['supervisor', 'ladder'].includes(a.kind) ? (a.approver_name ? [a.approver_name, a.backup_name].filter(Boolean).join(' / ') : px('notAssigned')) : '')),
+      a.self_approved ? h('span', { class: 'pill amb' }, px('selfAppr')) : null,
       h('span', { class: `pill ${a.status === 'approved' ? 'grn' : a.status === 'pending' ? 'amb' : a.status === 'rejected' ? 'red' : ''}` }, pk('a_' + a.status))))), { flush: true }),
     mineNow ? h('div', { class: 'row' }, h('button', { class: 'btn p', onclick: () => decide(mineNow, true) }, px('approve')), h('button', { class: 'btn d', onclick: () => decide(mineNow, false) }, px('reject'))) : null,
     r.employee_id === o.myId && ['pending', 'approved'].includes(r.status) && !lines.some((l) => l.order_id) ? h('div', { class: 'row' },

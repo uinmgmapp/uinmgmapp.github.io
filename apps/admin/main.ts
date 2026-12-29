@@ -7,13 +7,14 @@ import { t, lang } from '../../packages/shared/i18n';
 import { shell, card, field } from '../../packages/shared/shell';
 import { navGroups } from '../../packages/shared/nav';
 import { licencesView, licencesTitle } from './licences';
+import { marketView, marketTitle } from './marketplace';
 import { billingView, billingTitle } from './billing';
 import { usersView, orgView, ux, noteChange, type Acc } from './users';
 
 const root = document.getElementById('app')!;
 let me: Whoami;
 // 2026-12-27 user: Admin manages platform users, not employees (HR keeps those); PM plans and Jobs live in Facility.
-const TABS = ['users', 'org', 'fieldapp', 'devices', 'licences', 'billing', 'data'] as const;
+const TABS = ['users', 'org', 'fieldapp', 'devices', 'marketplace', 'licences', 'billing', 'data'] as const;
 type Tab = typeof TABS[number];
 const OLD: Record<string, string> = { employees: 'users' };
 const MOVED: Record<string, string> = { plans: '../facility/#plans', jobs: '../facility/#jobs' };
@@ -46,7 +47,7 @@ async function rpc(fn: string, args: Record<string, unknown>) {
   return data;
 }
 
-const tabLabel = (k: Tab) => k === 'users' ? ux('users') : k === 'org' ? ux('org') : k === 'billing' ? billingTitle() : k === 'licences' ? licencesTitle()
+const tabLabel = (k: Tab) => k === 'users' ? ux('users') : k === 'org' ? ux('org') : k === 'billing' ? billingTitle() : k === 'licences' ? licencesTitle() : k === 'marketplace' ? marketTitle()
   : k === 'fieldapp' ? t('tileField') : k === 'devices' ? t('devices') : t('clearData');
 const go = (k: Tab, s?: string) => { tab = k; if (s) sub = s; history.replaceState(null, '', '#' + k + (k === 'users' && sub !== 'users' ? '/' + sub : '')); render(); };
 
@@ -54,11 +55,11 @@ function render() {
   const view = shell({
     root, active: 'admin', groups: navGroups(me, '../'), brand: t('tileAdmin'), title: tabLabel(tab), crumb: t('admin'), user: me.employee?.email ?? '',
     acts: [], onLang: render, tab,
-    tabs: TABS.map((k) => ({ key: k, label: tabLabel(k), onclick: () => go(k) })),
+    tabs: TABS.map((k) => ({ key: k, label: tabLabel(k), onclick: () => go(k), icon: k === 'marketplace' ? 'cart' : undefined })),
   });
   mount(view, tab === 'users' ? usersView({ root, acc: access, reload: load, render, onChange: noteChange }, sub, (s) => go('users', s))
     : tab === 'org' ? orgView() : tab === 'devices' ? devicesView() : tab === 'billing' ? billingView(root, () => render())
-    : tab === 'licences' ? licencesView(root, async () => { me = await whoami(); render(); }) : tab === 'data' ? clearView() : fieldAppView());
+    : tab === 'licences' ? licencesView(() => go('marketplace')) : tab === 'marketplace' ? marketView(root, async () => { me = await whoami(); render(); }) : tab === 'data' ? clearView() : fieldAppView());
 }
 
 function fieldAppView() {

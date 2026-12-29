@@ -173,10 +173,8 @@ const SETUP_TEXT = {
     step: 'Step', of: 'of', next: 'Next', back: 'Back', finish: 'Finish setup',
     codeT: 'Setup code', codeS: 'Someone with access to the Supabase project can read it in Table editor > app.setup, column code.', codeL: 'Setup code',
     mfaT: 'Second step', mfaS: 'Set up an authenticator app. You\'ll use its code each time you sign in on a computer.', mfaGo: 'Set up authenticator', mfaDone: 'Second step is set up.', mfaFail: 'The second step wasn\'t finished. Try again.',
-    orgT: 'Company', orgS: 'You can change these later in Admin.', orgName: 'Company name', orgLegal: 'Legal name (optional)', orgAddr: 'Address (optional)', orgPhone: 'Phone (optional)', orgEmail: 'Company email (optional)',
-    unitT: 'First unit', unitS: 'The top of your organization chart. You add the rest in HR > Organization Chart.', unitName: 'Unit name', unitTh: 'Unit name in Thai (optional)', unitCode: 'Unit code',
     meT: 'Your details', meS: 'This becomes your employee record. Your work email comes from this login:', meName: 'Full name', meTh: 'Full name in Thai (optional)', meNo: 'Employee ID (optional)', mePos: 'Position (optional)', mePhone: 'Phone (optional)',
-    need: 'Fill in the fields that aren\'t optional.', done: 'Setup is done. You\'re the Admin.',
+    need: 'Fill in the fields that aren\'t optional.', done: 'Setup is done. You\'re the Admin. Add apps in Admin > Marketplace.',
   },
   th: {
     noLinkTitle: 'บัญชีนี้ยังไม่ได้เชื่อมกับพนักงาน', noLinkSub: 'ขอให้ผู้ดูแลระบบเชิญคุณจากการจัดการผู้ใช้ แล้วเข้าสู่ระบบด้วยอีเมลที่ใช้เชิญ',
@@ -185,13 +183,11 @@ const SETUP_TEXT = {
     step: 'ขั้นที่', of: 'จาก', next: 'ถัดไป', back: 'ย้อนกลับ', finish: 'ตั้งค่าให้เสร็จ',
     codeT: 'รหัสตั้งค่า', codeS: 'ผู้ที่เข้าถึงโปรเจกต์ Supabase อ่านได้ที่ Table editor > app.setup คอลัมน์ code', codeL: 'รหัสตั้งค่า',
     mfaT: 'การยืนยันขั้นที่สอง', mfaS: 'ตั้งค่าแอปยืนยันตัวตน คุณจะใช้รหัสจากแอปทุกครั้งที่เข้าสู่ระบบบนคอมพิวเตอร์', mfaGo: 'ตั้งค่าแอปยืนยันตัวตน', mfaDone: 'ตั้งค่าขั้นที่สองแล้ว', mfaFail: 'ยังไม่ได้ทำขั้นที่สองให้เสร็จ ลองอีกครั้ง',
-    orgT: 'บริษัท', orgS: 'แก้ไขภายหลังได้ในผู้ดูแลระบบ', orgName: 'ชื่อบริษัท', orgLegal: 'ชื่อนิติบุคคล (ไม่บังคับ)', orgAddr: 'ที่อยู่ (ไม่บังคับ)', orgPhone: 'โทรศัพท์ (ไม่บังคับ)', orgEmail: 'อีเมลบริษัท (ไม่บังคับ)',
-    unitT: 'หน่วยงานแรก', unitS: 'หน่วยงานบนสุดของผังองค์กร เพิ่มหน่วยงานอื่นได้ที่ HR > ผังองค์กร', unitName: 'ชื่อหน่วยงาน', unitTh: 'ชื่อหน่วยงานภาษาไทย (ไม่บังคับ)', unitCode: 'รหัสหน่วยงาน',
     meT: 'ข้อมูลของคุณ', meS: 'ข้อมูลนี้จะเป็นประวัติพนักงานของคุณ อีเมลงานมาจากบัญชีที่เข้าสู่ระบบ:', meName: 'ชื่อ-นามสกุล', meTh: 'ชื่อ-นามสกุลภาษาไทย (ไม่บังคับ)', meNo: 'รหัสพนักงาน (ไม่บังคับ)', mePos: 'ตำแหน่ง (ไม่บังคับ)', mePhone: 'โทรศัพท์ (ไม่บังคับ)',
-    need: 'กรอกช่องที่ไม่ได้ระบุว่าไม่บังคับให้ครบ', done: 'ตั้งค่าเสร็จแล้ว คุณเป็นผู้ดูแลระบบ',
+    need: 'กรอกช่องที่ไม่ได้ระบุว่าไม่บังคับให้ครบ', done: 'ตั้งค่าเสร็จแล้ว คุณเป็นผู้ดูแลระบบ เพิ่มแอปได้ที่ ผู้ดูแลระบบ > มาร์เก็ตเพลส',
   },
 };
-type SetupState = { linked: boolean; open?: boolean; email?: string; org?: Record<string, string> | null };
+type SetupState = { linked: boolean; open?: boolean; email?: string };
 
 /**
  * A login with no employee record. While the system has never been set up (no employee has a working login),
@@ -212,13 +208,9 @@ async function accountCheck(root: HTMLElement) {
 
 function firstRun(root: HTMLElement, st: SetupState): Promise<void> {
   const tx = SETUP_TEXT[lang === 'th' ? 'th' : 'en'];
-  const org = st.org ?? {};
   const inp = (attrs: Record<string, unknown> = {}) => h('input', attrs) as HTMLInputElement;
   const f = {
     code: inp({ autocomplete: 'off', autocapitalize: 'characters', placeholder: 'XXXX-XXXX-XXXX' }),
-    orgName: inp({ value: org.name ?? '' }), orgLegal: inp({ value: org.legal_name ?? '' }), orgAddr: inp({ value: org.address ?? '' }),
-    orgPhone: inp({ value: org.phone ?? '', inputmode: 'tel' }), orgEmail: inp({ value: org.email ?? '', type: 'email' }),
-    unitName: inp(), unitTh: inp(), unitCode: inp({ autocapitalize: 'characters', maxlength: 20 }),
     meName: inp({ autocomplete: 'name' }), meTh: inp(), meNo: inp(), mePos: inp(), mePhone: inp({ inputmode: 'tel', autocomplete: 'tel' }),
   };
   const lab = (text: string, el: HTMLElement) => [h('label', null, text), el];
@@ -240,23 +232,12 @@ function firstRun(root: HTMLElement, st: SetupState): Promise<void> {
         if (!ok) { msg.textContent = tx.mfaFail; return false; }
         return true;
       } },
-      { title: tx.orgT, sub: tx.orgS, body: () => [...lab(tx.orgName, f.orgName), ...lab(tx.orgLegal, f.orgLegal), ...lab(tx.orgAddr, f.orgAddr),
-        ...lab(tx.orgPhone, f.orgPhone), ...lab(tx.orgEmail, f.orgEmail)], next: async () => {
-        if (!f.orgName.value.trim()) { msg.textContent = tx.need; return false; }
-        return true;
-      } },
-      { title: tx.unitT, sub: tx.unitS, body: () => [...lab(tx.unitName, f.unitName), ...lab(tx.unitTh, f.unitTh), ...lab(tx.unitCode, f.unitCode)], next: async () => {
-        if (!f.unitName.value.trim() || !f.unitCode.value.trim()) { msg.textContent = tx.need; return false; }
-        return true;
-      } },
       { title: tx.meT, sub: `${tx.meS} ${st.email ?? ''}`, body: () => [...lab(tx.meName, f.meName), ...lab(tx.meTh, f.meTh), ...lab(tx.meNo, f.meNo),
         ...lab(tx.mePos, f.mePos), ...lab(tx.mePhone, f.mePhone)], next: async () => {
         if (!f.meName.value.trim()) { msg.textContent = tx.need; return false; }
         const v = (el: HTMLInputElement) => el.value.trim();
         const { data, error } = await sb.rpc('setup_finish', {
           p_code: f.code.value,
-          p_org: { name: v(f.orgName), legal_name: v(f.orgLegal), address: v(f.orgAddr), phone: v(f.orgPhone), email: v(f.orgEmail) },
-          p_unit: { name: v(f.unitName), name_th: v(f.unitTh), code: v(f.unitCode) },
           p_me: { full_name: v(f.meName), full_name_th: v(f.meTh), employee_no: v(f.meNo), position: v(f.mePos), phone: v(f.mePhone) },
         });
         if (error) { msg.textContent = errText(error); return false; }

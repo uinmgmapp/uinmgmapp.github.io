@@ -22,7 +22,7 @@ const TILE_LICENCE: Record<string, string> = { leave: 'hr', time: 'hr', profile:
 const lic = (k: string) => licensed(me!, TILE_LICENCE[k] ?? k);
 import { relock, canLock } from './lock';
 import { type Sub, type Ctx, type Asset, downloadOps, todayExtras, jobView, assetView, faultForm, incidentForm, logForm, teamExtras, assetCodeFrom } from './ops';
-import { type TileKey, myTasks, myTiles, workHome, taskView, countView } from './tasks';
+import { type TileKey, myTasks, myTiles, workHome, taskView, countView, zoomPhoto } from './tasks';
 import { newerPublished, updateReady, reloadInto, resumeView } from './update';
 /** Rights that make someone a supervisor in the field app (shows Team). */
 const SUP_RIGHTS = ['inspect.assign', 'itpm.assign', 'patrol.assign', 'count.assign', 'lead.incidents'];
@@ -35,7 +35,9 @@ type Leave = { id: string; employee_id: string; employee_name?: string; leave_ty
   part: string; days: number; reason: string | null; status: string; decision_note?: string | null; decided_at?: string | null };
 type LeaveType = { code: string; name: string; name_th: string | null; sensitive: boolean };
 type Bal = { leave_type: string; name: string; name_th: string | null; allowance: number; used: number; pending: number; remaining: number };
-type MyAsset = { id: string; code: string; name: string; name_th: string | null; asset_type: string | null; group_name: string; serial_no: string | null };
+type MyAsset = { id: string; code: string; name: string; name_th: string | null; asset_type: string | null; group_name: string; serial_no: string | null;
+  category?: string | null; site_id?: string | null; site_name?: string | null; location?: string | null; make?: string | null; model?: string | null;
+  photo_path?: string | null; status?: string | null; received_at?: string | null };
 type Profile = { employee_no: string | null; full_name: string; full_name_th: string | null; nickname: string | null; email: string; phone: string | null;
   position: string | null; joined_on: string | null; employment_type: string | null; unit: string; site: string; supervisor: string };
 type Dev = { session_id: string; kind: string; label: string | null; signed_in: string; last_seen: string; this_device: boolean };
@@ -239,7 +241,7 @@ async function refreshSelf(w: Whoami) {
   const isSup = SUP_RIGHTS.some((r) => can(w, 'field', r)) || w.reports > 0;
   const [bal, as, ho, tl, emp, sup, shift, pa] = await Promise.all([
     sb.rpc('leave_balance', { p_employee: null, p_year: null }),
-    sb.from('assets').select('id, code, name, name_th, asset_type, group_name, serial_no').eq('assigned_to', id).neq('status', 'retired').order('code'),
+    sb.from('assets').select('id, code, name, name_th, asset_type, group_name, serial_no, category, site_id, site_name, location, make, model, photo_path, status').eq('assigned_to', id).neq('status', 'retired').order('code'),
     sb.from('asset_handovers').select('id', { count: 'exact', head: true }).eq('to_id', id).eq('status', 'pending'),
     isSup ? sb.from('leave_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending').neq('employee_id', id) : Promise.resolve({ count: 0, error: null }),
     sb.from('employees').select('*').eq('id', id).maybeSingle(),
@@ -248,13 +250,15 @@ async function refreshSelf(w: Whoami) {
     // purchase requests where I am the named approver (decided in Team)
     sb.from('pc_approvals').select('id', { count: 'exact', head: true }).eq('can_decide', true).in('kind', ['supervisor', 'ladder', 'it_mgr', 'accounting', 'md']).or(`approver_id.eq.${id},backup_id.eq.${id}`),
   ]);
-  const [si, sr, tr, lc, se, ak] = await Promise.all([
+  const [si, sr, tr, lc, se, ak, hd] = await Promise.all([
     sb.from('stock_items').select('id, code, name, name_th, variant, unit, category').eq('active', true).eq('can_request', true).order('category').order('name').order('variant'),
     sb.from('stock_requests').select('id, ref, status, site_code, created_at, reason, lines').eq('employee_id', id).order('created_at', { ascending: false }).limit(30),
     sb.from('trn_assignments').select('id, course_id, course_code, course_title, course_title_th, course_kind, course_link, hours, due_on, status, completed_on, result, score').eq('employee_id', id).in('status', ['assigned', 'done']).order('due_on').limit(100),
     sb.from('trn_licences').select('id, name, name_th, issuer, expires_on, live_status').eq('employee_id', id).in('status', ['to_check', 'verified', 'rejected']).order('expires_on'),
     sb.from('trn_session_people').select('session_id, checked_in_at, result').eq('employee_id', id).order('added_at', { ascending: false }).limit(30),
     sb.from('trn_resources').select('id, title, title_th, ack_due_on').eq('needs_my_ack', true).order('ack_due_on'),
+    // when each asset I hold was handed to me (newest accepted handover)
+    sb.from('asset_handovers').select('asset_id, responded_at').eq('to_id', id).eq('status', 'accepted').order('responded_at', { ascending: false }),
   ]);
   if (!se.error) {
     const ids = (se.data as { session_id: string }[]).map((x) => x.session_id);
@@ -268,7 +272,11 @@ async function refreshSelf(w: Whoami) {
   if (!sr.error) await cache.set('myreqs', sr.data);
   if (!shift.error) await cache.set('shift', shift.data ?? null);
   if (!bal.error) await cache.set('balance', bal.data);
-  if (!as.error) await cache.set('myassets', as.data);
+  if (!as.error) {
+    const since = new Map<string, string>();
+    if (!hd.error) for (const x of (hd.data ?? []) as { asset_id: string; responded_at: string | null }[]) if (x.responded_at && !since.has(x.asset_id)) since.set(x.asset_id, x.responded_at);
+    await cache.set('myassets', (as.data as MyAsset[]).map((a) => ({ ...a, received_at: since.get(a.id) ?? null })));
+  }
   await cache.set('counts', { handovers: ho.count ?? 0, team: (tl.count ?? 0) + (pa.count ?? 0), pc: pa.count ?? 0 });
   const e = emp.data as Record<string, string | null> | null;
   if (e) {
@@ -383,7 +391,7 @@ async function render() {
   const counts = (await cache.get<{ handovers: number; team: number; pc?: number }>('counts')) ?? { handovers: 0, team: 0, pc: 0 };
   const failed = pending.filter((p) => p.error).length;
   const tabBtn = (k: View, ic: string, label: string, badge = 0) => h('button', { class: view === k && !sub ? 'on' : '', 'aria-label': label,
-    onclick: () => { if (k === 'self') selfApp = null; teamPr = null; view = k; sub = null; bcpBoardId = null; window.scrollTo(0, 0); render(); } },
+    onclick: () => { if (k === 'self') { selfApp = null; myAssetOpen = null; } teamPr = null; view = k; sub = null; bcpBoardId = null; window.scrollTo(0, 0); render(); } },
     h('span', { class: 'ti' }, icon(ic), badge ? h('span', { class: 'badge' }, badge > 9 ? '9+' : badge) : null), h('span', { class: 'tl' }, label));
   const c = ctx();
   const bcp = await cache.get<BcpMe>('bcp');
@@ -765,8 +773,10 @@ type SItem = { id: string; code: string; name: string; name_th: string | null; v
 type SReq = { id: string; ref: string; status: string; site_code: string; created_at: string; reason: string | null;
   lines: { name: string; name_th: string | null; variant: string | null; qty: number; issued_qty: number }[] };
 let selfApp: SelfApp | null = null;
+/** Self > My assets: the asset whose details are open (its id), or null for the list. */
+let myAssetOpen: string | null = null;
 /** Open a Self page (used from training to reach the learning center, all inside this app). */
-function goSelf(k: SelfApp | null, courseId: string | null = null) { selfApp = k; openCourse(courseId); window.scrollTo(0, 0); render(); }
+function goSelf(k: SelfApp | null, courseId: string | null = null) { myAssetOpen = null; selfApp = k; openCourse(courseId); window.scrollTo(0, 0); render(); }
 
 /** Purchase requests inside the app: my requisitions and goods to confirm (approvals are in Team) (pr.ts, shared with Procurement). */
 async function purchaseApp(again: () => void): Promise<Node[]> {
@@ -808,7 +818,9 @@ async function selfView() {
   const mine = (await cache.get<MyAsset[]>('myassets')) ?? [];
   const counts = (await cache.get<{ handovers: number; team: number; pc?: number }>('counts')) ?? { handovers: 0, team: 0, pc: 0 };
   const trn = (await cache.get<MyTrn[]>('training')) ?? [];
-  const open = (k: SelfApp | null) => () => { if (k !== 'learn') leaveLearning(); prOpen = null; selfApp = k; window.scrollTo(0, 0); render(); };
+  const open = (k: SelfApp | null) => () => { if (k !== 'learn') leaveLearning(); prOpen = null; myAssetOpen = null; selfApp = k; window.scrollTo(0, 0); render(); };
+  const shown = selfApp === 'assets' && myAssetOpen ? mine.find((a) => a.id === myAssetOpen) : undefined;
+  if (shown) return myAssetView(shown);
   if (selfApp) {
     const back = h('button', { class: 'backbtn', onclick: open(selfApp === 'learn' ? 'training' : null) }, icon('back'), selfApp === 'learn' ? t('fTraining') : t('fBackSelf'));
     const again = () => render();
@@ -819,7 +831,7 @@ async function selfView() {
         await leaveView()]
       : selfApp === 'assets' ? [
         counts.handovers ? await handoversCard(me!, async () => { await refreshSelf(me!).catch(() => undefined); render(); }) : null,
-        card(`${t('kHeld')} (${mine.length})`, mine.length ? h('ul', { class: 'list' }, mine.map((a) => h('li', { class: 'r', onclick: () => ctx().go({ kind: 'asset', code: a.code.toUpperCase() }) },
+        card(`${t('kHeld')} (${mine.length})`, mine.length ? h('ul', { class: 'list' }, mine.map((a) => h('li', { class: 'r', onclick: () => { myAssetOpen = a.id; window.scrollTo(0, 0); render(); } },
           h('div', { class: 'grow' }, h('div', null, h('span', { class: 'ref' }, a.code), ' ', lang === 'th' && a.name_th ? a.name_th : a.name),
             h('div', { class: 'xs mut' }, [a.group_name, a.asset_type, a.serial_no].filter(Boolean).join(' · ')))))) : h('div', { class: 'empty' }, t('wNothing')), { flush: true })]
       : selfApp === 'time' ? [await attendanceCard()]
@@ -865,6 +877,34 @@ async function selfView() {
     tile('purchase', 'cart', t('saPurchase'), ''),
     h('button', { class: 'stile', onclick: () => { sub = { kind: 'incident' }; window.scrollTo(0, 0); render(); } },
       h('span', { class: 'sti' }, icon('alert')), h('span', { class: 'stl' }, t('saIncident')))));
+}
+
+/** Self > My assets > one asset: picture (tap to enlarge) and its details. Report a fault and Report an incident sit as icons at the top right. */
+function myAssetView(a: MyAsset) {
+  const name = lang === 'th' && a.name_th ? a.name_th : a.name;
+  const asset: Asset = { id: a.id, code: a.code, name: a.name, name_th: a.name_th, category: a.category ?? '', site_id: a.site_id ?? null,
+    site_name: a.site_name ?? null, location: a.location ?? null, status: a.status ?? 'active' };
+  const canFault = licensed(me!, 'facility') && can(me!, 'field', 'report');
+  const act = (ic: string, label: string, kind: 'fault' | 'incident') => h('button', { class: 'btn ibtn', type: 'button', title: label, 'aria-label': label,
+    onclick: () => ctx().go({ kind, asset }) }, icon(ic));
+  const bar = h('div', { class: 'mabar' },
+    h('button', { class: 'backbtn', onclick: () => { myAssetOpen = null; window.scrollTo(0, 0); render(); } }, icon('back'), t('fAssetsTile')),
+    h('div', { class: 'row' }, canFault ? act('wrench', t('reportFault'), 'fault') : null, act('alert', t('reportIncident'), 'incident')));
+  const pic = h('div', { class: 'avpic' }, h('span', { class: 'xs mut' }, a.photo_path && !navigator.onLine ? t('offline') : t('cvNoPhoto')));
+  if (a.photo_path && navigator.onLine) void sb.storage.from('asset-photos').createSignedUrl(a.photo_path, 600).then(({ data }) => {
+    if (data?.signedUrl) pic.replaceChildren(h('img', { src: data.signedUrl, alt: name, role: 'button', title: t('cvZoom'), onclick: () => zoomPhoto(data.signedUrl, name) }));
+  });
+  const row = (k: Key, v: string | null | undefined) => (v ? h('div', { class: 'avrow' }, h('span', { class: 'mut' }, t(k)), h('span', null, v)) : null);
+  return h('div', null, bar, card(null, [
+    h('div', { class: 'avtop' }, pic, h('div', { class: 'grow' },
+      h('div', null, h('span', { class: 'ref' }, a.code)),
+      h('div', { class: 'b' }, name),
+      a.photo_path && navigator.onLine ? h('div', { class: 'xs mut' }, t('cvZoom')) : null)),
+    row('cGroup', a.group_name), row('maType', a.asset_type || a.category || null),
+    row('cvBrand', [a.make, a.model].filter(Boolean).join(' · ')), row('cvSerial', a.serial_no),
+    row('location', [a.site_name, a.location].filter(Boolean).join(' · ')),
+    row('maReceived', a.received_at ? fmtDate(a.received_at, lang) : null),
+  ].filter(Boolean) as Node[]));
 }
 
 type MyTrn = { id: string; course_id: string; course_code: string; course_title: string; course_title_th: string | null; course_kind: string; course_link: string | null; hours: number | null;

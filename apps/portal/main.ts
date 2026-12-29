@@ -304,7 +304,7 @@ async function passkeyBlock(me: Whoami) {
 
 // ---------- dashboard and my work, across the platforms ----------
 type Row = Record<string, any>;
-type Work = { held: Row[]; toMe: Row[]; jobs: Row[]; approvals: Row[]; myLeave: Row[]; verify: Row[]; invited: Row[]; pmReviews: Row[]; pcApprovals: Row[]; pc: Mine | null; pcGoods: Row[]; pcIntake: Row[]; docs: Row | null;
+type Work = { held: Row[]; toMe: Row[]; jobs: Row[]; approvals: Row[]; myLeave: Row[]; verify: Row[]; invited: Row[]; pmReviews: Row[]; pcApprovals: Row[]; pc: Mine | null; pcGoods: Row[]; pcReceive: Row[]; pcIntake: Row[]; docs: Row | null;
   admin: { active: number; invited: number; openJobs: number; overduePlans: number; openIncidents: number } | null; count: number };
 
 async function loadWork(me: Whoami): Promise<Work> {
@@ -331,20 +331,17 @@ async function loadWork(me: Whoami): Promise<Work> {
   const d = (i: number) => ((q[i] as { data?: Row[] } | null)?.data ?? []) as Row[];
   const n = (i: number) => (q[i] as { count?: number } | null)?.count ?? 0;
   const emps = d(6);
-  const w: Work = { held: d(0), toMe: d(1), jobs: d(2), approvals: d(3), myLeave: d(4), verify: d(5), invited: emps.filter((e) => e.status === 'invited'), pmReviews: d(10), pcApprovals: [], pc: null, pcGoods: [], pcIntake: d(13), docs: ((q[14] as { data?: Row } | null)?.data ?? null) as Row | null,
+  const w: Work = { held: d(0), toMe: d(1), jobs: d(2), approvals: d(3), myLeave: d(4), verify: d(5), invited: emps.filter((e) => e.status === 'invited'), pmReviews: d(10), pcApprovals: [], pc: null, pcGoods: [], pcReceive: [], pcIntake: d(13), docs: ((q[14] as { data?: Row } | null)?.data ?? null) as Row | null,
     admin: isAdm ? { active: emps.filter((e) => e.status === 'active').length, invited: emps.filter((e) => e.status === 'invited').length,
       openJobs: n(7), overduePlans: n(8), openIncidents: n(9) } : null, count: 0 };
   // purchase requests: named approver steps go to Team, role steps (IT/GA check, no approver set) stay in Work -> Procurement
   w.pc = await pcP;
   w.pcApprovals = (w.pc?.checks ?? []) as unknown as Row[];
-  // goods on issued orders that I asked for and have not all arrived (the order view shows only issued orders to requesters)
-  const lines = d(12).filter((l) => Number(l.received_qty) < Number(l.qty));
-  if (lines.length) {
-    const os = await sb.from('pc_orders').select('id, ref, supplier_name, status').in('id', [...new Set(lines.map((l) => l.order_id))]).in('status', ['issued', 'partly_received']);
-    const ok = new Map(((os.data ?? []) as Row[]).map((o) => [o.id, o]));
-    w.pcGoods = lines.filter((l) => ok.has(l.order_id)).map((l) => ({ ...l, ref: ok.get(l.order_id)!.ref, supplier_name: ok.get(l.order_id)!.supplier_name }));
-  }
-  w.count = w.toMe.length + w.jobs.length + w.approvals.length + w.verify.length + w.pmReviews.length + w.pcApprovals.length + w.pcGoods.length + w.pcIntake.length + docCount(w);
+  // my requests with items the team has received and registered, waiting for me to confirm on the request
+  w.pcGoods = (w.pc?.ready ?? []) as unknown as Row[];
+  // orders with goods I can record as received (Accounting, IT for IT items, GA for building items and supplies)
+  w.pcReceive = (((await sb.rpc('pc_to_receive')).data ?? []) as Row[]);
+  w.count = w.toMe.length + w.jobs.length + w.approvals.length + w.verify.length + w.pmReviews.length + w.pcApprovals.length + w.pcGoods.length + w.pcReceive.length + w.pcIntake.length + docCount(w);
   return w;
 }
 
@@ -370,8 +367,10 @@ function workView(w: Work) {
     w.invited.length ? list(t('wInvited'), w.invited, (r) => h('div', null, r.full_name, h('div', { class: 'xs mut' }, r.email)), ['./admin/#users', t('wOpenAdmin')]) : null,
     w.pcApprovals.length ? list(t('wPcApprovals'), w.pcApprovals, (r) => h('div', null, h('span', { class: 'ref' }, r.ref), ' ', r.employee_name,
       h('div', { class: 'xs mut' }, [Number(r.total).toLocaleString(), r.waiting_on].filter(Boolean).join(' · '))), ['./procurement/#approvals', t('wOpenPc')]) : null,
-    w.pcGoods.length ? list(t('wPcGoods'), w.pcGoods, (r) => h('div', null, h('span', { class: 'ref' }, r.ref), ' ', r.description,
-      h('div', { class: 'xs mut' }, `${r.received_qty}/${r.qty} ${r.unit} · ${r.supplier_name}`)), ['./employee/#purchase', t('saPurchase')]) : null,
+    w.pcGoods.length ? list(t('wPcGoods'), w.pcGoods, (r) => h('div', null, h('span', { class: 'ref' }, r.ref), ' ', String(r.reason ?? '').slice(0, 60),
+      h('div', { class: 'xs mut' }, `${r.handover_n} ${t('wPcReadyItems')}`)), ['./employee/#purchase', t('saPurchase')]) : null,
+    w.pcReceive.length ? list(t('wPcReceive'), w.pcReceive, (r) => h('div', null, h('span', { class: 'ref' }, r.ref), ' ', r.supplier_name ?? '',
+      h('div', { class: 'xs mut' }, (r.lines as Row[]).map((l) => l.description).join(' · '))), ['./procurement/#receive', t('wOpenPc')]) : null,
     w.pcIntake.length ? list(t('wPcIntake'), w.pcIntake, (r) => h('div', null, `${r.description} × ${r.qty}`, h('div', { class: 'xs mut' }, [String(r.team).toUpperCase(), r.order_ref].filter(Boolean).join(' · '))),
       ['./procurement/#intake', t('wOpenPc')]) : null,
     docCount(w) ? list(t('wDocs'), [w.docs!], (r) => h('div', null, [Number(r.to_check) + Number(r.to_approve) ? docLine(Number(r.to_check) + Number(r.to_approve), 'wDocsDecide') : '',

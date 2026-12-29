@@ -432,6 +432,10 @@ input.switch:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .zoomdlg img{max-width:100vw;max-height:100dvh;object-fit:contain}
 .zoomdlg .zx{position:fixed;top:max(14px,env(safe-area-inset-top));right:14px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:18px}
 .avrow{display:flex;gap:8px;font-size:13px;margin-top:3px}.avrow .mut{flex:none;min-width:84px}
+/* field app My assets > asset: back on the left, report icons on the right */
+.mabar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px}
+.mabar .backbtn{margin:0}
+.mabar .row{gap:8px}
 .swrow{display:flex;align-items:center;gap:12px;padding:10px 0;margin-bottom:8px;border-top:1px solid var(--line2);border-bottom:1px solid var(--line2)}
 .cdbig{font:600 30px/1.15 var(--f-mono);letter-spacing:-.5px;margin:2px 0}
 .cdacts{display:flex;gap:8px;flex:none}

@@ -352,7 +352,7 @@ function verifyAsset(a: AssetInfo, onList: boolean): Promise<{ condition: string
 }
 
 /** Shows a picture full screen; a tap anywhere or the close button closes it. */
-function zoomPhoto(src: string, alt: string) {
+export function zoomPhoto(src: string, alt: string) {
   const dlg = h('dialog', { class: 'zoomdlg', onclick: () => { dlg.close(); dlg.remove(); } }) as HTMLDialogElement;
   dlg.append(h('img', { src, alt }), h('button', { type: 'button', class: 'zx', 'aria-label': t('close') }, '✕'));
   dlg.addEventListener('cancel', () => dlg.remove());

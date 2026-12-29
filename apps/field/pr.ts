@@ -12,7 +12,7 @@ const T = {
     supplierHint: 'Supplier you suggest (optional)', files: 'Quote or photo (optional, PDF or picture)', items: 'Items', addItem: '+ Item', description: 'What to buy', category: 'Category',
     stockItem: 'Stock item', pickStock: 'Pick the stock item', isAsset: 'Equipment to register as an asset', qty: 'Quantity', unit: 'Unit', price: 'Rough price each', total: 'Rough total',
     send: 'Send to approval', sent: 'Sent. Your supervisor approves first.', cancel: 'Cancel requisition', cancelQ: 'Cancel this requisition?', why: 'Why', back: 'Back',
-    approvals: 'Approvals', waitingOn: 'Waiting for', toApprove: 'Waiting for your approval', teamPc: 'Purchase requests to approve', costCenter: 'Cost center (unit that pays)', addUnit: '+ Unit', share: 'Share %', sharesTotal: 'Shares add up to', must100: 'Cost center shares must add up to 100%.', pickUnit: 'Pick a unit for each cost center.', project: 'Related project', noProject: 'None (not for a project)', approve: 'Approve', reject: 'Turn down', rejectWhy: 'Why it is turned down',
+    approvals: 'Approvals', waitingOn: 'Waiting for', toApprove: 'Waiting for your approval', teamPc: 'Purchase requests to approve', selfApproved: 'Self-approved', costCenter: 'Cost center (unit that pays)', addUnit: '+ Unit', share: 'Share %', sharesTotal: 'Shares add up to', must100: 'Cost center shares must add up to 100%.', pickUnit: 'Pick a unit for each cost center.', project: 'Related project', noProject: 'None (not for a project)', approve: 'Approve', reject: 'Turn down', rejectWhy: 'Why it is turned down',
     approved: 'Approved.', rejected: 'Turned down.', notAssigned: 'not assigned yet (Procurement admin decides)', by: 'by', goods: 'Goods to confirm', goodsHelp: 'Confirm when the items reach you. Part deliveries are fine.',
     confirm: 'Confirm received', arrivedOn: 'Arrived on', received: 'received', ordered: 'Ordered', onOrder: 'on order', recorded: 'Recorded. Thank you.', nothingArrived: 'Enter how many arrived.',
     needSignal: 'This page needs a signal. Try again when you are online.', requester: 'Requested by', lineOf: 'of',
@@ -24,7 +24,7 @@ const T = {
     supplierHint: 'ผู้ขายที่แนะนำ (ไม่บังคับ)', files: 'ใบเสนอราคาหรือรูป (ไม่บังคับ PDF หรือรูปภาพ)', items: 'รายการ', addItem: '+ รายการ', description: 'สิ่งที่ต้องการซื้อ', category: 'หมวด',
     stockItem: 'รายการในสต็อก', pickStock: 'เลือกรายการในสต็อก', isAsset: 'เป็นอุปกรณ์ที่ต้องลงทะเบียนทรัพย์สิน', qty: 'จำนวน', unit: 'หน่วย', price: 'ราคาประมาณต่อหน่วย', total: 'รวมประมาณ',
     send: 'ส่งขออนุมัติ', sent: 'ส่งแล้ว หัวหน้างานของคุณอนุมัติก่อน', cancel: 'ยกเลิกใบขอซื้อ', cancelQ: 'ยกเลิกใบขอซื้อนี้?', why: 'เหตุผล', back: 'กลับ',
-    approvals: 'การอนุมัติ', waitingOn: 'รอ', toApprove: 'รอคุณอนุมัติ', teamPc: 'ใบขอซื้อที่รอคุณอนุมัติ', costCenter: 'ศูนย์ต้นทุน (หน่วยงานที่รับค่าใช้จ่าย)', addUnit: '+ หน่วยงาน', share: 'สัดส่วน %', sharesTotal: 'รวมสัดส่วน', must100: 'สัดส่วนศูนย์ต้นทุนต้องรวมได้ 100%', pickUnit: 'เลือกหน่วยงานของทุกศูนย์ต้นทุน', project: 'โครงการที่เกี่ยวข้อง', noProject: 'ไม่มี (ไม่ใช่งานโครงการ)', approve: 'อนุมัติ', reject: 'ไม่อนุมัติ', rejectWhy: 'เหตุผลที่ไม่อนุมัติ',
+    approvals: 'การอนุมัติ', waitingOn: 'รอ', toApprove: 'รอคุณอนุมัติ', teamPc: 'ใบขอซื้อที่รอคุณอนุมัติ', selfApproved: 'อนุมัติเอง', costCenter: 'ศูนย์ต้นทุน (หน่วยงานที่รับค่าใช้จ่าย)', addUnit: '+ หน่วยงาน', share: 'สัดส่วน %', sharesTotal: 'รวมสัดส่วน', must100: 'สัดส่วนศูนย์ต้นทุนต้องรวมได้ 100%', pickUnit: 'เลือกหน่วยงานของทุกศูนย์ต้นทุน', project: 'โครงการที่เกี่ยวข้อง', noProject: 'ไม่มี (ไม่ใช่งานโครงการ)', approve: 'อนุมัติ', reject: 'ไม่อนุมัติ', rejectWhy: 'เหตุผลที่ไม่อนุมัติ',
     approved: 'อนุมัติแล้ว', rejected: 'ไม่อนุมัติแล้ว', notAssigned: 'ยังไม่กำหนด (ผู้ดูแลระบบจัดซื้อเป็นผู้ตัดสิน)', by: 'โดย', goods: 'สินค้าที่รอยืนยันการรับ', goodsHelp: 'ยืนยันเมื่อได้รับของ รับบางส่วนก็ได้',
     confirm: 'ยืนยันการรับ', arrivedOn: 'ได้รับเมื่อ', received: 'ได้รับแล้ว', ordered: 'สั่งซื้อแล้ว', onOrder: 'อยู่ในใบสั่งซื้อ', recorded: 'บันทึกแล้ว ขอบคุณ', nothingArrived: 'กรอกจำนวนที่ได้รับ',
     needSignal: 'หน้านี้ต้องใช้สัญญาณ ลองอีกครั้งเมื่อออนไลน์', requester: 'ผู้ขอ', lineOf: 'จาก',
@@ -45,7 +45,7 @@ export const NAMED = ['supervisor', 'ladder', 'it_mgr', 'accounting', 'md'];
 export type Line = { id: string; req_id: string; line_no: number; description: string; category: string; stock_item_id: string | null; stock_code: string | null; is_asset: boolean;
   qty: number; unit: string; est_price: number; order_id: string | null; order_ref: string | null; order_status: string | null };
 export type Approval = { id: string; req_id: string; step: number; kind: string; approver_id: string | null; backup_id: string | null; label: string; label_th: string | null; approver_name: string | null; backup_name: string | null;
-  status: string; decided_by_name: string | null; decided_at: string | null; note: string | null; can_decide: boolean };
+  status: string; decided_by_name: string | null; decided_at: string | null; note: string | null; can_decide: boolean; self_approved?: boolean };
 type OLine = { id: string; order_id: string; description: string; qty: number; unit: string; received_qty: number; mine: boolean; req_ref: string | null };
 type Order = { id: string; ref: string | null; supplier_name: string; status: string; deliver_by: string | null };
 type Site = { id: string; code: string; name: string };
@@ -155,7 +155,7 @@ export function reqView(r: Req, m: Mine, o: { back: () => void; again: () => voi
         h('div', { class: 'xs mut' }, [catName(m.cats, l.category), l.stock_code, `${num(l.qty)} ${l.unit} × ${num(l.est_price)}`, l.order_ref ? `${px('onOrder')} ${l.order_ref}` : null].filter(Boolean).join(' · '))),
       h('span', { class: 'mut sm' }, num(l.qty * l.est_price))))), { flush: true }),
     card(px('approvals'), h('ul', { class: 'list' }, aps.map((a) => h('li', null,
-      h('div', { class: 'grow' }, h('div', null, lang === 'th' && a.label_th ? a.label_th : a.label),
+      h('div', { class: 'grow' }, h('div', null, lang === 'th' && a.label_th ? a.label_th : a.label, a.self_approved ? h('span', { class: 'pill amb', style: 'margin-left:6px' }, px('selfApproved')) : null),
         h('div', { class: 'xs mut' }, a.decided_by_name ? `${px('by')} ${a.decided_by_name} · ${fmtDateTime(a.decided_at!, lang)}${a.note ? ' · ' + a.note : ''}`
           : NAMED.includes(a.kind) ? (a.approver_name ? [a.approver_name, a.backup_name].filter(Boolean).join(' / ') : px('notAssigned')) : '')),
       h('span', { class: `pill ${a.status === 'approved' ? 'grn' : a.status === 'pending' ? 'amb' : a.status === 'rejected' ? 'red' : ''}` }, pk('a_' + a.status))))), { flush: true }),

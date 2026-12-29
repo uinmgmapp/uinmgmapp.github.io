@@ -12,7 +12,7 @@ const T = {
     supplierHint: 'Supplier you suggest (optional)', files: 'Quote or photo (optional, PDF or picture)', items: 'Items', addItem: '+ Item', description: 'What to buy', category: 'Category',
     stockItem: 'Stock item', pickStock: 'Pick the stock item', isAsset: 'Equipment to register as an asset', qty: 'Quantity', unit: 'Unit', price: 'Rough price each', total: 'Rough total',
     send: 'Send to approval', sent: 'Sent. Your supervisor approves first.', cancel: 'Cancel requisition', cancelQ: 'Cancel this requisition?', why: 'Why', back: 'Back',
-    approvals: 'Approvals', waitingOn: 'Waiting for', toApprove: 'Waiting for your approval', approve: 'Approve', reject: 'Turn down', rejectWhy: 'Why it is turned down',
+    approvals: 'Approvals', waitingOn: 'Waiting for', toApprove: 'Waiting for your approval', teamPc: 'Purchase requests to approve', approve: 'Approve', reject: 'Turn down', rejectWhy: 'Why it is turned down',
     approved: 'Approved.', rejected: 'Turned down.', notAssigned: 'not assigned yet (Procurement admin decides)', by: 'by', goods: 'Goods to confirm', goodsHelp: 'Confirm when the items reach you. Part deliveries are fine.',
     confirm: 'Confirm received', arrivedOn: 'Arrived on', received: 'received', ordered: 'Ordered', onOrder: 'on order', recorded: 'Recorded. Thank you.', nothingArrived: 'Enter how many arrived.',
     needSignal: 'This page needs a signal. Try again when you are online.', requester: 'Requested by', lineOf: 'of',
@@ -24,7 +24,7 @@ const T = {
     supplierHint: 'ผู้ขายที่แนะนำ (ไม่บังคับ)', files: 'ใบเสนอราคาหรือรูป (ไม่บังคับ PDF หรือรูปภาพ)', items: 'รายการ', addItem: '+ รายการ', description: 'สิ่งที่ต้องการซื้อ', category: 'หมวด',
     stockItem: 'รายการในสต็อก', pickStock: 'เลือกรายการในสต็อก', isAsset: 'เป็นอุปกรณ์ที่ต้องลงทะเบียนทรัพย์สิน', qty: 'จำนวน', unit: 'หน่วย', price: 'ราคาประมาณต่อหน่วย', total: 'รวมประมาณ',
     send: 'ส่งขออนุมัติ', sent: 'ส่งแล้ว หัวหน้างานของคุณอนุมัติก่อน', cancel: 'ยกเลิกใบขอซื้อ', cancelQ: 'ยกเลิกใบขอซื้อนี้?', why: 'เหตุผล', back: 'กลับ',
-    approvals: 'การอนุมัติ', waitingOn: 'รอ', toApprove: 'รอคุณอนุมัติ', approve: 'อนุมัติ', reject: 'ไม่อนุมัติ', rejectWhy: 'เหตุผลที่ไม่อนุมัติ',
+    approvals: 'การอนุมัติ', waitingOn: 'รอ', toApprove: 'รอคุณอนุมัติ', teamPc: 'ใบขอซื้อที่รอคุณอนุมัติ', approve: 'อนุมัติ', reject: 'ไม่อนุมัติ', rejectWhy: 'เหตุผลที่ไม่อนุมัติ',
     approved: 'อนุมัติแล้ว', rejected: 'ไม่อนุมัติแล้ว', notAssigned: 'ยังไม่กำหนด (ผู้ดูแลระบบจัดซื้อเป็นผู้ตัดสิน)', by: 'โดย', goods: 'สินค้าที่รอยืนยันการรับ', goodsHelp: 'ยืนยันเมื่อได้รับของ รับบางส่วนก็ได้',
     confirm: 'ยืนยันการรับ', arrivedOn: 'ได้รับเมื่อ', received: 'ได้รับแล้ว', ordered: 'สั่งซื้อแล้ว', onOrder: 'อยู่ในใบสั่งซื้อ', recorded: 'บันทึกแล้ว ขอบคุณ', nothingArrived: 'กรอกจำนวนที่ได้รับ',
     needSignal: 'หน้านี้ต้องใช้สัญญาณ ลองอีกครั้งเมื่อออนไลน์', requester: 'ผู้ขอ', lineOf: 'จาก',
@@ -41,7 +41,7 @@ export type Req = { id: string; ref: string; employee_id: string; employee_name:
   reason: string; supplier_hint: string | null; files: string[]; total: number; status: string; note: string | null; created_at: string; lines_n: number; waiting_on: string | null; can_decide: boolean };
 export type Line = { id: string; req_id: string; line_no: number; description: string; category: string; stock_item_id: string | null; stock_code: string | null; is_asset: boolean;
   qty: number; unit: string; est_price: number; order_id: string | null; order_ref: string | null; order_status: string | null };
-export type Approval = { id: string; req_id: string; step: number; kind: string; label: string; label_th: string | null; approver_name: string | null; backup_name: string | null;
+export type Approval = { id: string; req_id: string; step: number; kind: string; approver_id: string | null; backup_id: string | null; label: string; label_th: string | null; approver_name: string | null; backup_name: string | null;
   status: string; decided_by_name: string | null; decided_at: string | null; note: string | null; can_decide: boolean };
 type OLine = { id: string; order_id: string; description: string; qty: number; unit: string; received_qty: number; mine: boolean; req_ref: string | null };
 type Order = { id: string; ref: string | null; supplier_name: string; status: string; deliver_by: string | null };
@@ -61,8 +61,10 @@ async function rpc<T = unknown>(fn: string, args: Record<string, unknown>): Prom
   return data as T;
 }
 
-/** Everything the Self App shows for the signed-in person. Null when there is no signal. */
-export type Mine = { reqs: Req[]; lines: Line[]; approvals: Approval[]; toApprove: Req[]; goods: { order: Order; lines: OLine[] }[]; cats: Cat[] };
+/** Everything the Self App shows for the signed-in person, plus what waits for their decision. Null when there is no signal.
+ *  toApprove: steps where they are the named approver (supervisor or approval ladder), shown in Team.
+ *  checks: steps they decide by role (IT/GA check, steps with no approver set), shown in Procurement. */
+export type Mine = { reqs: Req[]; lines: Line[]; approvals: Approval[]; toApprove: Req[]; checks: Req[]; goods: { order: Order; lines: OLine[] }[]; cats: Cat[] };
 export async function loadMine(myId: string): Promise<Mine | null> {
   try {
     const [rq, st, ap, ol] = await Promise.all([
@@ -79,14 +81,17 @@ export async function loadMine(myId: string): Promise<Mine | null> {
     const open = ((ol.data ?? []) as OLine[]).filter((l) => Number(l.received_qty) < Number(l.qty));
     const os = open.length ? await sb.from('pc_orders').select('id, ref, supplier_name, status, deliver_by').in('id', [...new Set(open.map((l) => l.order_id))]).in('status', ['issued', 'partly_received']) : { data: [] };
     const goods = ((os.data ?? []) as Order[]).map((o) => ({ order: o, lines: open.filter((l) => l.order_id === o.id) }));
-    return { reqs, lines: (ln.data ?? []) as Line[], approvals: ((ap.data ?? []) as Approval[]).filter((a) => ids.includes(a.req_id)), toApprove: all.filter((r) => r.can_decide),
+    const aps = ((ap.data ?? []) as Approval[]).filter((a) => ids.includes(a.req_id));
+    const named = (r: Req) => aps.some((a) => a.req_id === r.id && a.can_decide && ['supervisor', 'ladder'].includes(a.kind) && myId !== r.employee_id && (a.approver_id === myId || a.backup_id === myId));
+    const decide = all.filter((r) => r.can_decide && r.employee_id !== myId);
+    return { reqs, lines: (ln.data ?? []) as Line[], approvals: aps, toApprove: decide.filter(named), checks: decide.filter((r) => !named(r)),
       goods, cats: ((st.data as { categories?: Cat[] }).categories ?? []) };
   } catch { return null; }
 }
 
 const catName = (cats: Cat[], k: string) => { const c = cats.find((x) => x.key === k); return c ? (lang === 'th' ? c.th : c.en) : k; };
 
-/** The page body: goods to confirm, requisitions to approve, my requisitions. open(r) shows one requisition. */
+/** The Self page body: goods to confirm and my requisitions. open(r) shows one requisition. Approvals are in Team (teamPcCard). */
 export function mineView(m: Mine | null, o: { open: (r: Req) => void; again: () => void; newReq: () => void }): Node[] {
   if (!m) return [h('div', { class: 'empty' }, px('needSignal'))];
   const reqLi = (r: Req, who = false) => h('li', { class: 'r', onclick: () => o.open(r) },
@@ -100,9 +105,17 @@ export function mineView(m: Mine | null, o: { open: (r: Req) => void; again: () 
         h('div', { class: 'grow' }, h('div', null, h('span', { class: 'ref' }, g.order.ref ?? ''), ' ', g.order.supplier_name),
           h('div', { class: 'xs mut' }, g.lines.map((l) => `${l.description} ${num(l.received_qty)}/${num(l.qty)} ${l.unit}`).join(' · '))),
         h('button', { class: 'btn sm p', onclick: () => receiveSheet(g.order, g.lines, o.again) }, px('confirm')))))] as Node[], { flush: true }) : null,
-    m.toApprove.length ? card(`${px('toApprove')} (${m.toApprove.length})`, h('ul', { class: 'list' }, m.toApprove.map((r) => reqLi(r, true))), { flush: true }) : null,
     card(`${px('myReqs')} (${m.reqs.length})`, m.reqs.length ? h('ul', { class: 'list' }, m.reqs.map((r) => reqLi(r))) : h('div', { class: 'empty' }, px('none')), { flush: true }),
   ].filter(Boolean) as Node[];
+}
+
+/** Team: purchase requests where the viewer is the named approver. Null when there are none. */
+export function teamPcCard(m: Mine | null, open: (r: Req) => void): Node | null {
+  if (!m?.toApprove.length) return null;
+  return card(`${px('teamPc')} (${m.toApprove.length})`, h('ul', { class: 'list' }, m.toApprove.map((r) => h('li', { class: 'r', onclick: () => open(r) },
+    h('div', { class: 'grow' }, h('div', null, h('span', { class: 'ref' }, r.ref), ' ', r.employee_name),
+      h('div', { class: 'xs mut' }, [num(r.total), `${r.lines_n} ${px('items')}`, r.reason.slice(0, 60)].filter(Boolean).join(' · '))),
+    reqPill(r.status)))), { flush: true });
 }
 
 /** One requisition: items, approvals in order, and what the viewer can do. */

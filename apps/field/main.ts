@@ -13,7 +13,7 @@ import { t, toggleLang, lang, type Key } from '../../packages/shared/i18n';
 import { CONFIG } from '../../packages/shared/config';
 import { outbox, cache, type OutboxItem } from './store';
 import { profileApp, itApp, visitorsApp, handoversCard, learnApp, openCourse, leaveLearning } from './self';
-import { loadMine, mineView, reqView, newReqSheet, type Req } from './pr';
+import { loadMine, mineView, reqView, newReqSheet, teamPcCard, type Req } from './pr';
 import { licensed, expired } from '../../packages/shared/nav';
 import { pointsView, loadPoints, coinBadge } from '../../packages/shared/points';
 import { alertBanners, teamList, boardView, startSheet, alertsCard, bt, type BcpMe, type BcpEvent, type Hooks } from '../../packages/shared/bcp';
@@ -237,7 +237,7 @@ async function refresh() {
 async function refreshSelf(w: Whoami) {
   const id = w.employee!.id;
   const isSup = SUP_RIGHTS.some((r) => can(w, 'field', r)) || w.reports > 0;
-  const [bal, as, ho, tl, emp, sup, shift] = await Promise.all([
+  const [bal, as, ho, tl, emp, sup, shift, pa] = await Promise.all([
     sb.rpc('leave_balance', { p_employee: null, p_year: null }),
     sb.from('assets').select('id, code, name, name_th, asset_type, group_name, serial_no').eq('assigned_to', id).neq('status', 'retired').order('code'),
     sb.from('asset_handovers').select('id', { count: 'exact', head: true }).eq('to_id', id).eq('status', 'pending'),
@@ -245,6 +245,8 @@ async function refreshSelf(w: Whoami) {
     sb.from('employees').select('*').eq('id', id).maybeSingle(),
     sb.rpc('my_supervisor'),
     sb.rpc('my_shift'),
+    // purchase requests where I am the named approver (decided in Team)
+    sb.from('pc_approvals').select('id', { count: 'exact', head: true }).eq('can_decide', true).in('kind', ['supervisor', 'ladder']).or(`approver_id.eq.${id},backup_id.eq.${id}`),
   ]);
   const [si, sr, tr, lc, se, ak] = await Promise.all([
     sb.from('stock_items').select('id, code, name, name_th, variant, unit, category').eq('active', true).eq('can_request', true).order('category').order('name').order('variant'),
@@ -267,7 +269,7 @@ async function refreshSelf(w: Whoami) {
   if (!shift.error) await cache.set('shift', shift.data ?? null);
   if (!bal.error) await cache.set('balance', bal.data);
   if (!as.error) await cache.set('myassets', as.data);
-  await cache.set('counts', { handovers: ho.count ?? 0, team: tl.count ?? 0 });
+  await cache.set('counts', { handovers: ho.count ?? 0, team: (tl.count ?? 0) + (pa.count ?? 0), pc: pa.count ?? 0 });
   const e = emp.data as Record<string, string | null> | null;
   if (e) {
     const [u, st] = await Promise.all([
@@ -357,7 +359,7 @@ async function bcpBoardPage() {
 /** Nothing is open that an update would interrupt: no job, form, lesson, board or sheet, nothing being typed, nothing sending. */
 function idleForUpdate() {
   const a = document.activeElement;
-  return !locked && !sub && !workApp && !selfApp && !prOpen && !bcpBoardId && !syncing
+  return !locked && !sub && !workApp && !selfApp && !prOpen && !teamPr && !bcpBoardId && !syncing
     && !document.querySelector('dialog[open]') && !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
 }
 // Ask, never update by surprise: once per return to the app, and only while nothing is open.
@@ -378,10 +380,10 @@ async function render() {
   // a newer version was found while something was open: ask once the person is back on a tab
   if (updateReady()) setTimeout(askUpdate, 0);
   pending = (await outbox.all()).filter((p) => p.user_id === me!.user_id);
-  const counts = (await cache.get<{ handovers: number; team: number }>('counts')) ?? { handovers: 0, team: 0 };
+  const counts = (await cache.get<{ handovers: number; team: number; pc?: number }>('counts')) ?? { handovers: 0, team: 0, pc: 0 };
   const failed = pending.filter((p) => p.error).length;
   const tabBtn = (k: View, ic: string, label: string, badge = 0) => h('button', { class: view === k && !sub ? 'on' : '', 'aria-label': label,
-    onclick: () => { if (k === 'self') selfApp = null; view = k; sub = null; bcpBoardId = null; window.scrollTo(0, 0); render(); } },
+    onclick: () => { if (k === 'self') selfApp = null; teamPr = null; view = k; sub = null; bcpBoardId = null; window.scrollTo(0, 0); render(); } },
     h('span', { class: 'ti' }, icon(ic), badge ? h('span', { class: 'badge' }, badge > 9 ? '9+' : badge) : null), h('span', { class: 'tl' }, label));
   const c = ctx();
   const bcp = await cache.get<BcpMe>('bcp');
@@ -396,7 +398,7 @@ async function render() {
       tabBtn('home', 'home', t('home'), failed),
       tabBtn('self', 'user', t('fSelf'), counts.handovers),
       workOn() ? tabBtn('work', 'briefcase', t('work')) : null,
-      (isSup() && licensed(me!, 'hr')) || leadsNow ? tabBtn('team', 'users', t('team'), counts.team) : null,
+      (isSup() && licensed(me!, 'hr')) || leadsNow || counts.pc ? tabBtn('team', 'users', t('team'), counts.team) : null,
       tabBtn('more', 'gear', t('more'))));
 }
 
@@ -568,6 +570,12 @@ async function leaveView() {
 
 async function teamView() {
   if (!navigator.onLine) return h('div', { class: 'banner warn' }, t('offline'));
+  const pcMine = await loadMine(me!.employee!.id);
+  if (teamPr && pcMine) {
+    const r = pcMine.toApprove.find((x) => x.id === teamPr!.id) ?? pcMine.reqs.find((x) => x.id === teamPr!.id);
+    if (r) return h('div', null, ...reqView(r, pcMine, { back: () => { teamPr = null; render(); }, again: () => render(), myId: me!.employee!.id, ensureMfa: () => ensureMfa(root, () => render()) }));
+    teamPr = null;
+  }
   const today = new Date(); today.setHours(0, 0, 0, 0);
   // everything on this tab loads at the same time, not one after another
   const [lv, pu, members, extras] = await Promise.all([
@@ -600,6 +608,7 @@ async function teamView() {
       h('div', { class: leaves.length ? 'kpi amb' : 'kpi' }, h('div', { class: 'v' }, leaves.length), h('div', { class: 'l' }, t('pendingLeave'))),
       h('div', { class: 'kpi' }, h('div', { class: 'v' }, punches.length), h('div', { class: 'l' }, t('teamToday')))),
     members,
+    teamPcCard(pcMine, (r) => { teamPr = r; window.scrollTo(0, 0); render(); }),
     card(t('toDecide'), !leaves.length ? h('div', { class: 'empty' }, t('nothing')) : h('ul', { class: 'list' }, leaves.map((r) => h('li', null,
       h('div', { class: 'grow' },
         h('div', { class: 'b' }, r.employee_name ?? ''),
@@ -705,7 +714,7 @@ function todayTimes(todays: { kind: 'in' | 'out'; time: string; punch?: Punch }[
 
 /** Things that wait on you or changed for you. Returns the rows and how many need action. */
 async function alertItems(close: () => void) {
-  const counts = (await cache.get<{ handovers: number; team: number }>('counts')) ?? { handovers: 0, team: 0 };
+  const counts = (await cache.get<{ handovers: number; team: number; pc?: number }>('counts')) ?? { handovers: 0, team: 0, pc: 0 };
   const since = new Date(Date.now() - 14 * 864e5).toISOString();
   const decided = ((await cache.get<Leave[]>('leave')) ?? []).filter((r) => (r.status === 'approved' || r.status === 'rejected') && r.decided_at && r.decided_at >= since);
   const due = (await todayExtras(ctx())).length ? ((await cache.get<{ assignee_id: string | null; status: string; due_on: string | null }[]>('work')) ?? [])
@@ -750,6 +759,8 @@ async function homeBar() {
 // ---------- self: my leave, assets, attendance, training ----------
 type SelfApp = 'leave' | 'assets' | 'time' | 'supplies' | 'training' | 'profile' | 'itaccess' | 'visitors' | 'learn' | 'purchase' | 'docs' | 'points';
 let prOpen: Req | null = null;
+/** a purchase request opened from Team to approve */
+let teamPr: Req | null = null;
 type SItem = { id: string; code: string; name: string; name_th: string | null; variant: string | null; unit: string; category: string };
 type SReq = { id: string; ref: string; status: string; site_code: string; created_at: string; reason: string | null;
   lines: { name: string; name_th: string | null; variant: string | null; qty: number; issued_qty: number }[] };
@@ -757,7 +768,7 @@ let selfApp: SelfApp | null = null;
 /** Open a Self page (used from training to reach the learning center, all inside this app). */
 function goSelf(k: SelfApp | null, courseId: string | null = null) { selfApp = k; openCourse(courseId); window.scrollTo(0, 0); render(); }
 
-/** Purchase requests inside the app: my requisitions, approvals, goods to confirm (pr.ts, shared with Procurement). */
+/** Purchase requests inside the app: my requisitions and goods to confirm (approvals are in Team) (pr.ts, shared with Procurement). */
 async function purchaseApp(again: () => void): Promise<Node[]> {
   const m = await loadMine(me!.employee!.id);
   if (prOpen && m) {
@@ -795,7 +806,7 @@ async function docsApp(again: () => void): Promise<Node[]> {
 async function selfView() {
   const bal = (await cache.get<Bal[]>('balance')) ?? [];
   const mine = (await cache.get<MyAsset[]>('myassets')) ?? [];
-  const counts = (await cache.get<{ handovers: number; team: number }>('counts')) ?? { handovers: 0, team: 0 };
+  const counts = (await cache.get<{ handovers: number; team: number; pc?: number }>('counts')) ?? { handovers: 0, team: 0, pc: 0 };
   const trn = (await cache.get<MyTrn[]>('training')) ?? [];
   const open = (k: SelfApp | null) => () => { if (k !== 'learn') leaveLearning(); prOpen = null; selfApp = k; window.scrollTo(0, 0); render(); };
   if (selfApp) {

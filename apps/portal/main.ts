@@ -9,6 +9,7 @@ import { shell, card, sheet, type NavGroup } from '../../packages/shared/shell';
 import { selfApps, funcApps, bizApps, licensed, type AppTile } from '../../packages/shared/nav';
 import { CONFIG } from '../../packages/shared/config';
 import { loadBcp, alertBanners, teamList, boardView, type Hooks } from '../../packages/shared/bcp';
+import { loadMine, reqView, teamPcCard, type Mine, type Req } from '../field/pr';
 
 const root = document.getElementById('app')!;
 
@@ -26,20 +27,24 @@ async function start() {
 // Workplace menu, the same as the field app's bottom bar: Home (today), Self, Work, Team (supervisors), More.
 type Page = 'home' | 'self' | 'work' | 'team' | 'more';
 const isSup = (me: Whoami) => Boolean(me.access.field === 'supervisor' || me.access.admin || me.reports > 0) && licensed(me, 'hr');
-function pageOf(me: Whoami): Page {
+/** Team shows for supervisors, and for anyone named to approve a purchase request that waits for them. */
+const teamOn = (me: Whoami, w: Work) => isSup(me) || Boolean(w.pc?.toApprove.length);
+/** a purchase request opened from Team to approve */
+let teamPr: Req | null = null;
+function pageOf(me: Whoami, team: boolean): Page {
   const r = location.hash.slice(1);
   if (r === 'self') return 'self';
   if (r === 'work' || r === 'mywork') return 'work';
-  if (r === 'team' || r === 'dashboard') return isSup(me) ? 'team' : 'home';
+  if (r === 'team' || r === 'dashboard') return team ? 'team' : 'home';
   if (r === 'more' || r === 'profile') return 'more';
   return 'home';
 }
-function portalNav(me: Whoami, workCount = 0, teamCount = 0): NavGroup[] {
+function portalNav(me: Whoami, workCount = 0, teamCount = 0, team = isSup(me)): NavGroup[] {
   return [{ items: [
     { key: 'home', label: t('home2'), href: './', icon: 'home' },
     { key: 'self', label: t('fSelf'), href: './#self', icon: 'user' },
     { key: 'work', label: t('work'), href: './#work', icon: 'briefcase', count: workCount || undefined },
-    ...(isSup(me) ? [{ key: 'team', label: t('team'), href: './#team', icon: 'users', count: teamCount || undefined }] : []),
+    ...(team ? [{ key: 'team', label: t('team'), href: './#team', icon: 'users', count: teamCount || undefined }] : []),
     { key: 'more', label: t('more'), href: './#more', icon: 'gear' },
   ] },
   // not shown in the menu; Search finds them
@@ -51,11 +56,13 @@ async function render(me: Whoami) {
   lastMe = me;
   if (!me.employee) { notice(root, t('appName'), t('notLinked'), h('button', { class: 'go', onclick: signOut }, t('signOut'))); return; }
   if (me.employee.status === 'left') { notice(root, t('appName'), t('left'), h('button', { class: 'go', onclick: signOut }, t('signOut'))); return; }
-  const page = pageOf(me);
   const w = await loadWork(me);
-  const teamCount = isSup(me) ? w.approvals.length : 0;
+  const team = teamOn(me, w);
+  const page = pageOf(me, team);
+  if (page !== 'team') teamPr = null;
+  const teamCount = team ? w.approvals.length + (w.pc?.toApprove.length ?? 0) : 0;
   const titles: Record<Page, string> = { home: `${t('hello')}, ${me.employee.full_name}`, self: t('fSelf'), work: t('work'), team: t('team'), more: t('more') };
-  const view = shell({ root, active: page, groups: portalNav(me, w.count - w.approvals.length, teamCount), title: titles[page], crumb: t('platform'),
+  const view = shell({ root, active: page, groups: portalNav(me, w.count - w.approvals.length, teamCount, team), title: teamPr && page === 'team' ? teamPr.ref : titles[page], crumb: t('platform'),
     user: me.employee.email, onLang: () => render(me) });
   const banners = alertBanners(await loadBcp(), bcpHooks(me));
   mount(view, ...banners, page === 'more' ? await profileView(me) : page === 'self' ? selfPage(me) : page === 'work' ? workPage(me, w)
@@ -132,7 +139,8 @@ async function homePage(me: Whoami, w: Work): Promise<Node[]> {
   const li = (label: string, n: number, href: string, btn: string, tone = 'amb') => h('li', null, h('div', { class: 'grow' }, `${label} (${n})`),
     h('span', { class: `pill ${tone}` }, t('fForYou')), h('a', { class: 'btn sm', href }, btn));
   if (jobsDue.length) rows.push(li(t('jobsDue'), jobsDue.length, './#work', t('pOpenWork')));
-  if (isSup(me) && w.approvals.length) rows.push(li(t('fTeamLeave'), w.approvals.length, './#team', t('pOpenTeam')));
+  const teamN = w.approvals.length + (w.pc?.toApprove.length ?? 0);
+  if (teamOn(me, w) && teamN) rows.push(li(t('fTeamLeave'), teamN, './#team', t('pOpenTeam')));
   if (w.toMe.length) rows.push(li(t('kToAccept'), w.toMe.length, './employee/#myassets', t('wOpenAssets')));
   const docsToDecide = w.docs ? Number(w.docs.to_check) + Number(w.docs.to_approve) : 0;
   if (docsToDecide) rows.push(li(t('pDocsToApprove'), docsToDecide, './documents/#approvals', t('wOpenDocs')));
@@ -162,6 +170,12 @@ async function homePage(me: Whoami, w: Work): Promise<Node[]> {
 /** Team, as on the field app: leave to decide, the team's clock-ins today, jobs to check and open incidents. */
 async function teamPage(me: Whoami, w: Work): Promise<Node[]> {
   const myId = me.employee!.id;
+  if (teamPr && w.pc) {
+    const r = w.pc.toApprove.find((x) => x.id === teamPr!.id) ?? w.pc.reqs.find((x) => x.id === teamPr!.id);
+    if (r) return reqView(r, w.pc, { back: () => { teamPr = null; render(me); }, again: () => render(me), myId, ensureMfa: () => ensureMfa(root, () => render(me)) });
+    teamPr = null;
+  }
+  if (!isSup(me)) return [teamPcCard(w.pc, (r) => { teamPr = r; window.scrollTo(0, 0); render(me); }) ?? h('div', { class: 'empty' }, t('nothing'))];
   const midnight = new Date(bkkToday() + 'T00:00:00+07:00').toISOString();
   const [pu, wo, inc] = await Promise.all([
     sb.from('punches').select('*').neq('employee_id', myId).gte('device_time', midnight).order('device_time', { ascending: false }),
@@ -191,6 +205,7 @@ async function teamPage(me: Whoami, w: Work): Promise<Node[]> {
     h('div', { class: 'kpis' }, kpi(w.approvals.length, t('pendingLeave'), w.approvals.length ? 'amb' : ''), kpi(punches.length, t('teamToday')),
       licensed(me, 'facility') ? kpi(toCheck.length, t('pJobsToCheck'), toCheck.length ? 'amb' : '') : null, kpi(incidents.length, t('pOpenIncidents'), incidents.length ? 'amb' : '')),
     await teamList(bcpHooks(me)),
+    teamPcCard(w.pc, (r) => { teamPr = r; window.scrollTo(0, 0); render(me); }),
     card(t('toDecide'), !w.approvals.length ? h('div', { class: 'empty' }, t('nothing')) : h('ul', { class: 'list' }, w.approvals.map((r) => h('li', null,
       h('div', { class: 'grow' }, h('div', { class: 'b' }, r.employee_name ?? ''),
         h('div', { class: 'sm' }, `${r.leave_type} · ${dt(r.start_date)}${r.end_date !== r.start_date ? ' → ' + dt(r.end_date) : ''} · ${r.days} ${t('days')}`)),
@@ -289,12 +304,13 @@ async function passkeyBlock(me: Whoami) {
 
 // ---------- dashboard and my work, across the platforms ----------
 type Row = Record<string, any>;
-type Work = { held: Row[]; toMe: Row[]; jobs: Row[]; approvals: Row[]; myLeave: Row[]; verify: Row[]; invited: Row[]; pmReviews: Row[]; pcApprovals: Row[]; pcGoods: Row[]; pcIntake: Row[]; docs: Row | null;
+type Work = { held: Row[]; toMe: Row[]; jobs: Row[]; approvals: Row[]; myLeave: Row[]; verify: Row[]; invited: Row[]; pmReviews: Row[]; pcApprovals: Row[]; pc: Mine | null; pcGoods: Row[]; pcIntake: Row[]; docs: Row | null;
   admin: { active: number; invited: number; openJobs: number; overduePlans: number; openIncidents: number } | null; count: number };
 
 async function loadWork(me: Whoami): Promise<Work> {
   const myId = me.employee!.id, isAdm = Boolean(me.access.admin);
   const today = new Date().toISOString().slice(0, 10);
+  const pcP = loadMine(myId);
   const q = await Promise.all([
     sb.from('assets').select('id, code, name, group_name').eq('assigned_to', myId).order('code'),
     sb.from('asset_handovers').select('id, asset_code, asset_name, from_name, created_at, due_on').eq('to_id', myId).eq('status', 'pending'),
@@ -307,7 +323,7 @@ async function loadWork(me: Whoami): Promise<Work> {
     isAdm ? sb.from('pm_plans').select('id', { count: 'exact', head: true }).eq('active', true).lt('next_due', today) : null,
     isAdm ? sb.from('incidents').select('id', { count: 'exact', head: true }).neq('status', 'closed') : null,
     sb.from('pm_reviews').select('id, request_id, dept_name').eq('mine', true).eq('open_now', true),
-    sb.from('pc_requisitions').select('id, ref, employee_name, total, waiting_on').eq('can_decide', true),
+    null, // purchase requests to decide: loadMine below
     sb.from('pc_order_lines').select('id, order_id, description, qty, received_qty, unit').eq('mine', true),
     me.access.admin || me.access.it || me.access.facility ? sb.from('pc_asset_intake').select('id, description, qty, team, order_ref').eq('status', 'waiting') : null,
     !me.apps || me.apps.includes('documents') ? sb.rpc('dc_me') : null,
@@ -315,9 +331,12 @@ async function loadWork(me: Whoami): Promise<Work> {
   const d = (i: number) => ((q[i] as { data?: Row[] } | null)?.data ?? []) as Row[];
   const n = (i: number) => (q[i] as { count?: number } | null)?.count ?? 0;
   const emps = d(6);
-  const w: Work = { held: d(0), toMe: d(1), jobs: d(2), approvals: d(3), myLeave: d(4), verify: d(5), invited: emps.filter((e) => e.status === 'invited'), pmReviews: d(10), pcApprovals: d(11), pcGoods: [], pcIntake: d(13), docs: ((q[14] as { data?: Row } | null)?.data ?? null) as Row | null,
+  const w: Work = { held: d(0), toMe: d(1), jobs: d(2), approvals: d(3), myLeave: d(4), verify: d(5), invited: emps.filter((e) => e.status === 'invited'), pmReviews: d(10), pcApprovals: [], pc: null, pcGoods: [], pcIntake: d(13), docs: ((q[14] as { data?: Row } | null)?.data ?? null) as Row | null,
     admin: isAdm ? { active: emps.filter((e) => e.status === 'active').length, invited: emps.filter((e) => e.status === 'invited').length,
       openJobs: n(7), overduePlans: n(8), openIncidents: n(9) } : null, count: 0 };
+  // purchase requests: named approver steps go to Team, role steps (IT/GA check, no approver set) stay in Work -> Procurement
+  w.pc = await pcP;
+  w.pcApprovals = (w.pc?.checks ?? []) as unknown as Row[];
   // goods on issued orders that I asked for and have not all arrived (the order view shows only issued orders to requesters)
   const lines = d(12).filter((l) => Number(l.received_qty) < Number(l.qty));
   if (lines.length) {

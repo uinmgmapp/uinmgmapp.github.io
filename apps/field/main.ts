@@ -246,7 +246,7 @@ async function refreshSelf(w: Whoami) {
     sb.rpc('my_supervisor'),
     sb.rpc('my_shift'),
     // purchase requests where I am the named approver (decided in Team)
-    sb.from('pc_approvals').select('id', { count: 'exact', head: true }).eq('can_decide', true).in('kind', ['supervisor', 'ladder']).or(`approver_id.eq.${id},backup_id.eq.${id}`),
+    sb.from('pc_approvals').select('id', { count: 'exact', head: true }).eq('can_decide', true).in('kind', ['supervisor', 'ladder', 'it_mgr', 'accounting', 'md']).or(`approver_id.eq.${id},backup_id.eq.${id}`),
   ]);
   const [si, sr, tr, lc, se, ak] = await Promise.all([
     sb.from('stock_items').select('id, code, name, name_th, variant, unit, category').eq('active', true).eq('can_request', true).order('category').order('name').order('variant'),

@@ -12,11 +12,11 @@ const T = {
     supplierHint: 'Supplier you suggest (optional)', files: 'Quote or photo (optional, PDF or picture)', items: 'Items', addItem: '+ Item', description: 'What to buy', category: 'Category',
     stockItem: 'Stock item', pickStock: 'Pick the stock item', isAsset: 'Equipment to register as an asset', qty: 'Quantity', unit: 'Unit', price: 'Rough price each', total: 'Rough total',
     send: 'Send to approval', sent: 'Sent. Your supervisor approves first.', cancel: 'Cancel requisition', cancelQ: 'Cancel this requisition?', why: 'Why', back: 'Back',
-    approvals: 'Approvals', waitingOn: 'Waiting for', toApprove: 'Waiting for your approval', teamPc: 'Purchase requests to approve', approve: 'Approve', reject: 'Turn down', rejectWhy: 'Why it is turned down',
+    approvals: 'Approvals', waitingOn: 'Waiting for', toApprove: 'Waiting for your approval', teamPc: 'Purchase requests to approve', costCenter: 'Cost center (unit that pays)', addUnit: '+ Unit', share: 'Share %', sharesTotal: 'Shares add up to', must100: 'Cost center shares must add up to 100%.', pickUnit: 'Pick a unit for each cost center.', project: 'Related project', noProject: 'None (not for a project)', approve: 'Approve', reject: 'Turn down', rejectWhy: 'Why it is turned down',
     approved: 'Approved.', rejected: 'Turned down.', notAssigned: 'not assigned yet (Procurement admin decides)', by: 'by', goods: 'Goods to confirm', goodsHelp: 'Confirm when the items reach you. Part deliveries are fine.',
     confirm: 'Confirm received', arrivedOn: 'Arrived on', received: 'received', ordered: 'Ordered', onOrder: 'on order', recorded: 'Recorded. Thank you.', nothingArrived: 'Enter how many arrived.',
     needSignal: 'This page needs a signal. Try again when you are online.', requester: 'Requested by', lineOf: 'of',
-    s_pending: 'Waiting for approval', s_approved: 'Approved, with Accounting', s_rejected: 'Turned down', s_cancelled: 'Cancelled', s_ordered: 'Ordered', s_received: 'Received',
+    s_pending: 'Waiting for approval', s_approved: 'Approved, ready to order', s_rejected: 'Turned down', s_cancelled: 'Cancelled', s_ordered: 'Ordered', s_received: 'Received',
     a_waiting: 'Not yet', a_pending: 'Now', a_approved: 'Approved', a_rejected: 'Turned down', a_skipped: 'Skipped',
   },
   th: {
@@ -24,11 +24,11 @@ const T = {
     supplierHint: 'ผู้ขายที่แนะนำ (ไม่บังคับ)', files: 'ใบเสนอราคาหรือรูป (ไม่บังคับ PDF หรือรูปภาพ)', items: 'รายการ', addItem: '+ รายการ', description: 'สิ่งที่ต้องการซื้อ', category: 'หมวด',
     stockItem: 'รายการในสต็อก', pickStock: 'เลือกรายการในสต็อก', isAsset: 'เป็นอุปกรณ์ที่ต้องลงทะเบียนทรัพย์สิน', qty: 'จำนวน', unit: 'หน่วย', price: 'ราคาประมาณต่อหน่วย', total: 'รวมประมาณ',
     send: 'ส่งขออนุมัติ', sent: 'ส่งแล้ว หัวหน้างานของคุณอนุมัติก่อน', cancel: 'ยกเลิกใบขอซื้อ', cancelQ: 'ยกเลิกใบขอซื้อนี้?', why: 'เหตุผล', back: 'กลับ',
-    approvals: 'การอนุมัติ', waitingOn: 'รอ', toApprove: 'รอคุณอนุมัติ', teamPc: 'ใบขอซื้อที่รอคุณอนุมัติ', approve: 'อนุมัติ', reject: 'ไม่อนุมัติ', rejectWhy: 'เหตุผลที่ไม่อนุมัติ',
+    approvals: 'การอนุมัติ', waitingOn: 'รอ', toApprove: 'รอคุณอนุมัติ', teamPc: 'ใบขอซื้อที่รอคุณอนุมัติ', costCenter: 'ศูนย์ต้นทุน (หน่วยงานที่รับค่าใช้จ่าย)', addUnit: '+ หน่วยงาน', share: 'สัดส่วน %', sharesTotal: 'รวมสัดส่วน', must100: 'สัดส่วนศูนย์ต้นทุนต้องรวมได้ 100%', pickUnit: 'เลือกหน่วยงานของทุกศูนย์ต้นทุน', project: 'โครงการที่เกี่ยวข้อง', noProject: 'ไม่มี (ไม่ใช่งานโครงการ)', approve: 'อนุมัติ', reject: 'ไม่อนุมัติ', rejectWhy: 'เหตุผลที่ไม่อนุมัติ',
     approved: 'อนุมัติแล้ว', rejected: 'ไม่อนุมัติแล้ว', notAssigned: 'ยังไม่กำหนด (ผู้ดูแลระบบจัดซื้อเป็นผู้ตัดสิน)', by: 'โดย', goods: 'สินค้าที่รอยืนยันการรับ', goodsHelp: 'ยืนยันเมื่อได้รับของ รับบางส่วนก็ได้',
     confirm: 'ยืนยันการรับ', arrivedOn: 'ได้รับเมื่อ', received: 'ได้รับแล้ว', ordered: 'สั่งซื้อแล้ว', onOrder: 'อยู่ในใบสั่งซื้อ', recorded: 'บันทึกแล้ว ขอบคุณ', nothingArrived: 'กรอกจำนวนที่ได้รับ',
     needSignal: 'หน้านี้ต้องใช้สัญญาณ ลองอีกครั้งเมื่อออนไลน์', requester: 'ผู้ขอ', lineOf: 'จาก',
-    s_pending: 'รออนุมัติ', s_approved: 'อนุมัติแล้ว อยู่ที่ฝ่ายบัญชี', s_rejected: 'ไม่อนุมัติ', s_cancelled: 'ยกเลิก', s_ordered: 'สั่งซื้อแล้ว', s_received: 'ได้รับแล้ว',
+    s_pending: 'รออนุมัติ', s_approved: 'อนุมัติแล้ว รอสั่งซื้อ', s_rejected: 'ไม่อนุมัติ', s_cancelled: 'ยกเลิก', s_ordered: 'สั่งซื้อแล้ว', s_received: 'ได้รับแล้ว',
     a_waiting: 'ยังไม่ถึง', a_pending: 'ตอนนี้', a_approved: 'อนุมัติ', a_rejected: 'ไม่อนุมัติ', a_skipped: 'ข้าม',
   },
 } as const;
@@ -38,7 +38,10 @@ const pk = (k: string) => (T[lang] as Record<string, string>)[k] ?? k;
 
 export type Cat = { key: string; en: string; th: string };
 export type Req = { id: string; ref: string; employee_id: string; employee_name: string; unit_name: string | null; site_id: string | null; site_name: string | null; needed_by: string | null;
-  reason: string; supplier_hint: string | null; files: string[]; total: number; status: string; note: string | null; created_at: string; lines_n: number; waiting_on: string | null; can_decide: boolean };
+  reason: string; supplier_hint: string | null; files: string[]; total: number; status: string; note: string | null; created_at: string; lines_n: number; waiting_on: string | null; can_decide: boolean;
+  project?: { id: string; code: string | null; name: string } | null; cost_centers?: { unit_id: string; code: string | null; name: string; name_th: string | null; pct: number }[] };
+/** steps decided by a named person (or their acting/delegate); the rest are team checks */
+export const NAMED = ['supervisor', 'ladder', 'it_mgr', 'accounting', 'md'];
 export type Line = { id: string; req_id: string; line_no: number; description: string; category: string; stock_item_id: string | null; stock_code: string | null; is_asset: boolean;
   qty: number; unit: string; est_price: number; order_id: string | null; order_ref: string | null; order_status: string | null };
 export type Approval = { id: string; req_id: string; step: number; kind: string; approver_id: string | null; backup_id: string | null; label: string; label_th: string | null; approver_name: string | null; backup_name: string | null;
@@ -47,6 +50,7 @@ type OLine = { id: string; order_id: string; description: string; qty: number; u
 type Order = { id: string; ref: string | null; supplier_name: string; status: string; deliver_by: string | null };
 type Site = { id: string; code: string; name: string };
 type Item = { id: string; code: string; name: string; name_th: string | null; variant: string | null; unit: string };
+type Unit = { id: string; code: string | null; name: string; name_th: string | null };
 
 const num = (v: number) => Number(v).toLocaleString(lang === 'th' ? 'th-TH' : 'en-GB', { maximumFractionDigits: 2 });
 const d = (iso: string | null | undefined) => (iso ? fmtDate(iso.slice(0, 10), lang) : '');
@@ -82,7 +86,7 @@ export async function loadMine(myId: string): Promise<Mine | null> {
     const os = open.length ? await sb.from('pc_orders').select('id, ref, supplier_name, status, deliver_by').in('id', [...new Set(open.map((l) => l.order_id))]).in('status', ['issued', 'partly_received']) : { data: [] };
     const goods = ((os.data ?? []) as Order[]).map((o) => ({ order: o, lines: open.filter((l) => l.order_id === o.id) }));
     const aps = ((ap.data ?? []) as Approval[]).filter((a) => ids.includes(a.req_id));
-    const named = (r: Req) => aps.some((a) => a.req_id === r.id && a.can_decide && ['supervisor', 'ladder'].includes(a.kind) && myId !== r.employee_id && (a.approver_id === myId || a.backup_id === myId));
+    const named = (r: Req) => aps.some((a) => a.req_id === r.id && a.can_decide && NAMED.includes(a.kind) && myId !== r.employee_id && (a.approver_id === myId || a.backup_id === myId));
     const decide = all.filter((r) => r.can_decide && r.employee_id !== myId);
     return { reqs, lines: (ln.data ?? []) as Line[], approvals: aps, toApprove: decide.filter(named), checks: decide.filter((r) => !named(r)),
       goods, cats: ((st.data as { categories?: Cat[] }).categories ?? []) };
@@ -140,6 +144,8 @@ export function reqView(r: Req, m: Mine, o: { back: () => void; again: () => voi
         h('div', { class: 'fl' }, h('label', null, px('reason')), h('div', { class: 'pre' }, r.reason)),
         h('div', { class: 'fl' }, h('label', null, px('neededBy')), h('div', null, d(r.needed_by) || '—')),
         h('div', { class: 'fl' }, h('label', null, px('deliverTo')), h('div', null, r.site_name ?? '—')),
+        h('div', { class: 'fl' }, h('label', null, px('costCenter')), h('div', null, (r.cost_centers ?? []).map((c) => `${lang === 'th' && c.name_th ? c.name_th : c.name} ${Number(c.pct)}%`).join(', ') || '—')),
+        h('div', { class: 'fl' }, h('label', null, px('project')), h('div', null, r.project ? [r.project.code, r.project.name].filter(Boolean).join(' · ') : px('noProject'))),
         r.supplier_hint ? h('div', { class: 'fl' }, h('label', null, px('supplierHint')), h('div', null, r.supplier_hint)) : null,
         r.note ? h('div', { class: 'fl' }, h('label', null, px('why')), h('div', null, r.note)) : null),
       files,
@@ -151,7 +157,7 @@ export function reqView(r: Req, m: Mine, o: { back: () => void; again: () => voi
     card(px('approvals'), h('ul', { class: 'list' }, aps.map((a) => h('li', null,
       h('div', { class: 'grow' }, h('div', null, lang === 'th' && a.label_th ? a.label_th : a.label),
         h('div', { class: 'xs mut' }, a.decided_by_name ? `${px('by')} ${a.decided_by_name} · ${fmtDateTime(a.decided_at!, lang)}${a.note ? ' · ' + a.note : ''}`
-          : ['supervisor', 'ladder'].includes(a.kind) ? (a.approver_name ? [a.approver_name, a.backup_name].filter(Boolean).join(' / ') : px('notAssigned')) : '')),
+          : NAMED.includes(a.kind) ? (a.approver_name ? [a.approver_name, a.backup_name].filter(Boolean).join(' / ') : px('notAssigned')) : '')),
       h('span', { class: `pill ${a.status === 'approved' ? 'grn' : a.status === 'pending' ? 'amb' : a.status === 'rejected' ? 'red' : ''}` }, pk('a_' + a.status))))), { flush: true }),
     mineNow ? h('div', { class: 'row' }, h('button', { class: 'btn p', onclick: () => decide(mineNow, true) }, px('approve')), h('button', { class: 'btn d', onclick: () => decide(mineNow, false) }, px('reject'))) : null,
     r.employee_id === o.myId && ['pending', 'approved'].includes(r.status) && !lines.some((l) => l.order_id) ? h('div', { class: 'row' },
@@ -168,8 +174,26 @@ async function openFile(path: string) {
 
 /** New requisition form. home is the person's home site; done() runs after it is sent. */
 export async function newReqSheet(cats: Cat[], home: string | null, done: () => void) {
-  const [st, it] = await Promise.all([sb.from('sites').select('id, code, name').eq('active', true).order('code'), sb.from('stock_items').select('id, code, name, name_th, variant, unit').eq('active', true).order('name')]);
+  const [st, it, fl] = await Promise.all([sb.from('sites').select('id, code, name').eq('active', true).order('code'), sb.from('stock_items').select('id, code, name, name_th, variant, unit').eq('active', true).order('name'),
+    sb.rpc('pc_form_lists')]);
   const sites = (st.data ?? []) as Site[], items = (it.data ?? []) as Item[];
+  const lists = (fl.data ?? { my_unit: null, units: [], projects: [] }) as { my_unit: string | null; units: Unit[]; projects: { id: string; code: string | null; name: string }[] };
+  // cost centers: one or more units with % shares that add up to 100 (default: my own unit, 100%)
+  const ccBox = h('div', { class: 'prl' });
+  const ccTotal = h('b', null, '100%');
+  const ccSum = () => [...ccBox.querySelectorAll<HTMLInputElement>('.ccp')].reduce((n, x) => n + (Number(x.value) || 0), 0);
+  const ccRecalc = () => { const t = Math.round(ccSum() * 100) / 100; ccTotal.textContent = `${t}%`; ccTotal.style.color = t === 100 ? '' : 'var(--red)'; };
+  const addCc = (unit: string | null, pct: number) => {
+    const u = h('select', null, opt('', '—'), lists.units.map((x) => opt(x.id, `${x.code ? x.code + ' · ' : ''}${lang === 'th' && x.name_th ? x.name_th : x.name}`, x.id === unit))) as HTMLSelectElement;
+    const pc = h('input', { class: 'ccp', type: 'number', min: '0.01', max: '100', step: '0.01', inputmode: 'decimal', value: pct ? String(pct) : '' }) as HTMLInputElement;
+    pc.addEventListener('input', ccRecalc);
+    const row = h('div', { class: 'prrow cc' }, field(px('costCenter'), u), field(px('share'), pc),
+      h('button', { type: 'button', class: 'btn sm ghost', onclick: () => { if (ccBox.children.length > 1) { row.remove(); ccRecalc(); } } }, '×'));
+    (row as HTMLElement & { get?: () => unknown }).get = () => ({ unit_id: u.value, pct: Number(pc.value) || 0 });
+    ccBox.appendChild(row); ccRecalc();
+  };
+  addCc(lists.my_unit, 100);
+  const proj = h('select', null, opt('', px('noProject')), lists.projects.map((x) => opt(x.id, [x.code, x.name].filter(Boolean).join(' · ')))) as HTMLSelectElement;
   const id = crypto.randomUUID();
   const reason = h('textarea', { rows: 2, required: true }) as HTMLTextAreaElement;
   const need = h('input', { type: 'date', min: today() }) as HTMLInputElement;
@@ -202,13 +226,19 @@ export async function newReqSheet(cats: Cat[], home: string | null, done: () => 
   addLine();
   const { close } = sheet(px('newReq'), [
     field(px('reason'), reason, { full: true }),
-    h('div', { class: 'fg' }, field(px('neededBy'), need), field(px('deliverTo'), site), field(px('supplierHint'), hint, { full: true })),
+    h('div', { class: 'fg' }, field(px('neededBy'), need), field(px('deliverTo'), site), field(px('supplierHint'), hint, { full: true }), field(px('project'), proj, { full: true })),
+    h('div', { class: 'dsec' }, px('costCenter')), ccBox,
+    h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn sm', onclick: () => addCc(null, Math.max(0, Math.round((100 - ccSum()) * 100) / 100)) }, px('addUnit')),
+      h('span', { class: 'mut sm' }, px('sharesTotal') + ' '), ccTotal),
     h('div', { class: 'dsec' }, px('items')), box, h('button', { type: 'button', class: 'btn sm', onclick: addLine }, px('addItem')),
     h('div', { class: 'row' }, h('span', { class: 'mut' }, px('total') + ': '), totalEl),
     field(px('files'), file, { full: true }),
   ] as Node[], [h('button', { type: 'submit', class: 'btn p' }, px('send'))], async () => {
     const lines = [...box.querySelectorAll('.prline')].map((x) => (x as HTMLElement & { get: () => { category: string; stock_item_id: string | null } }).get());
     if (lines.some((l) => l.category === 'stock' && !l.stock_item_id)) { toast(px('pickStock'), 'err'); return; }
+    const ccs = [...ccBox.children].map((x) => (x as HTMLElement & { get: () => { unit_id: string; pct: number } }).get());
+    if (ccs.some((c) => !c.unit_id)) { toast(px('pickUnit'), 'err'); return; }
+    if (Math.round(ccSum() * 100) !== 10000) { toast(px('must100'), 'err'); return; }
     const paths: string[] = [];
     for (const f of [...(file.files ?? [])].slice(0, 5)) {
       const path = `req/${id}/${crypto.randomUUID()}.${f.type === 'application/pdf' ? 'pdf' : f.type === 'image/png' ? 'png' : 'jpg'}`;
@@ -217,7 +247,7 @@ export async function newReqSheet(cats: Cat[], home: string | null, done: () => 
       paths.push(path);
     }
     try {
-      await rpc('pc_requisition_submit', { p: { id, reason: reason.value, needed_by: need.value || null, site_id: site.value || null, supplier_hint: hint.value, files: paths, lines } });
+      await rpc('pc_requisition_submit', { p: { id, reason: reason.value, needed_by: need.value || null, site_id: site.value || null, supplier_hint: hint.value, files: paths, lines, cost_centers: ccs, project_id: proj.value || null } });
       close(); toast(px('sent')); done();
     } catch { /* shown */ }
   });

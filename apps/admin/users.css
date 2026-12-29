@@ -30,3 +30,10 @@
 .atab tr.faint td{color:var(--faint,var(--mut))}
 .pdet{margin:8px 0 4px}
 .pdet summary{cursor:pointer;font-size:13px;font-weight:600;padding:4px 0}
+/* Marketplace */
+.mkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin:12px 0}
+.mktile{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.mktile.soon{opacity:.7}
+.mkhd{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.mkprices{display:flex;flex-direction:column;gap:2px;margin-top:2px}
+.mktile .row{margin-top:auto;padding-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}

@@ -10,6 +10,7 @@ import { selfApps, funcApps, bizApps, licensed, type AppTile } from '../../packa
 import { CONFIG } from '../../packages/shared/config';
 import { loadBcp, alertBanners, teamList, boardView, type Hooks } from '../../packages/shared/bcp';
 import { loadMine, reqView, teamPcCard, type Mine, type Req } from '../field/pr';
+import { supportCard } from './support';
 
 const root = document.getElementById('app')!;
 
@@ -250,6 +251,7 @@ async function profileView(me: Whoami) {
       await passkeyBlock(me),
     ]),
     await devicesCard(me),
+    await supportCard(() => render(me)),
     card(t('display'), h('div', { class: 'row' },
       h('button', { class: 'btn sm', onclick: () => { toggleLang(); render(me); } }, t('language')),
       h('span', { class: 'mut sm' }, t('theme') + ':'),

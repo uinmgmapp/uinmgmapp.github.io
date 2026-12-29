@@ -457,3 +457,10 @@ input.switch:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .stiles.trow{display:flex;overflow-x:auto;padding-top:8px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding-bottom:4px;margin-bottom:12px;scrollbar-width:none}
 .stiles.trow::-webkit-scrollbar{display:none}
 .stiles.trow .stile{flex:0 0 calc((100% - 24px) / 4);scroll-snap-align:start}
+
+/* Support tickets (Workplace > More > Help and support) */
+.tthread{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto;margin:8px 0 12px}
+.tmsg{border:1px solid var(--line);border-radius:10px;padding:8px 12px;max-width:88%;align-self:flex-start;background:var(--panel)}
+.tmsg.us{align-self:flex-end;background:var(--acc-soft)}
+.tmsg .tbody{white-space:pre-wrap;font-size:13.5px;margin-top:2px}
+li.clk{cursor:pointer}

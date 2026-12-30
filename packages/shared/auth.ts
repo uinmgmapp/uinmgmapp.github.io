@@ -323,7 +323,9 @@ function activatePhone(root: HTMLElement): Promise<void> {
         const { data, error } = await sb.rpc('device_activate', { p_code: code.value.trim() });
         go.disabled = false;
         if (error) { msg.textContent = errText(error); code.select(); return; }
-        if ((data as { ok?: boolean } | null)?.ok === false) { msg.textContent = t('endedElsewhere'); return; }
+        const res = data as { ok?: boolean; refused?: boolean; message?: string } | null;
+        if (res?.refused) { msg.textContent = res.message ?? ''; code.value = ''; return; }
+        if (res?.ok === false) { msg.textContent = t('endedElsewhere'); return; }
         toast(t('activated'));
         resolve();
       },

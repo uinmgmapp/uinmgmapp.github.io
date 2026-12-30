@@ -1,3 +1,4 @@
+import { phoneCodeSheet, phoneLogSheet } from '../../packages/shared/phonecode';
 import { loadPoints, coinBadge } from '../../packages/shared/points';
 import '../../packages/shared/fonts';
 import '../../packages/shared/styles.css';
@@ -237,6 +238,7 @@ async function teamPage(me: Whoami, w: Work): Promise<Node[]> {
     h('div', { class: 'kpis' }, kpi(w.approvals.length, t('pendingLeave'), w.approvals.length ? 'amb' : ''), kpi(punches.length, t('teamToday')),
       licensed(me, 'facility') ? kpi(toCheck.length, t('pJobsToCheck'), toCheck.length ? 'amb' : '') : null, kpi(incidents.length, t('pOpenIncidents'), incidents.length ? 'amb' : '')),
     await teamList(bcpHooks(me)),
+    await teamPhonesCard(me),
     teamPcCard(w.pc, (r) => { teamPr = r; window.scrollTo(0, 0); render(me); }),
     card(t('toDecide'), !w.approvals.length ? h('div', { class: 'empty' }, t('nothing')) : h('ul', { class: 'list' }, w.approvals.map((r) => h('li', null,
       h('div', { class: 'grow' }, h('div', { class: 'b' }, r.employee_name ?? ''),
@@ -262,6 +264,25 @@ async function teamPage(me: Whoami, w: Work): Promise<Node[]> {
       kpi(w.admin.openJobs, t('kOpenJobs')), kpi(w.verify.length, t('kToVerify'), w.verify.length ? 'amb' : ''),
       kpi(w.admin.overduePlans, t('kOverduePlans'), w.admin.overduePlans ? 'amb' : '')) : null,
   ].filter(Boolean) as Node[];
+}
+
+/** Team: phone codes for direct reports. HR sets up the first phone; from then on the supervisor can give a code. Every code is logged. */
+async function teamPhonesCard(me: Whoami): Promise<Node | null> {
+  if (me.field_on === false) return null;
+  const { data } = await sb.rpc('team_phones');
+  const list = ((data ?? []) as { id: string; full_name: string; employee_no: string | null; had_phone: boolean; phone: string | null; field: boolean }[]).filter((x) => x.field || x.had_phone);
+  if (!list.length) return null;
+  const th = lang === 'th';
+  return card(th ? 'รหัสโทรศัพท์ของทีม' : 'Phone codes for your team', [
+    h('p', { class: 'xs mut' }, th ? 'ฝ่ายบุคคลตั้งค่าโทรศัพท์เครื่องแรก หลังจากนั้นคุณออกรหัสสำหรับโทรศัพท์เครื่องใหม่ได้ ทุกรหัสถูกบันทึก'
+      : 'HR sets up each person’s first phone. After that you can give a code for a new phone. Every code is logged.'),
+    h('ul', { class: 'list' }, list.map((x) => h('li', null,
+      h('div', { class: 'grow' }, h('div', { class: 'b' }, x.full_name),
+        h('div', { class: 'xs mut' }, x.phone ?? (x.had_phone ? (th ? 'ไม่มีโทรศัพท์ที่เปิดใช้' : 'No phone activated') : (th ? 'รอฝ่ายบุคคลตั้งค่าเครื่องแรก' : 'Waiting for HR to set up the first phone')))),
+      h('div', { class: 'row' },
+        x.had_phone ? h('button', { class: 'btn sm p', onclick: () => void phoneCodeSheet(root, x.full_name, x.id, () => render(me)) }, th ? 'ออกรหัส' : 'Give code') : null,
+        h('button', { class: 'btn sm', onclick: () => void phoneLogSheet(x.full_name, x.id) }, th ? 'ประวัติ' : 'History'))))),
+  ], { flush: false });
 }
 
 // ---------- profile ----------

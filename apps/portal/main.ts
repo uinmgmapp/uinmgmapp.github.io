@@ -94,7 +94,11 @@ const tileOf = (x: AppTile) => h('a', { class: x.expired ? 'mod off' : 'mod', hr
 
 /** Self: every Self App (they open in the Employee portal). */
 function selfPage(me: Whoami): Node[] {
-  return [h('div', { class: 'secttl' }, t('selfApps'), h('span', { class: 'secsub' }, t('selfAppsSub'))), h('div', { class: 'mods' }, selfApps(me, './').map(tileOf))];
+  const apps = selfApps(me, './');
+  // No app turned on yet: say why the page is empty and point back to the setup steps on Home
+  if (!apps.length) return [h('div', { class: 'secttl' }, t('selfApps'), h('span', { class: 'secsub' }, t('selfAppsSub'))),
+    card(null, [h('p', null, me.access.admin ? CX('selfEmptyAdmin') : CX('selfEmpty')), h('div', { class: 'row' }, h('a', { class: 'btn p', href: '#home' }, CX('selfGoHome')))])];
+  return [h('div', { class: 'secttl' }, t('selfApps'), h('span', { class: 'secsub' }, t('selfAppsSub'))), h('div', { class: 'mods' }, apps.map(tileOf))];
 }
 
 /** Work: the team apps I can open, the services for customers, then what waits for me across them. */
@@ -181,14 +185,18 @@ async function setupCard(me: Whoami): Promise<Node | null> {
   const o = (data ?? {}) as Record<string, string | null>;
   const orgDone = Boolean(o.name && o.legal_name && o.address);
   const appsDone = Boolean(me.apps && me.apps.length);
-  if (orgDone && appsDone) return null;
+  // Team step is done once anyone besides you has a login or an invite
+  const { data: us } = await sb.rpc('admin_users');
+  const teamDone = ((us ?? []) as { id: string; account: boolean; invited_at: string | null }[]).some((u) => u.id !== me.employee?.id && (u.account || u.invited_at));
+  if (orgDone && appsDone && teamDone) return null;
   const step = (n: number, label: string, sub: string, done: boolean, href: string) => h('li', null,
     h('span', { class: 'pill ' + (done ? 'grn' : 'amb') }, done ? '✓' : String(n)),
     h('div', { class: 'grow' }, h('div', { class: 'b' }, label), h('div', { class: 'xs mut' }, sub)),
     done ? h('span', { class: 'pill grn' }, CX('setupDone')) : h('a', { class: 'btn p sm', href }, CX('setupGo')));
   return card(CX('setupTitle'), [h('p', { class: 'sm mut' }, CX('setupSub')), h('ul', { class: 'list' },
     step(1, CX('setupOrg'), CX('setupOrgSub'), orgDone, './admin/#org'),
-    step(2, CX('setupApps'), CX('setupAppsSub'), appsDone, './admin/#marketplace'))]);
+    step(2, CX('setupApps'), CX('setupAppsSub'), appsDone, './admin/#marketplace'),
+    step(3, CX('setupTeam'), CX('setupTeamSub'), teamDone, './admin/#users/invite'))]);
 }
 
 /** Team, as on the field app: leave to decide, the team's clock-ins today, jobs to check and open incidents. */

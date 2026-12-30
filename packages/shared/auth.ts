@@ -1,5 +1,6 @@
 import { passkeySignIn, preparePasskey } from './passkey';
 import { sb, errText } from './supabase';
+import { CONFIG } from './config';
 import { h, mount, toast } from './ui';
 import { t, toggleLang, lang } from './i18n';
 import type { Session } from '@supabase/supabase-js';
@@ -95,10 +96,75 @@ async function askSecondStep() {
   await new Promise<void>(() => {});   // stop here: nothing behind it may load
 }
 
+
+// ---------- sign-in by employee ID (only while the HR app is on) and the setup QR for staff without email ----------
+const ID_TEXT = {
+  en: { emailOrId: 'Email or employee ID', wrong: 'Wrong ID or password.', askHr: 'Ask HR to reset your password. They will show you a setup QR to scan.',
+    setupTitle: 'Set your password', setupSub: 'For {n}. You sign in with your employee ID {id} and this password.', pw2: 'Type it again',
+    noMatch: 'The two passwords are not the same.', resetTitle: 'Choose a new password' },
+  th: { emailOrId: 'อีเมลหรือรหัสพนักงาน', wrong: 'รหัสพนักงานหรือรหัสผ่านไม่ถูกต้อง', askHr: 'ติดต่อฝ่ายบุคคลเพื่อตั้งรหัสผ่านใหม่ ฝ่ายบุคคลจะแสดง QR ให้คุณสแกน',
+    setupTitle: 'ตั้งรหัสผ่าน', setupSub: 'สำหรับ {n} คุณเข้าระบบด้วยรหัสพนักงาน {id} และรหัสผ่านนี้', pw2: 'พิมพ์อีกครั้ง',
+    noMatch: 'รหัสผ่านทั้งสองช่องไม่ตรงกัน', resetTitle: 'ตั้งรหัสผ่านใหม่' },
+};
+const ix = (k: keyof typeof ID_TEXT.en) => ID_TEXT[lang === 'th' ? 'th' : 'en'][k];
+const ID_KEY = 'uinmgm-id-signin';
+
+async function staffAuth(body: Record<string, unknown>): Promise<{ ok: boolean; data: Record<string, unknown> }> {
+  try {
+    const r = await fetch(`${CONFIG.supabaseUrl}/functions/v1/staff-auth`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CONFIG.supabaseKey }, body: JSON.stringify(body) });
+    const data = await r.json().catch(() => ({})) as Record<string, unknown>;
+    return { ok: r.ok, data };
+  } catch { return { ok: false, data: { error: t('offline') } }; }
+}
+
+async function useTokens(d: Record<string, unknown>): Promise<Session | null> {
+  const { data, error } = await sb.auth.setSession({ access_token: String(d.access_token ?? ''), refresh_token: String(d.refresh_token ?? '') });
+  return error ? null : data.session;
+}
+
+/** The setup QR that HR shows someone without email: set a password, then sign in. */
+async function setupFromQr(root: HTMLElement, token: string): Promise<Session> {
+  history.replaceState(null, '', location.pathname);   // the code works once: keep it out of the address bar
+  const peek = await staffAuth({ mode: 'peek', token });
+  return new Promise<Session>((resolve) => {
+    const msg = h('div', { class: 'msg bad' }, peek.ok ? '' : String(peek.data.error ?? ''));
+    const pw = h('input', { type: 'password', autocomplete: 'new-password', minlength: 10, required: true }) as HTMLInputElement;
+    const pw2 = h('input', { type: 'password', autocomplete: 'new-password', minlength: 10, required: true }) as HTMLInputElement;
+    const go = h('button', { class: 'go', type: 'submit' }, t('save')) as HTMLButtonElement;
+    const name = String(peek.data.name ?? ''); const id = String(peek.data.employee_no ?? '');
+    const form = peek.ok ? h('form', {
+      onsubmit: async (e: Event) => {
+        e.preventDefault();
+        msg.textContent = '';
+        if (pw.value !== pw2.value) { msg.textContent = ix('noMatch'); return; }
+        go.disabled = true;
+        const r = await staffAuth({ mode: 'redeem', token, password: pw.value });
+        go.disabled = false;
+        if (!r.ok) { msg.textContent = String(r.data.error ?? ''); return; }
+        const s = await useTokens(r.data);
+        if (!s) { location.reload(); return; }
+        toast(t('saved'));
+        resolve(s);
+      },
+    }, h('label', null, t('newPassword')), pw, h('label', null, ix('pw2')), pw2, go) : null;
+    screen(root, peek.data.kind === 'reset' ? ix('resetTitle') : ix('setupTitle'), peek.ok ? ix('setupSub').replace('{n}', name).replace('{id}', id) : null, form, msg,
+      peek.ok ? null : h('button', { type: 'button', class: 'go alt', onclick: () => location.reload() }, t('signIn')));
+    pw.focus();
+  });
+}
+
 async function signedIn(root: HTMLElement): Promise<Session> {
   const hash = new URLSearchParams(location.hash.slice(1));
   const fromLink = hash.get('type');            // invite | recovery | signup
   const linkError = hash.get('error_description');
+  const setupToken = hash.get('setup');
+  if (setupToken && /^[0-9a-f]{48}$/.test(setupToken)) {
+    await sb.auth.signOut({ scope: 'local' });
+    const s = await setupFromQr(root, setupToken);
+    await guard(root);
+    return s;
+  }
   const { data: { session } } = await sb.auth.getSession();
   if (isPhone() && appKind() === 'web') return phoneStop(root, session, fromLink);
   if (session && (fromLink === 'invite' || fromLink === 'recovery')) {
@@ -110,7 +176,16 @@ async function signedIn(root: HTMLElement): Promise<Session> {
   if (session) { await guard(root); return session; }
   const endedHere = takeEndedNotice();
   const got = await new Promise<Session>((resolve) => {
-    const email = h('input', { type: 'email', autocomplete: 'username', required: true });
+    let idOn = localStorage.getItem(ID_KEY) === '1';
+    const email = h('input', { type: idOn ? 'text' : 'email', autocomplete: 'username', autocapitalize: 'none', required: true }) as HTMLInputElement;
+    const emailLbl = h('label', null, idOn ? ix('emailOrId') : t('email'));
+    // HR on: the box also takes an employee ID (checked again each time, the answer kept for next time)
+    void staffAuth({ mode: 'info' }).then((r) => {
+      if (!r.ok) return;
+      idOn = r.data.id_signin === true;
+      localStorage.setItem(ID_KEY, idOn ? '1' : '0');
+      email.type = idOn ? 'text' : 'email'; emailLbl.textContent = idOn ? ix('emailOrId') : t('email');
+    });
     const pw = h('input', { type: 'password', autocomplete: 'current-password', required: true });
     const needed = sessionStorage.getItem('uinmgm-2fa-needed'); sessionStorage.removeItem('uinmgm-2fa-needed');
     const msg = h('div', { class: 'msg bad' }, linkError || (endedHere ? t('endedElsewhere') : needed ? t('mfaSignIn') : ''));
@@ -119,13 +194,22 @@ async function signedIn(root: HTMLElement): Promise<Session> {
       onsubmit: async (e: Event) => {
         e.preventDefault();
         msg.className = 'msg bad'; msg.textContent = ''; go.disabled = true;
-        const { data, error } = await sb.auth.signInWithPassword({ email: email.value.trim(), password: pw.value });
+        const who = email.value.trim();
+        if (idOn && !who.includes('@')) {
+          const r = await staffAuth({ mode: 'signin', ident: who, password: pw.value });
+          const s = r.ok ? await useTokens(r.data) : null;
+          go.disabled = false;
+          if (!s) { msg.textContent = String(r.data.error ?? ix('wrong')); return; }
+          resolve(s);
+          return;
+        }
+        const { data, error } = await sb.auth.signInWithPassword({ email: who, password: pw.value });
         go.disabled = false;
-        if (error) { msg.textContent = errText(error); return; }
+        if (error) { msg.textContent = idOn && /invalid login/i.test(error.message) ? ix('wrong') : errText(error); return; }
         resolve(data.session!);
       },
     },
-      h('label', null, t('email')), email,
+      emailLbl, email,
       h('label', null, t('password')), pw,
       go);
     if (passkeysAvailable()) preparePasskey();   // so Face ID opens on the first tap
@@ -144,6 +228,7 @@ async function signedIn(root: HTMLElement): Promise<Session> {
         h('button', {
           type: 'button', class: 'lnk', onclick: async () => {
             if (!email.value) { email.focus(); return; }
+            if (idOn && !email.value.includes('@')) { msg.className = 'msg ok'; msg.textContent = ix('askHr'); return; }
             await sb.auth.resetPasswordForEmail(email.value.trim(), { redirectTo: location.origin + location.pathname });
             msg.className = 'msg ok'; msg.textContent = t('resetSent');
           },

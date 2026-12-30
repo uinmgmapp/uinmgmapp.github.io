@@ -7,3 +7,6 @@ dialog.sheet.mfa input{font-size:22px!important}
 html[data-text="l"] body{zoom:1.15}
 html[data-text="xl"] body{zoom:1.3}
 html[data-text] .row{flex-wrap:wrap}
+/* More tabs inside the field app (same look as Workplace More) and the Today welcome */
+.ptabs.ftabs{margin:0 0 12px;padding:0;background:none}
+.welcome{font-size:18px;font-weight:600;margin:0 0 2px}

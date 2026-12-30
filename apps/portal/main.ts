@@ -288,7 +288,12 @@ async function profileView(me: Whoami) {
     const show = (p: { title: string; body: string | null; version: string | null; published_at: string | null }) => sheet(p.title, [
       h('div', { class: 'xs mut' }, [p.version ? `${CX('version')} ${p.version}` : '', p.published_at ? fmtDate(p.published_at.slice(0, 10), lang) : ''].filter(Boolean).join(' · ')),
       h('div', { class: 'infobody' }, p.body ?? '')], []);
+    // Order (user, 12-30): Terms, Privacy, Help and support, About
     return [tabs, box(
+      ...['terms', 'privacy'].map((k) => {
+        const p = pages.find((x) => x.key === k);
+        return row(p?.title ?? (k === 'terms' ? 'Terms of service' : 'Privacy policy'), p ? null : CX('notReleased'), null, p ? () => show(p) : undefined);
+      }),
       row(CX('help'), CX('helpSub'), unread ? h('span', { class: 'pill grn' }, CX('newReply')) : null, async () => {
         const holder = h('div');
         const d = sheet(CX('help'), [holder], []);
@@ -296,11 +301,7 @@ async function profileView(me: Whoami) {
         await fill();
         void d;
       }),
-      row(about?.title ?? 'About the app', about?.version ? `${CX('version')} ${about.version}` : CX('notReleased'), null, about ? () => show(about) : undefined),
-      ...['terms', 'privacy'].map((k) => {
-        const p = pages.find((x) => x.key === k);
-        return row(p?.title ?? (k === 'terms' ? 'Terms of service' : 'Privacy policy'), p ? null : CX('notReleased'), null, p ? () => show(p) : undefined);
-      }))];
+      row(about?.title ?? 'About the app', about?.version ? `${CX('version')} ${about.version}` : CX('notReleased'), null, about ? () => show(about) : undefined))];
   }
   const stepDone = await stepOk();
   return [tabs, box(

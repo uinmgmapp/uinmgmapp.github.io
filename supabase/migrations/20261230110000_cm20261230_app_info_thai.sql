@@ -1,0 +1,4 @@
+-- Applied live 2026-12-30 (migration cm20261230_app_info_thai): App info pages in English and Thai.
+-- vendor.app_info gains title_th, body_th, published_title, published_title_th, published_body_th;
+-- app_info() returns title_th/body_th (released Thai text, if any), order terms, privacy, about;
+-- vb_app_info_save(p_key, p_title, p_body, p_version, p_publish, p_title_th, p_body_th) saves and releases both.

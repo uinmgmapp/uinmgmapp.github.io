@@ -168,7 +168,7 @@ async function guard(root: HTMLElement) {
 const SETUP_TEXT = {
   en: {
     suspTitle: 'Your company\'s account is suspended', suspSub: 'Nobody in your company can use the workplace right now. Your data is kept. Your admin can contact uinmgm to turn it back on.',
-    delTitle: 'Your company is being deleted', delSub: 'Workplace closes for good on {d}, {n} days from now. Until then your data is kept, but nobody can use it.',
+    delTitle: 'Your company is being deleted', delSub: 'Workplace closes for good on {d}, {n} days from now.', delToday: 'Workplace closes for good today.',
     delAsk: 'Ask to restore', delAsked: 'You asked to restore it on {d}. uinmgm will turn Workplace back on.', delAskedNow: 'Restore requested. uinmgm will turn Workplace back on.',
     delAdminOnly: 'Only your admin can ask to restore it, from a computer.',
     backTitle: 'This is an App Backend login', backSub: 'App Backend logins can\'t open Workplace. Sign out, then sign in with your employee login.',
@@ -183,7 +183,7 @@ const SETUP_TEXT = {
   },
   th: {
     suspTitle: 'บัญชีของบริษัทถูกระงับชั่วคราว', suspSub: 'ตอนนี้ทุกคนในบริษัทยังใช้งานระบบไม่ได้ ข้อมูลยังเก็บไว้ครบ ผู้ดูแลระบบของบริษัทติดต่อ uinmgm เพื่อเปิดใช้งานอีกครั้งได้',
-    delTitle: 'บริษัทของคุณกำลังจะถูกลบ', delSub: 'Workplace จะปิดถาวรในวันที่ {d} อีก {n} วัน ระหว่างนี้ข้อมูลยังเก็บไว้ แต่ยังไม่มีใครใช้งานได้',
+    delTitle: 'บริษัทของคุณกำลังจะถูกลบ', delSub: 'Workplace จะปิดถาวรในวันที่ {d} อีก {n} วัน', delToday: 'Workplace จะปิดถาวรภายในวันนี้',
     delAsk: 'ขอเปิดใช้งานคืน', delAsked: 'คุณขอเปิดใช้งานคืนเมื่อ {d} แล้ว uinmgm จะเปิด Workplace ให้อีกครั้ง', delAskedNow: 'ส่งคำขอแล้ว uinmgm จะเปิด Workplace ให้อีกครั้ง',
     delAdminOnly: 'เฉพาะผู้ดูแลระบบของบริษัทที่ขอเปิดใช้งานคืนได้ จากคอมพิวเตอร์',
     backTitle: 'นี่คือบัญชีของ App Backend', backSub: 'บัญชีของ App Backend ใช้เข้า Workplace ไม่ได้ กรุณาออกจากระบบ แล้วเข้าสู่ระบบด้วยบัญชีพนักงานของคุณ',
@@ -221,7 +221,7 @@ async function accountCheck(root: HTMLElement) {
       if (er) { b.disabled = false; toast(errText(er), 'err'); return; }
       b.remove(); note.textContent = tx.delAskedNow;
     } }, tx.delAsk) : null;
-    screen(root, tx.delTitle, tx.delSub.replace('{d}', day(tsd.delete_on)).replace('{n}', String(left)), note, ask,
+    screen(root, tx.delTitle, left === 0 ? tx.delToday : tx.delSub.replace('{d}', day(tsd.delete_on)).replace('{n}', String(left)), note, ask,
       h('button', { type: 'button', class: ask ? 'lnk' : 'go', onclick: signOut }, t('signOut')));
     await new Promise<void>(() => {});
   }

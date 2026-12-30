@@ -36,6 +36,7 @@ const T = {
     oName: 'Organisation name', oLegal: 'Legal name', oReg: 'Registration number', oWeb: 'Website', oAddr: 'Address', oEmail: 'General email', oPhone: 'General phone',
     oLang: 'Language for new users', oLangHelp: 'Each person can change it later.', saveProfile: 'Save profile', profile: 'Profile', saved: 'Saved',
     delOrg: 'Delete organization', delOrgNote: 'Deletes the whole company after 30 days: every person\'s data, uploaded files and logins in Workplace, the platforms and the field app. From the moment you confirm, nobody can use Workplace, and everyone sees a countdown. Until the date, you can ask uinmgm to restore it. After the date it can\'t be undone, and starting again needs a new setup invitation.',
+    delOrgBackup: 'Back up your data first. Download the documents, reports and records you need to keep before you confirm. Once the company is deleted, nothing can be recovered from Workplace.',
     delOrgBtn: 'Delete organization…', delOrgType: 'Type the company name to confirm: {n}', delOrgGo: 'Delete in 30 days', delOrgDone: 'The company will be deleted on {d}.',
   },
   th: {
@@ -60,6 +61,7 @@ const T = {
     oName: 'ชื่อองค์กร', oLegal: 'ชื่อตามกฎหมาย', oReg: 'เลขทะเบียนนิติบุคคล', oWeb: 'เว็บไซต์', oAddr: 'ที่อยู่', oEmail: 'อีเมลกลาง', oPhone: 'โทรศัพท์กลาง',
     oLang: 'ภาษาสำหรับผู้ใช้ใหม่', oLangHelp: 'แต่ละคนเปลี่ยนเองได้ภายหลัง', saveProfile: 'บันทึกข้อมูล', profile: 'ข้อมูลองค์กร', saved: 'บันทึกแล้ว',
     delOrg: 'ลบองค์กร', delOrgNote: 'ลบข้อมูลทั้งบริษัทหลังจาก 30 วัน ได้แก่ ข้อมูลของทุกคน ไฟล์ที่อัปโหลด และบัญชีเข้าใช้ใน Workplace แพลตฟอร์มต่าง ๆ และแอปภาคสนาม ทันทีที่ยืนยัน จะไม่มีใครใช้ Workplace ได้ และทุกคนจะเห็นการนับถอยหลัง ก่อนถึงวันนั้นคุณขอให้ uinmgm เปิดใช้งานคืนได้ หลังจากวันนั้นจะย้อนกลับไม่ได้ และการเริ่มใหม่ต้องใช้คำเชิญตั้งค่าใหม่',
+    delOrgBackup: 'สำรองข้อมูลก่อน ดาวน์โหลดเอกสาร รายงาน และข้อมูลที่ต้องเก็บไว้ก่อนยืนยัน เมื่อลบบริษัทแล้วจะกู้คืนจาก Workplace ไม่ได้',
     delOrgBtn: 'ลบองค์กร…', delOrgType: 'พิมพ์ชื่อบริษัทเพื่อยืนยัน: {n}', delOrgGo: 'ลบใน 30 วัน', delOrgDone: 'บริษัทจะถูกลบในวันที่ {d}',
   },
 };
@@ -346,7 +348,7 @@ export function orgView(): Node {
       h('div', { class: 'fg' }, field(ux('oName'), f.name), field(ux('oLegal'), f.legal_name), field(ux('oReg'), f.reg_no), field(ux('oWeb'), f.website),
         field(ux('oAddr'), f.address, { full: true }), field(ux('oEmail'), f.email), field(ux('oPhone'), f.phone), field(ux('oLang'), f.lang, { help: ux('oLangHelp') })),
       h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn p' }, ux('saveProfile'))))),
-      card(ux('delOrg'), [h('p', { class: 'sm mut' }, ux('delOrgNote')),
+      card(ux('delOrg'), [h('p', { class: 'sm mut' }, ux('delOrgNote')), h('p', { class: 'sm' }, ux('delOrgBackup')),
         h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn d', onclick: () => deleteOrgSheet(o.name ?? '') }, ux('delOrgBtn')))]));
   });
   return box;
@@ -354,7 +356,7 @@ export function orgView(): Node {
 
 function deleteOrgSheet(name: string) {
   const typed = h('input', { autocomplete: 'off' }) as HTMLInputElement;
-  const d = sheet(ux('delOrg'), [h('p', { class: 'sm' }, ux('delOrgNote')), field(ux('delOrgType').replace('{n}', name), typed)],
+  const d = sheet(ux('delOrg'), [h('div', { class: 'banner bad' }, ux('delOrgBackup')), h('p', { class: 'sm' }, ux('delOrgNote')), field(ux('delOrgType').replace('{n}', name), typed)],
     [h('button', { type: 'submit', class: 'btn d' }, ux('delOrgGo'))], async () => {
       if (typed.value.trim().toLowerCase() !== name.trim().toLowerCase()) { toast(ux('delOrgType').replace('{n}', name), 'err'); return; }
       if (!(await confirmItsYou())) return;

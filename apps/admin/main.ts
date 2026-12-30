@@ -49,7 +49,7 @@ async function rpc(fn: string, args: Record<string, unknown>) {
 
 const tabLabel = (k: Tab) => k === 'users' ? ux('users') : k === 'org' ? ux('org') : k === 'billing' ? billingTitle() : k === 'licences' ? licencesTitle() : k === 'marketplace' ? marketTitle()
   : k === 'fieldapp' ? t('tileField') : k === 'devices' ? t('devices') : t('clearData');
-const go = (k: Tab, s?: string) => { tab = k; if (s) sub = s; history.replaceState(null, '', '#' + k + (k === 'users' && sub !== 'users' ? '/' + sub : '')); render(); };
+const go = (k: Tab, s?: string) => { tab = k; if (s) sub = s; history.replaceState(null, '', '#' + k + ((k === 'users' && sub !== 'users') || (k === 'org' && sub === 'billing') ? '/' + sub : '')); render(); };
 
 function render() {
   const view = shell({
@@ -58,7 +58,7 @@ function render() {
     tabs: TABS.map((k) => ({ key: k, label: tabLabel(k), onclick: () => go(k), icon: k === 'marketplace' ? 'cart' : undefined })),
   });
   mount(view, tab === 'users' ? usersView({ root, acc: access, reload: load, render, onChange: noteChange }, sub, (s) => go('users', s))
-    : tab === 'org' ? orgView() : tab === 'devices' ? devicesView() : tab === 'billing' ? billingView(root, () => render())
+    : tab === 'org' ? orgView(sub === 'billing' ? 'billing' : 'profile', (s) => go('org', s), root) : tab === 'devices' ? devicesView() : tab === 'billing' ? billingView(root, () => render())
     : tab === 'licences' ? licencesView(() => go('marketplace')) : tab === 'marketplace' ? marketView(root, async () => { me = await whoami(); render(); }) : tab === 'data' ? clearView() : fieldAppView());
 }
 

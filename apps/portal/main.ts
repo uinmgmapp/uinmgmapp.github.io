@@ -282,7 +282,9 @@ async function profileView(me: Whoami) {
   }
   if (tab === 'info') {
     const [{ data: info }, { data: tk }] = await Promise.all([sb.rpc('app_info'), sb.rpc('my_tickets')]);
-    const pages = (info ?? []) as { key: string; title: string; body: string | null; version: string | null; published_at: string | null }[];
+    // Thai readers get the Thai text where it was released; otherwise the English one
+    const pages = ((info ?? []) as { key: string; title: string; body: string | null; title_th?: string | null; body_th?: string | null; version: string | null; published_at: string | null }[])
+      .map((p) => (lang === 'th' && p.body_th ? { ...p, title: p.title_th || p.title, body: p.body_th } : p));
     const unread = ((tk ?? []) as { unread: boolean; mine: boolean }[]).filter((x) => x.unread && x.mine).length;
     const about = pages.find((p) => p.key === 'about');
     const show = (p: { title: string; body: string | null; version: string | null; published_at: string | null }) => sheet(p.title, [
@@ -292,7 +294,7 @@ async function profileView(me: Whoami) {
     return [tabs, box(
       ...['terms', 'privacy'].map((k) => {
         const p = pages.find((x) => x.key === k);
-        return row(p?.title ?? (k === 'terms' ? 'Terms of service' : 'Privacy policy'), p ? null : CX('notReleased'), null, p ? () => show(p) : undefined);
+        return row(p?.title ?? (k === 'terms' ? (lang === 'th' ? 'ข้อกำหนดการใช้บริการ' : 'Terms of service') : (lang === 'th' ? 'นโยบายความเป็นส่วนตัว' : 'Privacy policy')), p ? null : CX('notReleased'), null, p ? () => show(p) : undefined);
       }),
       row(CX('help'), CX('helpSub'), unread ? h('span', { class: 'pill grn' }, CX('newReply')) : null, async () => {
         const holder = h('div');
@@ -301,7 +303,7 @@ async function profileView(me: Whoami) {
         await fill();
         void d;
       }),
-      row(about?.title ?? 'About the app', about?.version ? `${CX('version')} ${about.version}` : CX('notReleased'), null, about ? () => show(about) : undefined))];
+      row(about?.title ?? (lang === 'th' ? 'เกี่ยวกับแอป' : 'About the app'), about?.version ? `${CX('version')} ${about.version}` : CX('notReleased'), null, about ? () => show(about) : undefined))];
   }
   const stepDone = await stepOk();
   return [tabs, box(

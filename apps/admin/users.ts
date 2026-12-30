@@ -7,6 +7,7 @@ import { card, field, sheet } from '../../packages/shared/shell';
 import { confirmItsYou } from '../../packages/shared/auth';
 import './users.css';
 import { rolesTab as roleBuilder, loadRoles, roleName, type RoleData } from './roles';
+import { billingSettingsView } from './billing';
 
 export type PUser = { id: string; name: string; email: string; employee_no: string | null; status: string; left_on: string | null; unit: string | null;
   account: boolean; signed_up: boolean; invited_at: string | null; last_sign_in: string | null; code: boolean; passkeys: number;
@@ -327,7 +328,11 @@ function reviewTab(ctx: Ctx, users: PUser[], hist: Review[]): Node[] {
 }
 
 // ---------- organisation profile ----------
-export function orgView(): Node {
+export function orgView(sub: 'profile' | 'billing' = 'profile', setSub: (s: string) => void = () => {}, root: HTMLElement = document.body): Node {
+  // Organization tabs: Profile (with Delete organization) and Billing settings
+  const tabs = h('div', { class: 'ptabs' }, ([['profile', ux('profile')], ['billing', lang === 'th' ? 'ตั้งค่าการเรียกเก็บเงิน' : 'Billing settings']] as const).map(([k, l]) =>
+    h('button', { type: 'button', class: sub === k ? 'on' : '', onclick: () => setSub(k) }, l)));
+  if (sub === 'billing') return h('div', null, tabs, billingSettingsView(root));
   const box = h('div', null, h('div', { class: 'empty' }, h('span', { class: 'spin sm', role: 'status', 'aria-label': '…' })));
   void sb.rpc('org_profile').then(({ data, error }) => {
     if (error) { mount(box, h('div', { class: 'banner bad' }, errText(error))); return; }
@@ -351,7 +356,7 @@ export function orgView(): Node {
       card(ux('delOrg'), [h('p', { class: 'sm mut' }, ux('delOrgNote')), h('p', { class: 'sm' }, ux('delOrgBackup')),
         h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn d', onclick: () => deleteOrgSheet(o.name ?? '') }, ux('delOrgBtn')))]));
   });
-  return box;
+  return h('div', null, tabs, box);
 }
 
 function deleteOrgSheet(name: string) {

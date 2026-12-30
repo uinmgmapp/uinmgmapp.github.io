@@ -52,6 +52,22 @@ let day: string | null = null; // a day in the period being looked at (null: tod
 
 export const billingTitle = () => bx('title');
 
+/** Billing settings, shown as a tab of Admin > Organization (prices are managed in App Backend). */
+export function billingSettingsView(root: HTMLElement): Node {
+  const box = h('div', null, h('div', { class: 'empty' }, h('span', { class: 'spin sm', role: 'status', 'aria-label': '…' })));
+  const load = () => void sb.rpc('admin_billing', { p_day: day }).then(({ data, error }) => {
+    if (error) { box.replaceChildren(h('div', { class: 'banner bad' }, errText(error))); return; }
+    const st = (data as Billing).settings;
+    const row = (k: K, v: string) => h('li', null, h('div', { class: 'grow' }, bx(k)), h('b', null, v));
+    box.replaceChildren(card(bx('settings'), h('ul', { class: 'list' },
+      row('currency', st.currency), row('cycle', st.cycle === 'yearly' ? bx('yearly') : bx('monthly')),
+      row('annual', String(Number(st.annual_discount))), row('vatRate', String(Number(st.vat))), row('billTo', st.bill_to ?? bx('noBillTo'))),
+      { acts: [h('button', { class: 'btn sm', onclick: () => editSettings(root, st, load) }, bx('edit'))] }));
+  });
+  load();
+  return box;
+}
+
 export function billingView(root: HTMLElement, again: () => void): Node[] {
   const box = h('div', null, h('div', { class: 'empty' }, h('span', { class: 'spin sm', role: 'status', 'aria-label': '…' })));
   void sb.rpc('admin_billing', { p_day: day }).then(({ data, error }) => {
@@ -116,47 +132,7 @@ function body(root: HTMLElement, b: Billing, again: () => void): Node[] {
         h('td', null, h('span', { class: `pill ${i.status === 'paid' ? 'grn' : i.status === 'void' ? '' : i.overdue ? 'red' : 'amb'}` }, i.overdue ? bx('overdue') : bx(('st_' + i.status) as K)),
           i.paid_ref ? h('div', { class: 'xs mut' }, `${d(i.paid_on)} · ${i.paid_ref}`) : null, i.void_reason ? h('div', { class: 'xs mut' }, i.void_reason) : null),
         h('td', null, h('button', { class: 'btn sm', onclick: () => viewInvoice(root, i.id, money, linesTable, again) }, bx('view')))))))) : h('div', { class: 'empty' }, bx('noInv')), { flush: true }),
-    card(bx('settings'), h('div', { class: 'sm' },
-      `${bx('currency')}: ${b.settings.currency} · ${bx('cycle')}: ${b.settings.cycle === 'yearly' ? bx('yearly') : bx('monthly')} · ${bx('annual')}: ${Number(b.settings.annual_discount)} · ${bx('vatRate')}: ${Number(b.settings.vat)} · ${bx('billTo')}: ${b.settings.bill_to ?? bx('noBillTo')}`),
-      { acts: [h('button', { class: 'btn sm', onclick: () => editSettings(root, b.settings, again) }, bx('edit'))] }),
-    card(bx('prices'), [h('div', { class: 'xs mut' }, bx('pricesHelp')), pricesTable(b.prices, money)],
-      { acts: [h('button', { class: 'btn sm', onclick: () => editPrices(root, b.prices, cur, again) }, bx('edit'))] }),
   ];
-}
-
-const PLANS = ['trial', 'standard', 'enterprise'];
-function pricesTable(ps: Price[], money: (n: number) => string) {
-  const apps = [...new Set(ps.map((p) => p.app))].sort((a, b) => appName(a).localeCompare(appName(b)));
-  const get = (a: string, pl: string) => ps.find((p) => p.app === a && p.plan === pl);
-  return h('div', { class: 'tw' }, h('table', { class: 't' },
-    h('thead', null, h('tr', null, h('th', null, bx('app')), ...PLANS.map((pl) => h('th', null, lk('p_' + pl))))),
-    h('tbody', null, apps.map((a) => h('tr', null, h('td', null, appName(a)), ...PLANS.map((pl) => {
-      const p = get(a, pl);
-      return h('td', { class: 'sm mono' }, p ? `${money(p.base_fee)} + ${money(p.seat_fee)}/${bx('perSeat').toLowerCase()}` : '');
-    }))))));
-}
-
-function editPrices(root: HTMLElement, ps: Price[], cur: string, again: () => void) {
-  const apps = [...new Set(ps.map((p) => p.app))].sort((a, b) => appName(a).localeCompare(appName(b)));
-  const inputs: { p: Price; base: HTMLInputElement; seat: HTMLInputElement }[] = [];
-  const num = (v: number) => h('input', { type: 'number', min: '0', step: '0.01', value: String(Number(v)), required: true }) as HTMLInputElement;
-  const rows = apps.map((a) => h('tr', null, h('td', null, appName(a)), ...PLANS.map((pl) => {
-    const p = ps.find((x) => x.app === a && x.plan === pl);
-    if (!p) return h('td', null, '');
-    const base = num(p.base_fee), seat = num(p.seat_fee);
-    inputs.push({ p, base, seat });
-    return h('td', null, h('div', { class: 'xs mut' }, bx('base')), base, h('div', { class: 'xs mut' }, bx('perSeat')), seat);
-  })));
-  const { close } = sheet(`${bx('prices')} (${cur} / ${bx('monthly').toLowerCase()})`, [h('div', { class: 'xs mut' }, bx('pricesHelp')),
-    h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, h('th', null, bx('app')), ...PLANS.map((pl) => h('th', null, lk('p_' + pl))))), h('tbody', null, rows)))],
-    [h('button', { type: 'submit', class: 'btn p' }, bx('save'))], async () => {
-      if (!(await ensureMfa(root, again))) return;
-      const prices = inputs.filter((i) => Number(i.base.value) !== Number(i.p.base_fee) || Number(i.seat.value) !== Number(i.p.seat_fee))
-        .map((i) => ({ app: i.p.app, plan: i.p.plan, base_fee: i.base.value, seat_fee: i.seat.value }));
-      const { error } = await sb.rpc('admin_billing_save', { p: { prices } });
-      if (error) { toast(errText(error), 'err'); return; }
-      close(); toast(bx('saved')); again();
-    });
 }
 
 function editSettings(root: HTMLElement, s: Settings, again: () => void) {

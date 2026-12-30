@@ -1,6 +1,7 @@
 import { loadNotices, nx, type Notice } from './notices';
 import { h, mount } from './ui';
-import { t, toggleLang } from './i18n';
+import { t, toggleLang, lang } from './i18n';
+import { sb } from './supabase';
 import { signOut } from './auth';
 import { icon } from './icons';
 
@@ -18,7 +19,25 @@ const TAB_ICONS: Record<string, string> = {
 export type NavItem = { key: string; label: string; href?: string; onclick?: () => void; off?: boolean; hint?: string; count?: number; icon?: string };
 export type NavGroup = { title?: string; items: NavItem[]; /** kept for Search, not shown */ hidden?: boolean; /** leads the platform's own menu */ lead?: boolean };
 
-type Found = { label: string; sub: string; icon?: string; go: () => void };
+type Found = { label: string; sub: string; icon?: string; go: () => void; head?: string };
+type Rec = { kind: string; id: string; label: string; sub: string; href: string };
+
+/** Record kinds that Search can find, with their heading and icon. */
+const KINDS: Record<string, [string, string, string]> = {
+  person: ['People', 'บุคคล', 'user'], asset: ['Assets', 'ทรัพย์สิน', 'box'], document: ['Documents', 'เอกสาร', 'file'],
+  request: ['Purchase requests', 'ใบขอซื้อ', 'cart'], order: ['Purchase orders', 'ใบสั่งซื้อ', 'list'], project: ['Projects', 'โครงการ', 'clipboard'],
+  lead: ['Leads', 'โอกาสการขาย', 'target'], customer: ['Customers', 'ลูกค้า', 'building'], contract: ['Contracts', 'สัญญา', 'clipboard'],
+  supplier: ['Suppliers', 'ผู้ขาย', 'truck'], ticket: ['Support tickets', 'คำขอความช่วยเหลือ', 'alert'],
+};
+const kindName = (k: string) => (KINDS[k] ? (lang === 'th' ? KINDS[k][1] : KINDS[k][0]) : k);
+
+/** Open a record found by Search. Its own app reads the hash when it starts, so the same page reloads. */
+function openRecord(href: string) {
+  if (!href.startsWith('/')) return;
+  const u = new URL(href, location.origin);
+  if (u.pathname === location.pathname) { location.hash = u.hash; location.reload(); }
+  else location.assign(href);
+}
 let findList: Found[] = [];
 let keysBound = false;
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -29,17 +48,37 @@ function openFind() {
   const dlg = h('dialog', { class: 'find' });
   const input = h('input', { type: 'search', placeholder: t('findHint' as never), 'aria-label': t('search' as never), autocomplete: 'off' }) as HTMLInputElement;
   const list = h('ul', { class: 'findres' });
-  let hits: Found[] = [], pick = 0;
+  let hits: Found[] = [], pick = 0, recs: Found[] = [], busy = false, asked = '', timer = 0;
   const close = () => { dlg.close(); dlg.remove(); };
   const go = (f: Found) => { close(); f.go(); };
   const draw = () => {
     const q = input.value.trim().toLowerCase();
-    hits = findList.filter((f) => !q || f.label.toLowerCase().includes(q) || f.sub.toLowerCase().includes(q)).slice(0, 14);
+    const menu = findList.filter((f) => !q || f.label.toLowerCase().includes(q) || f.sub.toLowerCase().includes(q)).slice(0, q.length >= 2 ? 6 : 14);
+    hits = q.length >= 2 && asked === q ? [...menu, ...recs] : menu;
     pick = Math.min(pick, Math.max(0, hits.length - 1));
-    list.replaceChildren(...(hits.length ? hits.map((f, i) => h('li', { class: i === pick ? 'on' : '', onclick: () => go(f), onmousemove: () => { if (pick !== i) { pick = i; draw(); } } },
-      f.icon ? icon(f.icon) : h('span', { class: 'ic0' }), h('span', { class: 'lbl' }, f.label), h('span', { class: 'sub' }, f.sub))) : [h('li', { class: 'none' }, t('findNone' as never))]));
+    const rows: Node[] = [];
+    let lastHead = '';
+    hits.forEach((f, i) => {
+      if (f.head && f.head !== lastHead) { lastHead = f.head; rows.push(h('li', { class: 'fhead' }, f.head)); }
+      rows.push(h('li', { class: i === pick ? 'on' : '', onclick: () => go(f), onmousemove: () => { if (pick !== i) { pick = i; draw(); } } },
+        f.icon ? icon(f.icon) : h('span', { class: 'ic0' }), h('span', { class: 'lbl' }, f.label), h('span', { class: 'sub' }, f.sub)));
+    });
+    if (busy) rows.push(h('li', { class: 'none' }, lang === 'th' ? 'กำลังค้นหารายการ…' : 'Searching records…'));
+    list.replaceChildren(...(rows.length ? rows : [h('li', { class: 'none' }, t('findNone' as never))]));
   };
-  input.addEventListener('input', () => { pick = 0; draw(); });
+  const askServer = () => {
+    window.clearTimeout(timer);
+    const q = input.value.trim().toLowerCase();
+    if (q.length < 2) { recs = []; asked = ''; busy = false; return; }
+    busy = true;
+    timer = window.setTimeout(async () => {
+      const { data } = await sb.rpc('find_records', { p_q: q });
+      if (input.value.trim().toLowerCase() !== q) return;
+      recs = ((data as Rec[] | null) ?? []).map((r) => ({ label: r.label, sub: r.sub, icon: KINDS[r.kind]?.[2] ?? 'search', head: kindName(r.kind), go: () => openRecord(r.href) }));
+      asked = q; busy = false; draw();
+    }, 250);
+  };
+  input.addEventListener('input', () => { pick = 0; askServer(); draw(); });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); pick = Math.min(pick + 1, hits.length - 1); draw(); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); pick = Math.max(pick - 1, 0); draw(); }

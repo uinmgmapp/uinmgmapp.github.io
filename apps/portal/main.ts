@@ -6,11 +6,12 @@ import { requireSession, aal, ensureMfa, signOut, notice, passkeysAvailable, sav
 import { h, mount, fmtDate, fmtDateTime, toast } from '../../packages/shared/ui';
 import { t, lang, toggleLang } from '../../packages/shared/i18n';
 import { shell, card, sheet, type NavGroup } from '../../packages/shared/shell';
-import { selfApps, funcApps, bizApps, licensed, type AppTile } from '../../packages/shared/nav';
+import { selfApps, funcApps, bizApps, adminApps, licensed, type AppTile } from '../../packages/shared/nav';
 import { CONFIG } from '../../packages/shared/config';
 import { loadBcp, alertBanners, teamList, boardView, type Hooks } from '../../packages/shared/bcp';
 import { loadMine, reqView, teamPcCard, type Mine, type Req } from '../field/pr';
 import { supportCard } from './support';
+import { CX } from './text';
 
 const root = document.getElementById('app')!;
 
@@ -37,7 +38,7 @@ function pageOf(me: Whoami, team: boolean): Page {
   if (r === 'self') return 'self';
   if (r === 'work' || r === 'mywork') return 'work';
   if (r === 'team' || r === 'dashboard') return team ? 'team' : 'home';
-  if (r === 'more' || r === 'profile') return 'more';
+  if (r === 'more' || r === 'profile' || r.startsWith('more/')) return 'more';
   return 'home';
 }
 function portalNav(me: Whoami, workCount = 0, teamCount = 0, team = isSup(me)): NavGroup[] {
@@ -50,7 +51,7 @@ function portalNav(me: Whoami, workCount = 0, teamCount = 0, team = isSup(me)): 
   ] },
   // not shown in the menu; Search finds them
   { title: t('selfApps'), hidden: true, items: selfApps(me, './').filter((a) => !a.expired).map(({ key, label, href, icon }) => ({ key, label, href, icon })) },
-  { title: t('funcApps'), hidden: true, items: funcApps(me, './').filter((a) => !a.expired).map(({ key, label, href, icon }) => ({ key, label, href, icon })) }];
+  { title: t('funcApps'), hidden: true, items: [...funcApps(me, './'), ...adminApps(me, './')].filter((a) => !a.expired).map(({ key, label, href, icon }) => ({ key, label, href, icon })) }];
 }
 
 async function render(me: Whoami) {
@@ -98,8 +99,10 @@ function selfPage(me: Whoami): Node[] {
 
 /** Work: the team apps I can open, the services for customers, then what waits for me across them. */
 function workPage(me: Whoami, w: Work): Node[] {
-  const fa = funcApps(me, './'), ba = bizApps(me);
+  const fa = funcApps(me, './'), ba = bizApps(me), aa = adminApps(me, './');
   return [
+    aa.length ? h('div', { class: 'secttl' }, CX('adminApps'), h('span', { class: 'secsub' }, CX('adminAppsSub'))) : null,
+    aa.length ? h('div', { class: 'mods' }, aa.map(tileOf)) : null,
     fa.length ? h('div', { class: 'secttl' }, t('funcApps'), h('span', { class: 'secsub' }, t('funcAppsSub'))) : null,
     fa.length ? h('div', { class: 'mods' }, fa.map(tileOf)) : null,
     ba.length ? h('div', { class: 'secttl' }, t('bizApps'), h('span', { class: 'secsub' }, t('bizAppsSub'))) : null,
@@ -107,7 +110,7 @@ function workPage(me: Whoami, w: Work): Node[] {
       onclick: (e: Event) => { e.preventDefault(); if (!x.expired) sheet(x.label, [h('div', { class: 'banner info' }, t('comingSoonText'))], []); } },
       h('div', { class: 't' }, h('span', { class: 'ic' }, x.abbr), x.label), h('div', { class: 'st' }, x.expired ? x.sub : `${x.sub} · ${t('comingSoon')}`)))) : null,
     h('div', { class: 'secttl' }, t('myWork')),
-    ...workView(w),
+    ...workView(w, me),
   ].filter(Boolean) as Node[];
 }
 
@@ -142,15 +145,18 @@ async function homePage(me: Whoami, w: Work): Promise<Node[]> {
   if (jobsDue.length) rows.push(li(t('jobsDue'), jobsDue.length, './#work', t('pOpenWork')));
   const teamN = w.approvals.length + (w.pc?.toApprove.length ?? 0);
   if (teamOn(me, w) && teamN) rows.push(li(t('fTeamLeave'), teamN, './#team', t('pOpenTeam')));
-  if (w.toMe.length) rows.push(li(t('kToAccept'), w.toMe.length, './employee/#myassets', t('wOpenAssets')));
+  if (w.toMe.length) rows.push(li(t('kToAccept'), w.toMe.length, './selfservice/#myassets', t('wOpenAssets')));
   const docsToDecide = w.docs ? Number(w.docs.to_check) + Number(w.docs.to_approve) : 0;
   if (docsToDecide) rows.push(li(t('pDocsToApprove'), docsToDecide, './documents/#approvals', t('wOpenDocs')));
-  if (docsToRead) rows.push(li(t('pDocsToRead'), docsToRead, './employee/#docs', t('saDocs')));
-  if (w.pcGoods.length) rows.push(li(t('wPcGoods'), w.pcGoods.length, './employee/#purchase', t('saPurchase')));
+  if (docsToRead) rows.push(li(t('pDocsToRead'), docsToRead, './selfservice/#docs', t('saDocs')));
+  if (w.pcGoods.length) rows.push(li(t('wPcGoods'), w.pcGoods.length, './selfservice/#purchase', t('saPurchase')));
   ((dec.data ?? []) as Row[]).forEach((r) => rows.push(h('li', null, h('div', { class: 'grow' },
     h('div', { class: 'sm' }, `${t('leave')} ${dt(r.start_date)}${r.end_date !== r.start_date ? ' → ' + dt(r.end_date) : ''}`), r.decision_note ? h('div', { class: 'xs mut' }, r.decision_note) : null),
     h('span', { class: `pill ${r.status === 'approved' ? 'grn' : 'red'}` }, t(r.status === 'approved' ? 'approved' as never : 'rejected' as never)))));
-  return [
+  void rows;
+  const setup = await setupCard(me);
+  const out = [
+    setup,
     !stepDone && (a.admin || a.field === 'supervisor')
       ? h('div', { class: 'banner warn row' }, h('span', { class: 'grow' }, t('mfaNeeded')),
           h('button', { class: 'btn sm', onclick: async () => { if (await ensureMfa(root, () => render(me))) render(await whoami()); } }, t('mfaSetup')))
@@ -163,9 +169,26 @@ async function homePage(me: Whoami, w: Work): Promise<Node[]> {
       punches.length ? h('ul', { class: 'list' }, punches.map((p) => h('li', null, h('div', { class: 'grow' }, t(p.kind === 'in' ? 'checkIn' : 'checkOut'), ' ',
         h('span', { class: 'mono' }, hm(p.device_time))), p.site_name ? h('span', { class: 'xs mut' }, p.site_name) : null))) : h('div', { class: 'mut sm' }, t('pNoEntries')),
       h('div', { class: 'xs mut' }, t('pClockOnPhone')),
-    ], { acts: [coinBadge(pts, './employee/#points')].filter(Boolean) as Node[] }) : null,
-    card(t('fNotices'), rows.length ? h('ul', { class: 'list' }, rows) : h('div', { class: 'empty' }, t('wNothing')), { flush: !!rows.length }),
+    ], { acts: [coinBadge(pts, './selfservice/#points')].filter(Boolean) as Node[] }) : null,
   ].filter(Boolean) as Node[];
+  return out.length ? out : [h('div', { class: 'empty' }, CX('homeEmpty'))];
+}
+
+/** A fresh system: tell the Admin what's left to set up (organization details, apps from Marketplace). */
+async function setupCard(me: Whoami): Promise<Node | null> {
+  if (!me.access.admin) return null;
+  const { data } = await sb.rpc('org_profile');
+  const o = (data ?? {}) as Record<string, string | null>;
+  const orgDone = Boolean(o.name && o.legal_name && o.address);
+  const appsDone = Boolean(me.apps && me.apps.length);
+  if (orgDone && appsDone) return null;
+  const step = (n: number, label: string, sub: string, done: boolean, href: string) => h('li', null,
+    h('span', { class: 'pill ' + (done ? 'grn' : 'amb') }, done ? '✓' : String(n)),
+    h('div', { class: 'grow' }, h('div', { class: 'b' }, label), h('div', { class: 'xs mut' }, sub)),
+    done ? h('span', { class: 'pill grn' }, CX('setupDone')) : h('a', { class: 'btn p sm', href }, CX('setupGo')));
+  return card(CX('setupTitle'), [h('p', { class: 'sm mut' }, CX('setupSub')), h('ul', { class: 'list' },
+    step(1, CX('setupOrg'), CX('setupOrgSub'), orgDone, './admin/#org'),
+    step(2, CX('setupApps'), CX('setupAppsSub'), appsDone, './admin/#marketplace'))]);
 }
 
 /** Team, as on the field app: leave to decide, the team's clock-ins today, jobs to check and open incidents. */
@@ -237,28 +260,55 @@ async function teamPage(me: Whoami, w: Work): Promise<Node[]> {
 async function needsStepUp() { const l = await aal(); return l.next === 'aal2' && l.current !== 'aal2'; }
 
 async function profileView(me: Whoami) {
+  // More: three tabs of tappable rows. Account (sign-in, passkeys, devices, sign out), Display, App info.
+  const sub = (location.hash.split('/')[1] ?? 'account') as 'account' | 'display' | 'info';
+  const tab = ['account', 'display', 'info'].includes(sub) ? sub : 'account';
+  const tabs = h('div', { class: 'ptabs' }, ([['account', CX('tAccount')], ['display', CX('tDisplay')], ['info', CX('tInfo')]] as const).map(([k, l]) =>
+    h('button', { type: 'button', class: tab === k ? 'on' : '', onclick: () => { location.hash = '#more/' + k; } }, l)));
+  const row = (label: string, sub2: string | null, right: Node | string | null, open?: () => void) => h('li', { class: open ? 'clk' : '', onclick: open },
+    h('div', { class: 'grow' }, h('div', null, label), sub2 ? h('div', { class: 'xs mut' }, sub2) : null), right ?? '', open ? h('span', { class: 'chev' }, '›') : '');
+  const box = (...items: Node[]) => card(null, h('ul', { class: 'list' }, items), { flush: true });
+  if (tab === 'display') {
+    const theme = localStorage.getItem('egrc-theme') ?? '';
+    const setTheme = (v: string) => {
+      if (v) { localStorage.setItem('egrc-theme', v); document.documentElement.dataset.theme = v; }
+      else { localStorage.removeItem('egrc-theme'); delete document.documentElement.dataset.theme; }
+      render(me);
+    };
+    return [tabs, box(
+      row(CX('language'), lang === 'th' ? 'ไทย' : 'English', h('button', { class: 'btn sm', onclick: () => { toggleLang(); render(me); } }, t('language'))),
+      row(CX('theme'), null, h('div', { class: 'row' }, ...[['', t('themeDevice')], ['light', t('themeLight')], ['dark', t('themeDark')]].map(([v, l]) =>
+        h('button', { class: `btn sm ${theme === v ? 'p' : ''}`, onclick: () => setTheme(v) }, l)))))];
+  }
+  if (tab === 'info') {
+    const [{ data: info }, { data: tk }] = await Promise.all([sb.rpc('app_info'), sb.rpc('my_tickets')]);
+    const pages = (info ?? []) as { key: string; title: string; body: string | null; version: string | null; published_at: string | null }[];
+    const unread = ((tk ?? []) as { unread: boolean; mine: boolean }[]).filter((x) => x.unread && x.mine).length;
+    const about = pages.find((p) => p.key === 'about');
+    const show = (p: { title: string; body: string | null; version: string | null; published_at: string | null }) => sheet(p.title, [
+      h('div', { class: 'xs mut' }, [p.version ? `${CX('version')} ${p.version}` : '', p.published_at ? fmtDate(p.published_at.slice(0, 10), lang) : ''].filter(Boolean).join(' · ')),
+      h('div', { class: 'infobody' }, p.body ?? '')], []);
+    return [tabs, box(
+      row(CX('help'), CX('helpSub'), unread ? h('span', { class: 'pill grn' }, CX('newReply')) : null, async () => {
+        const holder = h('div');
+        const d = sheet(CX('help'), [holder], []);
+        const fill = async () => { holder.replaceChildren(await supportCard(() => { void fill(); })); };
+        await fill();
+        void d;
+      }),
+      row(about?.title ?? 'About the app', about?.version ? `${CX('version')} ${about.version}` : CX('notReleased'), null, about ? () => show(about) : undefined),
+      ...['terms', 'privacy'].map((k) => {
+        const p = pages.find((x) => x.key === k);
+        return row(p?.title ?? (k === 'terms' ? 'Terms of service' : 'Privacy policy'), p ? null : CX('notReleased'), null, p ? () => show(p) : undefined);
+      }))];
+  }
   const stepDone = await stepOk();
-  const theme = localStorage.getItem('egrc-theme') ?? '';
-  const setTheme = (v: string) => {
-    if (v) { localStorage.setItem('egrc-theme', v); document.documentElement.dataset.theme = v; }
-    else { localStorage.removeItem('egrc-theme'); delete document.documentElement.dataset.theme; }
-    render(me);
-  };
-  return [
-    card(t('signInSec'), [
-      h('div', { class: 'row' }, stepDone ? h('span', { class: 'pill grn' }, t('mfaOn'))
-        : h('button', { class: 'btn sm', onclick: async () => { if (await ensureMfa(root, () => render(me))) render(await whoami()); } }, t('mfaSetup'))),
-      await passkeyBlock(me),
-    ]),
-    await devicesCard(me),
-    await supportCard(() => render(me)),
-    card(t('display'), h('div', { class: 'row' },
-      h('button', { class: 'btn sm', onclick: () => { toggleLang(); render(me); } }, t('language')),
-      h('span', { class: 'mut sm' }, t('theme') + ':'),
-      ...[['', t('themeDevice')], ['light', t('themeLight')], ['dark', t('themeDark')]].map(([v, l]) =>
-        h('button', { class: `btn sm ${theme === v ? 'p' : ''}`, onclick: () => setTheme(v) }, l)))),
-    card(null, h('div', { class: 'row' }, h('button', { class: 'btn d', onclick: signOut }, t('signOut')))),
-  ];
+  return [tabs, box(
+    row(CX('twoStep'), null, h('span', { class: 'pill ' + (stepDone ? 'grn' : 'amb') }, stepDone ? CX('twoStepOn') : CX('twoStepOff')),
+      stepDone ? undefined : async () => { if (await ensureMfa(root, () => render(me))) render(await whoami()); }),
+    row(CX('passkeys'), CX('passkeysSub'), null, async () => { sheet(CX('passkeys'), [await passkeyBlock(me)], []); }),
+    row(CX('devices'), CX('devicesSub'), null, async () => { sheet(CX('devices'), [await devicesCard(me)], []); }),
+  ), card(null, h('div', { class: 'row' }, h('button', { class: 'btn d', onclick: signOut }, t('signOut'))))];
 }
 
 type Dev = { session_id: string; kind: string; label: string | null; signed_in: string; last_seen: string; this_device: boolean };
@@ -353,15 +403,15 @@ const docCount = (w: Work) => (w.docs ? Number(w.docs.to_check) + Number(w.docs.
 const kpi = (v: number, l: string, tone = '') => h('div', { class: `kpi ${tone}` }, h('div', { class: 'v' }, v), h('div', { class: 'l' }, l));
 const dt = (v?: string | null) => (v ? fmtDate(v, lang) : '');
 
-function workView(w: Work) {
+function workView(w: Work, me: Whoami) {
   const list = (title: string, rows: Row[], line: (r: Row) => Node, link?: [string, string]) => card(`${title} (${rows.length})`,
     rows.length ? h('ul', { class: 'list' }, rows.map((r) => h('li', null, h('div', { class: 'grow' }, line(r))))) : h('div', { class: 'empty' }, t('wNothing')),
     { flush: true, acts: link ? [h('a', { class: 'btn sm', href: link[0] }, link[1])] : undefined });
   return [
     w.count - w.approvals.length ? null : h('div', { class: 'banner info' }, t('wAllClear')),
-    list(t('kToAccept'), w.toMe, (r) => h('div', null, h('span', { class: 'ref' }, r.asset_code), ' ', r.asset_name,
-      h('div', { class: 'xs mut' }, [r.from_name, r.due_on ? `${t('wBy')} ${dt(r.due_on)}` : ''].filter(Boolean).join(' · '))), ['./employee/#myassets', t('wOpenAssets')]),
-    list(t('kMyJobs'), w.jobs, (r) => h('div', null, h('span', { class: 'ref' }, r.ref), ' ', r.title,
+    !licensed(me, 'assets') ? null : list(t('kToAccept'), w.toMe, (r) => h('div', null, h('span', { class: 'ref' }, r.asset_code), ' ', r.asset_name,
+      h('div', { class: 'xs mut' }, [r.from_name, r.due_on ? `${t('wBy')} ${dt(r.due_on)}` : ''].filter(Boolean).join(' · '))), ['./selfservice/#myassets', t('wOpenAssets')]),
+    !(licensed(me, 'facility') || licensed(me, 'it')) ? null : list(t('kMyJobs'), w.jobs, (r) => h('div', null, h('span', { class: 'ref' }, r.ref), ' ', r.title,
       h('div', { class: 'xs mut' }, [r.site_name, r.due_on ? `${t('wDue')} ${dt(r.due_on)}` : ''].filter(Boolean).join(' · ')))),
     w.jobs.length ? h('div', { class: 'mut sm' }, t('wJobsOnPhone')) : null,
     w.verify.length ? list(t('kToVerify'), w.verify, (r) => h('div', null, h('span', { class: 'ref' }, r.ref), ' ', r.title,
@@ -370,13 +420,13 @@ function workView(w: Work) {
     w.pcApprovals.length ? list(t('wPcApprovals'), w.pcApprovals, (r) => h('div', null, h('span', { class: 'ref' }, r.ref), ' ', r.employee_name,
       h('div', { class: 'xs mut' }, [Number(r.total).toLocaleString(), r.waiting_on].filter(Boolean).join(' · '))), ['./procurement/#approvals', t('wOpenPc')]) : null,
     w.pcGoods.length ? list(t('wPcGoods'), w.pcGoods, (r) => h('div', null, h('span', { class: 'ref' }, r.ref), ' ', String(r.reason ?? '').slice(0, 60),
-      h('div', { class: 'xs mut' }, `${r.handover_n} ${t('wPcReadyItems')}`)), ['./employee/#purchase', t('saPurchase')]) : null,
+      h('div', { class: 'xs mut' }, `${r.handover_n} ${t('wPcReadyItems')}`)), ['./selfservice/#purchase', t('saPurchase')]) : null,
     w.pcReceive.length ? list(t('wPcReceive'), w.pcReceive, (r) => h('div', null, h('span', { class: 'ref' }, r.ref), ' ', r.supplier_name ?? '',
       h('div', { class: 'xs mut' }, (r.lines as Row[]).map((l) => l.description).join(' · '))), ['./procurement/#receive', t('wOpenPc')]) : null,
     w.pcIntake.length ? list(t('wPcIntake'), w.pcIntake, (r) => h('div', null, `${r.description} × ${r.qty}`, h('div', { class: 'xs mut' }, [String(r.team).toUpperCase(), r.order_ref].filter(Boolean).join(' · '))),
       ['./procurement/#intake', t('wOpenPc')]) : null,
     docCount(w) ? list(t('wDocs'), [w.docs!], (r) => h('div', null, [Number(r.to_check) + Number(r.to_approve) ? docLine(Number(r.to_check) + Number(r.to_approve), 'wDocsDecide') : '',
-      Number(r.reviews_due) ? docLine(Number(r.reviews_due), 'wDocsReview') : '', Number(r.to_ack) ? docLine(Number(r.to_ack), 'wDocsRead') : ''].filter(Boolean).join(' · ')), [Number(w.docs!.to_check) + Number(w.docs!.to_approve) ? './documents/#approvals' : Number(w.docs!.reviews_due) ? './documents/#work' : './employee/#docs', Number(w.docs!.to_check) + Number(w.docs!.to_approve) + Number(w.docs!.reviews_due) ? t('wOpenDocs') : t('saDocs')]) : null,
+      Number(r.reviews_due) ? docLine(Number(r.reviews_due), 'wDocsReview') : '', Number(r.to_ack) ? docLine(Number(r.to_ack), 'wDocsRead') : ''].filter(Boolean).join(' · ')), [Number(w.docs!.to_check) + Number(w.docs!.to_approve) ? './documents/#approvals' : Number(w.docs!.reviews_due) ? './documents/#work' : './selfservice/#docs', Number(w.docs!.to_check) + Number(w.docs!.to_approve) + Number(w.docs!.reviews_due) ? t('wOpenDocs') : t('saDocs')]) : null,
     w.pmReviews.length ? list(t('wPmReviews'), w.pmReviews, (r) => h('div', null, r.dept_name), ['./projects/#work', t('wOpenPm')]) : null,
     w.myLeave.length ? list(t('kMyLeave'), w.myLeave, (r) => h('div', null, r.leave_type, h('div', { class: 'xs mut' }, `${dt(r.start_date)} – ${dt(r.end_date)} · ${r.days}`))) : null,
   ];

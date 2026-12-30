@@ -30,7 +30,7 @@ export function navGroups(me: Whoami, base: string, mod?: ModNav, apps = false):
     ...(mod?.work?.onclick ? [{ key: 'work', label: t('myWork'), icon: 'clipboard', onclick: mod.work.onclick, count: mod.work.count }] : []),
   ] };
   const self = { title: t('selfApps'), items: selfApps(me, base).filter((a) => !a.expired).map(({ key, label, href, icon }) => ({ key, label, href, icon })) };
-  const func = { title: t('funcApps'), items: funcApps(me, base).filter((a) => !a.expired).map(({ key, label, href, icon }) => ({ key, label, href, icon })) };
+  const func = { title: t('funcApps'), items: [...funcApps(me, base), ...adminApps(me, base)].filter((a) => !a.expired).map(({ key, label, href, icon }) => ({ key, label, href, icon })) };
   // Without the app lists in the menu they are still there for Search.
   return apps ? [top, self, func] : [top, lead, { ...self, hidden: true }, { ...func, hidden: true }];
 }
@@ -39,7 +39,12 @@ export function navGroups(me: Whoami, base: string, mod?: ModNav, apps = false):
 export const licensed = (me: Whoami, key: string | null) => !key || !me.apps || me.apps.includes(key);
 /** Licence passed its end date: the tile shows greyed out and does not open. */
 export const expired = (me: Whoami, key: string | null) => !licensed(me, key) && Boolean(me.apps_expired?.includes(key!));
-const showTile = (me: Whoami, k: string) => licensed(me, LICENCE_OF[k] ?? null) || expired(me, LICENCE_OF[k] ?? null);
+const showTile = (me: Whoami, k: string) => {
+  // Report an incident shows once any Marketplace app is on; My phone once Admin turns the Field app on.
+  if (k === 'incident') return !me.apps || me.apps.length > 0;
+  if (k === 'phone') return me.field_on !== false;
+  return licensed(me, LICENCE_OF[k] ?? null) || expired(me, LICENCE_OF[k] ?? null);
+};
 const mark = (me: Whoami, a: AppTile): AppTile => (expired(me, LICENCE_OF[a.key] ?? null) ? { ...a, expired: true, sub: t('licExpired' as never) } : a);
 /** Which licence each Self App and Functional App needs (null: part of the workplace core). */
 export const LICENCE_OF: Record<string, string | null> = {
@@ -51,26 +56,26 @@ export const LICENCE_OF: Record<string, string | null> = {
 export type AppTile = { key: string; label: string; sub: string; href: string; icon: string; abbr: string; expired?: boolean };
 
 /**
- * Self Apps: what every employee uses for themselves. Each opens its page in the Employee portal (employee/), never a team's Functional App.
+ * Self Apps: what every employee uses for themselves. Each opens its page in the Self service portal (selfservice/), never a team's Functional App.
  * The field app's Self tiles show the same set (apps/field), so keep the two in step.
  */
 export function selfApps(me: Whoami, base: string): AppTile[] {
   if (!me.employee) return [];
   const x = (key: string, label: string, sub: string, href: string, icon: string, abbr: string): AppTile => ({ key, label: t(label as never), sub: t(sub as never), href: base + href, icon, abbr });
   return [
-    x('profile', 'saProfile', 'saProfileSub', 'employee/#details', 'user', 'MP'),
-    x('myassets', 'saAssets', 'saAssetsSub', 'employee/#myassets', 'box', 'MA'),
-    x('docs', 'saDocs', 'saDocsSub', 'employee/#docs', 'file', 'DC'),
-    x('points', 'ptTitle', 'ptSub', 'employee/#points', 'coin', 'PT'),
-    x('leave', 'saLeave', 'saLeaveSub', 'employee/#leave', 'calendar', 'LV'),
-    x('time', 'saTime', 'saTimeSub', 'employee/#attendance', 'clock', 'TA'),
-    x('supplies', 'saSupplies', 'saSuppliesSub', 'employee/#supplies', 'bag', 'SU'),
-    x('mytraining', 'saTraining', 'saTrainingSub', 'employee/#mytraining', 'book', 'TR'),
-    x('itaccess', 'saIt', 'saItSub', 'employee/#itaccess', 'key', 'IT'),
-    x('visitors', 'saVisitors', 'saVisitorsSub', 'employee/#visitors', 'idcard', 'VI'),
-    x('purchase', 'saPurchase', 'saPurchaseSub', 'employee/#purchase', 'cart', 'PR'),
-    x('incident', 'saIncident', 'saIncidentSub', 'employee/#incident', 'alert', 'RI'),
-    x('phone', 'saPhone', 'saPhoneSub', 'employee/#phone', 'phone', 'PH'),
+    x('profile', 'saProfile', 'saProfileSub', 'selfservice/#details', 'user', 'MP'),
+    x('myassets', 'saAssets', 'saAssetsSub', 'selfservice/#myassets', 'box', 'MA'),
+    x('docs', 'saDocs', 'saDocsSub', 'selfservice/#docs', 'file', 'DC'),
+    x('points', 'ptTitle', 'ptSub', 'selfservice/#points', 'coin', 'PT'),
+    x('leave', 'saLeave', 'saLeaveSub', 'selfservice/#leave', 'calendar', 'LV'),
+    x('time', 'saTime', 'saTimeSub', 'selfservice/#attendance', 'clock', 'TA'),
+    x('supplies', 'saSupplies', 'saSuppliesSub', 'selfservice/#supplies', 'bag', 'SU'),
+    x('mytraining', 'saTraining', 'saTrainingSub', 'selfservice/#mytraining', 'book', 'TR'),
+    x('itaccess', 'saIt', 'saItSub', 'selfservice/#itaccess', 'key', 'IT'),
+    x('visitors', 'saVisitors', 'saVisitorsSub', 'selfservice/#visitors', 'idcard', 'VI'),
+    x('purchase', 'saPurchase', 'saPurchaseSub', 'selfservice/#purchase', 'cart', 'PR'),
+    x('incident', 'saIncident', 'saIncidentSub', 'selfservice/#incident', 'alert', 'RI'),
+    x('phone', 'saPhone', 'saPhoneSub', 'selfservice/#phone', 'phone', 'PH'),
   ].filter((a) => showTile(me, a.key)).map((a) => mark(me, a));
 }
 
@@ -101,6 +106,10 @@ export function funcApps(me: Whoami, base: string): AppTile[] {
     a.admin || a.documents ? x('documents', 'tileDocs', 'tileDocsSub', base + 'documents/#register', 'file', 'DC') : null,
     a.admin || a.procurement ? x('procurement', 'tileProc', 'tileProcSub', base + 'procurement/', 'cart', 'PC') : null,
     a.admin || a.suppliers || ['admin', 'accounting'].includes(a.procurement ?? '') ? x('suppliers', 'tileSup', 'tileSupSub', base + 'suppliers/', 'truck', 'SP') : null,
-    a.admin ? x('admin', 'tileAdmin', 'tileAdminSub', base + 'admin/', 'lock', 'AD') : null,
   ].filter((v): v is AppTile => Boolean(v) && showTile(me, v!.key)).map((a) => mark(me, a)).sort((p, q) => p.label.localeCompare(q.label));
+}
+
+/** Administration Apps: running the workplace itself (Admin). Shown apart from the team apps. */
+export function adminApps(me: Whoami, base: string): AppTile[] {
+  return me.access.admin ? [{ key: 'admin', label: t('tileAdmin' as never), sub: t('tileAdminSub' as never), href: base + 'admin/', icon: 'lock', abbr: 'AD' }] : [];
 }

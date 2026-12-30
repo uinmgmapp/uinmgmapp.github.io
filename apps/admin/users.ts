@@ -19,7 +19,11 @@ const T = {
   en: {
     users: 'Users Management', org: 'Organisation', tUsers: 'Users', tRoles: 'Roles & rights', tInvite: 'Invite', tReview: 'Access review',
     usersNote: 'Admin manages each person\'s platform account and what they can open. Their employee details (name, unit, position, status) are kept in HR.',
-    search: 'Search name, email or employee ID', user: 'User', account: 'Account', access: 'Access', signIn: 'Second step', lastIn: 'Last sign-in',
+    search: 'Search name, email or employee ID', searchNoHr: 'Search name or email',
+    addUser: '+ Add user', addTitle: 'Add a user', fName: 'Full name', fNameTh: 'Full name (Thai, optional)', fEmail: 'Email',
+    addHelp: 'They get Workplace first. Give them more access, then send the invite from the Invite tab.', added: 'User added',
+    invNone: 'No invitations yet. Add a user, then send them an invite here.', invNoneHr: 'No invitations yet. People added in HR show here until they sign in.',
+    invAccepted: 'Accepted', invPending: 'Invited', invNot: 'Not invited yet', invSent: 'Sent', invList: 'Invitations', sendAgain: 'Send again', user: 'User', account: 'Account', access: 'Access', signIn: 'Second step', lastIn: 'Last sign-in',
     aActive: 'Active', aInvited: 'Invited', aNone: 'No account', aLeft: 'Left the company', noAccess: 'No access', editAccess: 'Edit access',
     passkey: 'Passkey', code: 'Code', notSet: 'Not set up', never: 'Never', computer: 'Computer', phone: 'Phone',
     details: 'Employee details', editInHr: 'Edit in HR', accessHelp: 'What their roles give them on each platform. Rights from all their roles add up.', from: 'From', rightsCol: 'Rights', platformCol: 'Platform', allRights: 'All', ofRights: '{0} of {1}', platformRoles: 'Platform roles (built in)', platformRolesHelp: 'One per platform. Untick to take it away.', adminAll: 'Every platform',
@@ -44,7 +48,11 @@ const T = {
   th: {
     users: 'จัดการผู้ใช้', org: 'องค์กร', tUsers: 'ผู้ใช้', tRoles: 'บทบาทและสิทธิ์', tInvite: 'เชิญ', tReview: 'ทบทวนสิทธิ์',
     usersNote: 'ผู้ดูแลระบบจัดการบัญชีของแต่ละคนและสิทธิ์ที่เปิดได้ ข้อมูลพนักงาน (ชื่อ หน่วยงาน ตำแหน่ง สถานะ) อยู่ที่ฝ่ายบุคคล',
-    search: 'ค้นหาชื่อ อีเมล หรือรหัสพนักงาน', user: 'ผู้ใช้', account: 'บัญชี', access: 'สิทธิ์', signIn: 'ยืนยันขั้นที่สอง', lastIn: 'เข้าระบบล่าสุด',
+    search: 'ค้นหาชื่อ อีเมล หรือรหัสพนักงาน', searchNoHr: 'ค้นหาชื่อหรืออีเมล',
+    addUser: '+ เพิ่มผู้ใช้', addTitle: 'เพิ่มผู้ใช้', fName: 'ชื่อ-นามสกุล', fNameTh: 'ชื่อ-นามสกุล (ภาษาไทย ไม่บังคับ)', fEmail: 'อีเมล',
+    addHelp: 'เขาจะได้ใช้ Workplace ก่อน ให้สิทธิ์เพิ่ม แล้วส่งคำเชิญจากแท็บเชิญ', added: 'เพิ่มผู้ใช้แล้ว',
+    invNone: 'ยังไม่มีคำเชิญ เพิ่มผู้ใช้ แล้วส่งคำเชิญที่นี่', invNoneHr: 'ยังไม่มีคำเชิญ คนที่ฝ่ายบุคคลเพิ่มจะแสดงที่นี่จนกว่าจะเข้าระบบ',
+    invAccepted: 'ตอบรับแล้ว', invPending: 'เชิญแล้ว', invNot: 'ยังไม่ได้เชิญ', invSent: 'ส่งเมื่อ', invList: 'คำเชิญ', sendAgain: 'ส่งอีกครั้ง', user: 'ผู้ใช้', account: 'บัญชี', access: 'สิทธิ์', signIn: 'ยืนยันขั้นที่สอง', lastIn: 'เข้าระบบล่าสุด',
     aActive: 'ใช้งาน', aInvited: 'เชิญแล้ว', aNone: 'ยังไม่มีบัญชี', aLeft: 'ลาออกแล้ว', noAccess: 'ไม่มีสิทธิ์', editAccess: 'แก้ไขสิทธิ์',
     passkey: 'พาสคีย์', code: 'รหัส', notSet: 'ยังไม่ได้ตั้งค่า', never: 'ไม่เคย', computer: 'คอมพิวเตอร์', phone: 'โทรศัพท์',
     details: 'ข้อมูลพนักงาน', editInHr: 'แก้ไขที่ฝ่ายบุคคล', accessHelp: 'สิ่งที่บทบาทของเขาให้ในแต่ละแพลตฟอร์ม สิทธิ์จากทุกบทบาทรวมกัน', from: 'ได้จาก', rightsCol: 'สิทธิ์', platformCol: 'แพลตฟอร์ม', allRights: 'ทั้งหมด', ofRights: '{0} จาก {1}', platformRoles: 'บทบาทของแพลตฟอร์ม (ในระบบ)', platformRolesHelp: 'แพลตฟอร์มละหนึ่งบทบาท เอาติ๊กออกเพื่อยกเลิก', adminAll: 'ทุกแพลตฟอร์ม',
@@ -84,6 +92,10 @@ export const PLATFORMS: { key: string; label: [string, string]; roles: [string, 
   { key: 'procurement', label: ['Procurement', 'จัดซื้อ'], roles: [['admin', 'Settings and every request and order', 'การตั้งค่าและทุกคำขอและใบสั่งซื้อ'], ['accounting', 'Works requests into purchase orders', 'ทำคำขอเป็นใบสั่งซื้อ'], ['viewer', 'Reads requests and orders', 'อ่านคำขอและใบสั่งซื้อ']] },
   { key: 'suppliers', label: ['Suppliers', 'ผู้ขาย'], roles: [['admin', 'Settings and every supplier', 'การตั้งค่าและผู้ขายทั้งหมด'], ['manager', 'Adds and updates suppliers', 'เพิ่มและแก้ไขผู้ขาย'], ['viewer', 'Reads suppliers', 'อ่านข้อมูลผู้ขาย']] },
 ];
+// Apps that are on: Workplace, Admin, the field app when enabled, and the licensed apps. Everything else is hidden here.
+let ACTIVE = new Set<string>(['portal', 'admin']);
+export const isActive = (k: string) => ACTIVE.has(k);
+const hrOn = () => ACTIVE.has('hr');
 const pName = (k: string) => { const p = PLATFORMS.find((x) => x.key === k); return p ? p.label[lang === 'th' ? 1 : 0] : k; };
 
 const opt = (value: string, label: string, selected: boolean) => h('option', { value, selected: selected || undefined }, label);
@@ -96,7 +108,7 @@ export function accountState(u: PUser): { label: string; cls: string } {
   return { label: ux('aNone'), cls: '' };
 }
 const accPills = (acc: Acc[], id: string) => {
-  const mine = acc.filter((a) => a.employee_id === id);
+  const mine = acc.filter((a) => a.employee_id === id && isActive(a.platform));
   return mine.length ? mine.map((a) => h('span', { class: 'pill acc' }, `${pName(a.platform)} · ${a.role}`)) : [h('span', { class: 'faint xs' }, ux('noAccess'))];
 };
 const stepText = (u: PUser) => [u.passkeys ? `${ux('passkey')}${u.passkeys > 1 ? ' ×' + u.passkeys : ''}` : '', u.code ? ux('code') : ''].filter(Boolean).join(' · ') || ux('notSet');
@@ -104,9 +116,11 @@ const stepText = (u: PUser) => [u.passkeys ? `${ux('passkey')}${u.passkeys > 1 ?
 // ---------- users ----------
 let roles: RoleData | null = null;
 const ownRolesOf = (id: string) => (roles?.assigned[id] ?? []).map((rid) => roles?.roles.find((r) => r.id === rid)).filter(Boolean) as RoleData['roles'];
-export type Ctx = { root: HTMLElement; acc: Acc[]; reload: () => Promise<void>; render: () => void; onChange: () => void };
+export type Ctx = { root: HTMLElement; acc: Acc[]; active: string[]; reload: () => Promise<void>; render: () => void; onChange: () => void };
+let openAfter: string | null = null;   // a user just added: open their access sheet once the list is back
 
 export function usersView(ctx: Ctx, sub: string, setSub: (s: string) => void): Node {
+  ACTIVE = new Set(['portal', 'admin', ...ctx.active]);
   const box = h('div', null, h('div', { class: 'empty' }, h('span', { class: 'spin sm', role: 'status', 'aria-label': '…' })));
   const tabs: [string, string][] = [['users', ux('tUsers')], ['roles', ux('tRoles')], ['invite', ux('tInvite')], ['review', ux('tReview')]];
   const chips = h('div', { class: 'ptabs' }, tabs.map(([k, l]) => h('button', { type: 'button', class: sub === k ? 'on' : '', onclick: () => setSub(k) }, l)));
@@ -114,13 +128,13 @@ export function usersView(ctx: Ctx, sub: string, setSub: (s: string) => void): N
     if (r.error || rv.error) { mount(box, h('div', { class: 'banner bad' }, errText(r.error ?? rv.error))); return; }
     const users = r.data as PUser[];
     roles = rd;
-    mount(box, sub === 'roles' ? (rd ? roleBuilder(rd, () => ctx.render()) : []) : sub === 'invite' ? inviteTab(ctx, users) : sub === 'review' ? reviewTab(ctx, users, rv.data as Review[]) : usersTab(ctx, users));
+    mount(box, sub === 'roles' ? (rd ? roleBuilder(rd, () => ctx.render(), ctx.acc.filter((a) => a.platform === 'admin').length) : []) : sub === 'invite' ? inviteTab(ctx, users) : sub === 'review' ? reviewTab(ctx, users, rv.data as Review[]) : usersTab(ctx, users));
   });
   return h('div', null, chips, box);
 }
 
 function usersTab(ctx: Ctx, users: PUser[]): Node[] {
-  const q = h('input', { class: 'inp', type: 'search', placeholder: ux('search') }) as HTMLInputElement;
+  const q = h('input', { class: 'inp', type: 'search', placeholder: hrOn() ? ux('search') : ux('searchNoHr') }) as HTMLInputElement;
   const body = h('tbody');
   const shown = users.filter((u) => u.account || u.invited_at || ctx.acc.some((a) => a.employee_id === u.id) || u.status !== 'left');
   const draw = () => {
@@ -128,7 +142,7 @@ function usersTab(ctx: Ctx, users: PUser[]): Node[] {
     body.replaceChildren(...shown.filter((u) => !s || [u.name, u.email, u.employee_no ?? ''].some((x) => x.toLowerCase().includes(s))).map((u) => {
       const st = accountState(u);
       return h('tr', { class: 'r', onclick: () => editAccess(ctx, u) },
-        h('td', null, h('div', { class: 'b' }, u.name), h('div', { class: 'xs mut' }, [u.email, u.employee_no].filter(Boolean).join(' · '))),
+        h('td', null, h('div', { class: 'b' }, u.name), h('div', { class: 'xs mut' }, [u.email, hrOn() ? u.employee_no : null].filter(Boolean).join(' · '))),
         h('td', null, h('span', { class: `pill ${st.cls}` }, st.label)),
         h('td', { class: 'wrapcell' }, h('div', { class: 'row' }, ownRolesOf(u.id).map((r) => h('span', { class: 'pill grn' }, roleName(r))), accPills(ctx.acc, u.id))),
         h('td', { class: 'sm' }, u.account ? stepText(u) : ''),
@@ -136,20 +150,22 @@ function usersTab(ctx: Ctx, users: PUser[]): Node[] {
         h('td', null, h('div', { class: 'row' },
           h('button', { class: 'btn sm', onclick: (e: Event) => { e.stopPropagation(); editAccess(ctx, u); } }, ux('editAccess')),
           // First field app phone when the HR app is off (with HR on, HR gives it); the server checks and logs
-          u.account && u.status !== 'left' ? h('button', { class: 'btn sm', title: lang === 'th' ? 'ออกรหัสเปิดใช้แอปภาคสนาม' : 'Field app activation code',
+          u.account && u.status !== 'left' && isActive('field') ? h('button', { class: 'btn sm', title: lang === 'th' ? 'ออกรหัสเปิดใช้แอปภาคสนาม' : 'Field app activation code',
             onclick: (e: Event) => { e.stopPropagation(); void phoneCodeSheet(ctx.root, u.name, u.id, ctx.render); } }, lang === 'th' ? 'รหัสโทรศัพท์' : 'Phone code') : null,
-          u.account ? h('button', { class: 'btn sm ghost', onclick: (e: Event) => { e.stopPropagation(); void phoneLogSheet(u.name, u.id); } }, lang === 'th' ? 'ประวัติ' : 'History') : null)));
+          u.account && isActive('field') ? h('button', { class: 'btn sm ghost', onclick: (e: Event) => { e.stopPropagation(); void phoneLogSheet(u.name, u.id); } }, lang === 'th' ? 'ประวัติ' : 'History') : null)));
     }));
   };
   q.addEventListener('input', draw); draw();
+  if (openAfter) { const u = users.find((x) => x.id === openAfter); openAfter = null; if (u) setTimeout(() => editAccess(ctx, u), 0); }
   const n = (f: (u: PUser) => boolean) => users.filter(f).length;
   return [
-    h('div', { class: 'banner info row' }, h('span', { class: 'grow' }, ux('usersNote')), h('a', { class: 'btn sm', href: '../hr/#people' }, t('tileHr'))),
     h('div', { class: 'kpis' },
       h('div', { class: 'kpi grn' }, h('div', { class: 'v' }, n((u) => u.account && u.signed_up && u.status !== 'left')), h('div', { class: 'l' }, ux('aActive'))),
       h('div', { class: 'kpi amb' }, h('div', { class: 'v' }, n((u) => accountState(u).cls === 'amb')), h('div', { class: 'l' }, ux('aInvited'))),
       h('div', { class: 'kpi' }, h('div', { class: 'v' }, n((u) => !u.account && u.status !== 'left')), h('div', { class: 'l' }, ux('aNone')))),
-    h('div', { class: 'ubar' }, q),
+    h('div', { class: 'ubar row' }, q, h('span', { class: 'grow' }),
+      // 2026-12-30 user: Admin adds users until the HR app is on; then people are added in HR
+      hrOn() ? null : h('button', { class: 'btn p', onclick: () => addUser(ctx) }, ux('addUser'))),
     card(`${ux('tUsers')} (${shown.length})`, h('div', { class: 'tw' }, h('table', { class: 't' },
       h('thead', null, h('tr', null, h('th', null, ux('user')), h('th', null, ux('account')), h('th', null, ux('access')), h('th', null, ux('signIn')), h('th', null, ux('lastIn')), h('th', null, ''))),
       body)), { flush: true }),
@@ -172,7 +188,7 @@ function editAccess(ctx: Ctx, u: PUser) {
   const builtName = (p: string, role: string) => { const r = all.find((x) => x.id === `${p}.${role}`); return r ? roleName(r) : role.charAt(0).toUpperCase() + role.slice(1); };
   const draw = () => {
     const isAdmin = Boolean(builtTick.admin?.admin?.checked);
-    access.replaceChildren(...PLATFORMS.filter((p) => p.key !== 'admin').map((p) => {
+    access.replaceChildren(...PLATFORMS.filter((p) => p.key !== 'admin' && isActive(p.key)).map((p) => {
       const built = Object.entries(builtTick[p.key] ?? {}).find(([, el]) => el.checked)?.[0];
       const ownHere = own.filter((r) => ownTick[r.id]?.checked && (r.rights?.[p.key]?.length ?? 0) > 0);
       const keys = new Set<string>([...(built ? all.find((x) => x.id === `${p.key}.${built}`)?.rights?.[p.key] ?? [] : []), ...ownHere.flatMap((r) => r.rights[p.key])]);
@@ -198,15 +214,15 @@ function editAccess(ctx: Ctx, u: PUser) {
   const tickLine = (el: HTMLInputElement, label: string, note?: string) => h('label', { class: 'fl chkline' }, el, h('span', null, label, note ? h('div', { class: 'xs mut' }, note) : null));
   const builtBox = h('details', { class: 'pdet', open: Object.keys(curBuilt).length ? true : undefined },
     h('summary', null, ux('platformRoles')), h('div', { class: 'mut xs' }, ux('platformRolesHelp')),
-    h('div', { class: 'rgroups' }, PLATFORMS.map((p) => h('div', { class: 'rgroup' }, h('div', { class: 'dsec' }, p.label[lang === 'th' ? 1 : 0]),
+    h('div', { class: 'rgroups' }, PLATFORMS.filter((p) => isActive(p.key)).map((p) => h('div', { class: 'rgroup' }, h('div', { class: 'dsec' }, p.label[lang === 'th' ? 1 : 0]),
       Object.entries(builtTick[p.key]).map(([r, el]) => tickLine(el, builtName(p.key, r), (p.roles.find(([k]) => k === r) ?? [])[lang === 'th' ? 2 : 1]))))));
   draw();
   const st = accountState(u);
   const dl = (k: string, v: Node | string) => [h('dt', null, k), h('dd', null, v)];
   const { close } = sheet(`${ux('editAccess')} · ${u.name}`, [
-    h('div', { class: 'dsec row' }, h('span', { class: 'grow' }, ux('details')), h('a', { class: 'btn sm', href: '../hr/#people' }, ux('editInHr'))),
+    ...(hrOn() ? [h('div', { class: 'dsec row' }, h('span', { class: 'grow' }, ux('details')), h('a', { class: 'btn sm', href: '../hr/#people' }, ux('editInHr')))] : []),
     h('dl', { class: 'dl' },
-      dl(t('email'), u.email), dl(t('empNo'), u.employee_no ?? '—'), dl(t('unit'), u.unit ?? '—'),
+      dl(t('email'), u.email), hrOn() ? dl(t('empNo'), u.employee_no ?? '—') : [], hrOn() ? dl(t('unit'), u.unit ?? '—') : [],
       dl(ux('account'), h('span', { class: `pill ${st.cls}` }, st.label)),
       u.account ? dl(ux('signIn'), stepText(u)) : [],
       u.account ? dl(ux('lastIn'), u.last_sign_in ? fmtDateTime(u.last_sign_in, lang) : ux('never')) : [],
@@ -273,21 +289,46 @@ async function inviteEmail(u: PUser) {
   toast(`${ux('inviteSent')} ${ux('noSmtp')}`);
 }
 
-// ---------- invite ----------
+// ---------- add a user (while the HR app is off) ----------
+function addUser(ctx: Ctx) {
+  const name = h('input', { required: true, maxlength: 120 }) as HTMLInputElement;
+  const nameTh = h('input', { maxlength: 120 }) as HTMLInputElement;
+  const email = h('input', { type: 'email', required: true, autocomplete: 'off' }) as HTMLInputElement;
+  const { close } = sheet(ux('addTitle'), [
+    h('div', { class: 'fg' }, field(ux('fName'), name, { full: true }), field(ux('fNameTh'), nameTh, { full: true }), field(ux('fEmail'), email, { full: true })),
+    h('div', { class: 'help' }, ux('addHelp')),
+  ], [h('button', { type: 'submit', class: 'btn p' }, t('save'))], async () => {
+    const { data, error } = await sb.rpc('admin_user_add', { p: { full_name: name.value, full_name_th: nameTh.value, email: email.value } });
+    if (error) { toast(errText(error), 'err'); return; }
+    toast(ux('added')); close();
+    openAfter = (data as { id: string }).id;
+    ctx.onChange();
+    await ctx.reload(); ctx.render();
+  });
+  name.focus();
+}
+
+// ---------- invite: the list of invitations ----------
 function inviteTab(ctx: Ctx, users: PUser[]): Node[] {
-  const can = users.filter((u) => !u.signed_up && u.status !== 'left');
-  if (!can.length) return [card(ux('tInvite'), h('div', null, h('p', { class: 'sm' }, ux('inviteNone')), h('a', { class: 'btn', href: '../hr/#people' }, ux('addInHr'))))];
-  const who = h('select', null, can.map((u) => opt(u.id, `${u.name} · ${u.email}`, false))) as HTMLSelectElement;
-  const pick = () => can.find((u) => u.id === who.value)!;
-  return [card(ux('tInvite'), h('div', null,
-    h('p', { class: 'sm' }, ux('inviteNote')),
-    h('div', { class: 'fg' }, field(ux('invitePick'), who, { full: true })),
+  // everyone without a finished sign-up, plus those who accepted an invitation
+  const rank = (u: PUser) => (u.signed_up ? 2 : u.account || u.invited_at ? 0 : 1);
+  const list = users.filter((u) => u.status !== 'left' && (!u.signed_up || u.invited_at)).sort((x, y) => rank(x) - rank(y) || x.name.localeCompare(y.name));
+  if (!list.length) return [card(ux('invList'), h('div', { class: 'empty' }, hrOn() ? ux('invNoneHr') : ux('invNone')))];
+  const state = (u: PUser) => u.signed_up ? h('span', { class: 'pill grn' }, ux('invAccepted'))
+    : u.account || u.invited_at ? h('span', { class: 'pill amb' }, ux('invPending')) : h('span', { class: 'pill' }, ux('invNot'));
+  return [
     h('div', { class: 'banner warn sm' }, ux('noSmtp')),
-    h('div', { class: 'row' },
-      h('button', { class: 'btn p', onclick: () => inviteLink(pick()) }, ux('copyLink')),
-      h('button', { class: 'btn', onclick: () => inviteEmail(pick()) }, ux('sendEmail')),
-      h('button', { class: 'btn', onclick: () => editAccess(ctx, pick()) }, ux('editAccess')),
-      h('a', { class: 'btn ghost', href: '../hr/#people' }, ux('addInHr')))))];
+    card(`${ux('invList')} (${list.length})`, h('div', { class: 'tw' }, h('table', { class: 't' },
+      h('thead', null, h('tr', null, h('th', null, ux('user')), h('th', null, ux('account')), h('th', null, ux('invSent')), h('th', null, ''))),
+      h('tbody', null, list.map((u) => h('tr', null,
+        h('td', null, h('div', { class: 'b' }, u.name), h('div', { class: 'xs mut' }, u.email)),
+        h('td', null, state(u)),
+        h('td', { class: 'sm' }, u.invited_at ? fmtDateTime(u.invited_at, lang) : '—'),
+        h('td', null, u.signed_up ? null : h('div', { class: 'row' },
+          h('button', { class: 'btn sm p', onclick: () => inviteLink(u) }, ux('copyLink')),
+          h('button', { class: 'btn sm', onclick: () => inviteEmail(u) }, u.invited_at ? ux('sendAgain') : ux('sendEmail')),
+          h('button', { class: 'btn sm ghost', onclick: () => editAccess(ctx, u) }, ux('editAccess'))))))))), { flush: true }),
+  ];
 }
 
 // ---------- access review ----------

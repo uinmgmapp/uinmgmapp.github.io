@@ -144,6 +144,11 @@ async function start() {
     catch (e) { me = await cache.get<Whoami>('whoami'); if (!me) throw e; }
   }
   if (!me.employee || !me.access.field) { notice(root, t('tileField'), t('notLinked'), h('button', { class: 'go', onclick: signOut }, t('signOut'))); return; }
+  if (me.field_on === false) {
+    notice(root, t('tileField'), lang === 'th' ? 'บริษัทของคุณยังไม่ได้เปิดใช้แอปภาคสนาม ผู้ดูแลระบบเปิดได้ที่ Admin > แอปภาคสนาม'
+      : 'The field app isn\'t turned on for your company yet. Your admin can turn it on in Admin > Field app.', h('button', { class: 'go', onclick: signOut }, t('signOut')));
+    return;
+  }
   relockMin = Number(((await cache.get<Record<string, unknown>>('settings')) ?? {})['field.relock_minutes'] ?? 5);
   await checkLock();
   window.addEventListener('pagehide', markAway);

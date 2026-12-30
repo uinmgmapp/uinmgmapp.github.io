@@ -32,6 +32,8 @@ export type Whoami = {
   reports: number;
   /** Apps with a valid licence (Admin > App licences). Missing on an old server: treat everything as licensed. */
   apps?: string[];
+  /** Admin > Field app > Enable Field App */
+  field_on?: boolean;
   /** Apps whose licence has passed its end date: shown greyed out, not openable. Turned-off apps are in neither list. */
   apps_expired?: string[];
   /** Rights per platform, for platforms that check rights (Admin > Users Management > Roles & rights). */

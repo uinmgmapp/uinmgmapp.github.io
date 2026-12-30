@@ -464,3 +464,13 @@ input.switch:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .tmsg.us{align-self:flex-end;background:var(--acc-soft)}
 .tmsg .tbody{white-space:pre-wrap;font-size:13.5px;margin-top:2px}
 li.clk{cursor:pointer}
+
+/* Bell beside Search: alerts and notifications on every page */
+.bellbtn{flex:none;position:relative;display:inline-flex;align-items:center;justify-content:center;width:36px;height:34px;margin-left:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--mut);cursor:pointer}
+.bellbtn:hover{border-color:var(--acc-line,var(--line));color:var(--ink)}
+.bellbtn svg.ic{width:17px;height:17px}
+.bellcnt{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-weight:600;line-height:18px;text-align:center}
+.bellhd{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line)}
+dialog.bellpop .list{margin:0}
+.list li.clk .chev{color:var(--faint);font-size:20px;line-height:1;margin-left:4px}
+.infobody{white-space:pre-wrap;font-size:13.5px;line-height:1.6;max-height:60vh;overflow:auto}

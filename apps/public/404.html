@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page not found · Workplace</title>
+<script>
+  // The Employee portal moved to /selfservice/ (Dec 2026). Old links and bookmarks forward there.
+  // While the move is under way, /selfservice/ links also fall back to /employee/ once (moved=1 stops a loop).
+  (function () {
+    var p = location.pathname, q = location.search || '';
+    if (q.indexOf('moved=1') >= 0) return;
+    var sep = q ? '&' : '?';
+    if (p === '/employee' || p.indexOf('/employee/') === 0) {
+      location.replace('/selfservice/' + p.replace(/^\/employee\/?/, '') + q + sep + 'moved=1' + location.hash);
+    } else if (p === '/selfservice' || p.indexOf('/selfservice/') === 0) {
+      location.replace('/employee/' + p.replace(/^\/selfservice\/?/, '') + q + sep + 'moved=1' + location.hash);
+    }
+  })();
+</script>
+<style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0;color:#16201d;background:#eef1f0}main{text-align:center}a{color:#0b6e63}</style>
+</head>
+<body><main><h1>Page not found</h1><p><a href="/">Open Workplace</a></p></main></body>
+</html>

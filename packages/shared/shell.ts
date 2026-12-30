@@ -1,3 +1,4 @@
+import { loadNotices, nx, type Notice } from './notices';
 import { h, mount } from './ui';
 import { t, toggleLang } from './i18n';
 import { signOut } from './auth';
@@ -153,10 +154,36 @@ export function shell(o: {
         h('button', { class: 'menu', 'aria-label': t('menu'), onclick: () => document.body.classList.toggle('nav-open') }, '☰'),
         h('div', { class: 'tt' }, o.crumb ? h('div', { class: 'crumb' }, o.crumb) : null, h('h1', null, o.title)),
         h('div', { class: 'acts' }, o.acts ?? []),
-        h('button', { class: 'findbtn', type: 'button', onclick: openFind, 'aria-label': t('search' as never) }, icon('search'), h('span', { class: 'lbl' }, t('search' as never)), h('kbd', null, isMac ? '⌘ K' : 'Ctrl K'))),
+        h('button', { class: 'findbtn', type: 'button', onclick: openFind, 'aria-label': t('search' as never) }, icon('search'), h('span', { class: 'lbl' }, t('search' as never)), h('kbd', null, isMac ? '⌘ K' : 'Ctrl K')),
+        bellBtn()),
       view));
   return view;
 }
+
+/** The bell beside Search: what waits for me across the apps the company has on. */
+let noticeCache: Promise<Notice[]> | null = null;
+function bellBtn() {
+  const badge = h('span', { class: 'bellcnt', hidden: true });
+  const btn = h('button', { class: 'bellbtn', type: 'button', title: nx('title'), 'aria-label': nx('title'), onclick: async () => {
+    const list = await (noticeCache ??= loadNotices().catch(() => []));
+    const dlg = h('dialog', { class: 'find bellpop' });
+    const close = () => { dlg.close(); dlg.remove(); };
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); });
+    mount(dlg, h('div', { class: 'findbox' },
+      h('div', { class: 'bellhd' }, h('b', null, nx('title')), h('button', { type: 'button', class: 'btn ghost sm', onclick: close, 'aria-label': t('close' as never) }, '✕')),
+      list.length ? h('ul', { class: 'list' }, list.map((x) => h('li', null, h('div', { class: 'grow' }, `${nx(x.key)} (${x.n})`),
+        h('a', { class: 'btn sm', href: x.href, onclick: close }, nx('open'))))) : h('div', { class: 'empty' }, nx('none'))));
+    document.body.appendChild(dlg);
+    dlg.showModal();
+  } }, icon('bell'), badge);
+  void (noticeCache ??= loadNotices().catch(() => [])).then((list) => {
+    const n = list.reduce((a, x) => a + x.n, 0);
+    if (n) { badge.textContent = n > 99 ? '99+' : String(n); badge.hidden = false; }
+  });
+  return btn;
+}
+/** Call after something changes what waits for the person, so the bell counts again on the next page. */
+export function refreshNotices() { noticeCache = null; }
 
 export function card(title: string | null, body: Node | Node[] | null, opts?: { acts?: Node[]; flush?: boolean }) {
   return h('section', { class: 'card' },

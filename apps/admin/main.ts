@@ -63,6 +63,24 @@ function render() {
 }
 
 function fieldAppView() {
+  // Enable Field App comes first; the other settings show once it is on.
+  const enabled = settings['field.enabled'] === true;
+  const th = lang === 'th';
+  const sw = h('input', { type: 'checkbox', role: 'switch', class: 'switch', checked: enabled || undefined, onchange: async (e: Event) => {
+    const el = e.currentTarget as HTMLInputElement;
+    try { settings = await rpc('admin_save_setting', { p_key: 'field.enabled', p_value: el.checked }) as Record<string, unknown>; toast(t('saved')); }
+    catch (er) { el.checked = !el.checked; toast(errText(er), 'err'); }
+    render();
+  } }) as HTMLInputElement;
+  const onCard = card(th ? 'แอปภาคสนาม' : 'Field app', h('label', { class: 'swrow' },
+    h('span', { class: 'grow' }, h('span', { class: 'b sm' }, th ? 'เปิดใช้แอปภาคสนาม' : 'Enable Field App'),
+      h('span', { class: 'xs mut' }, th ? 'เมื่อปิด พนักงานจะใช้แอปภาคสนามบนโทรศัพท์ไม่ได้ และ "โทรศัพท์ของฉัน" จะไม่แสดง'
+        : 'While it is off, nobody can use the field app on a phone, and My phone is hidden in Self.')), sw));
+  if (!enabled) return onCard;
+  return [onCard, fieldSettingsCard()];
+}
+
+function fieldSettingsCard() {
   const mins = h('input', { type: 'number', min: 0, max: 1440, step: 1, value: String(settings['field.relock_minutes'] ?? 5), required: true });
   const shows = h('select', null,
     h('option', { value: 'employee_no', selected: settings['field.lock_shows'] !== 'name' || undefined }, t('lockShowsNo')),

@@ -113,8 +113,8 @@ function workPage(me: Whoami, w: Work): Node[] {
     ba.length ? h('div', { class: 'mods' }, ba.map((x) => h('a', { class: x.expired ? 'mod off' : 'mod', href: '#work',
       onclick: (e: Event) => { e.preventDefault(); if (!x.expired) sheet(x.label, [h('div', { class: 'banner info' }, t('comingSoonText'))], []); } },
       h('div', { class: 't' }, h('span', { class: 'ic' }, x.abbr), x.label), h('div', { class: 'st' }, x.expired ? x.sub : `${x.sub} · ${t('comingSoon')}`)))) : null,
-    h('div', { class: 'secttl' }, t('myWork')),
-    ...workView(w, me),
+    // My work only once an app that feeds it is on (#cm-20261230-03)
+    ...(me.apps && me.apps.length ? [h('div', { class: 'secttl' }, t('myWork')), ...workView(w, me)] : []),
   ].filter(Boolean) as Node[];
 }
 

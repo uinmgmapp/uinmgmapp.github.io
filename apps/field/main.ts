@@ -15,6 +15,7 @@ import { outbox, cache, type OutboxItem } from './store';
 import { profileApp, itApp, visitorsApp, handoversCard, learnApp, openCourse, leaveLearning } from './self';
 import { loadMine, mineView, reqView, newReqSheet, teamPcCard, type Req } from './pr';
 import { licensed, expired } from '../../packages/shared/nav';
+import { supportCard } from '../portal/support';
 import { pointsView, loadPoints, coinBadge } from '../../packages/shared/points';
 import { alertBanners, teamList, boardView, startSheet, alertsCard, bt, type BcpMe, type BcpEvent, type Hooks } from '../../packages/shared/bcp';
 /** Licence each Self tile needs (Admin > App licences). */
@@ -484,7 +485,7 @@ async function homeView() {
   return h('div', null,
     offer,
     await homeBar(),
-    !licensed(me!, 'hr') ? null : card(null, [
+    !licensed(me!, 'hr') ? welcomeCard() : card(null, [
       h('div', { class: 'mut sm' }, fmtDate(today, lang)), clock,
       shift ? h('div', { class: 'shiftline' }, h('span', { class: 'pill acc' }, shift.code), ' ',
         `${lang === 'th' && shift.name_th ? shift.name_th : shift.name}${shiftOn(shift, wd) ? ` · ${shiftOn(shift, wd)!.start}–${shiftOn(shift, wd)!.end}` : ''}`,
@@ -494,6 +495,20 @@ async function homeView() {
       msg,
     ]),
     failedList());
+}
+
+/** Today while the HR app is off: a welcome with today's date and the time, and no clock in or out (that comes with HR). */
+function welcomeCard() {
+  const e = me!.employee!;
+  const name = lang === 'th' && e.full_name_th ? e.full_name_th : e.full_name;
+  const fmt = () => new Date().toLocaleTimeString(lang === 'th' ? 'th-TH' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+  const clock = h('div', { class: 'clock' }, fmt());
+  const tick = setInterval(() => { if (!clock.isConnected) { clearInterval(tick); return; } clock.textContent = fmt(); }, 15000);
+  return card(null, [
+    h('div', { class: 'welcome' }, lang === 'th' ? `ยินดีต้อนรับ ${name}` : `Welcome, ${name}`),
+    h('div', { class: 'mut sm' }, new Date().toLocaleDateString(lang === 'th' ? 'th-TH' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })),
+    clock,
+  ]);
 }
 
 function punchLine(r: { kind: 'in' | 'out'; time: string; item?: OutboxItem; punch?: Punch }) {
@@ -763,14 +778,15 @@ async function homeBar() {
   };
   const pts = licensed(me!, 'hr') ? await loadPoints() : null;
   return h('div', { class: 'homebar' },
-    h('button', { class: 'idbtn', onclick: () => showIdCard() }, icon('idcard'), h('span', null, t('fIdCard'))),
+    // 2026-12-30 user: the employee ID card comes with the HR app
+    licensed(me!, 'hr') ? h('button', { class: 'idbtn', onclick: () => showIdCard() }, icon('idcard'), h('span', null, t('fIdCard'))) : h('span'),
     coinBadge(pts, () => { view = 'self'; goSelf('points'); }),
     h('button', { class: 'bellbtn', 'aria-label': t('fNotices'), onclick: open }, icon('bell'),
       action ? h('span', { class: 'badge' }, action > 9 ? '9+' : action) : rows.length ? h('span', { class: 'dot' }) : null));
 }
 
 // ---------- self: my leave, assets, attendance, training ----------
-type SelfApp = 'leave' | 'assets' | 'time' | 'supplies' | 'training' | 'profile' | 'itaccess' | 'visitors' | 'learn' | 'purchase' | 'docs' | 'points';
+type SelfApp = 'leave' | 'assets' | 'time' | 'supplies' | 'training' | 'profile' | 'itaccess' | 'visitors' | 'learn' | 'purchase' | 'docs' | 'points' | 'phone';
 let prOpen: Req | null = null;
 /** a purchase request opened from Team to approve */
 let teamPr: Req | null = null;
@@ -817,6 +833,40 @@ async function docsApp(again: () => void): Promise<Node[]> {
       x.read_ack && x.acked ? h('span', { class: 'pill grn' }, '✓') : null)))) : h('div', { class: 'empty' }, t('fDocsNone')), { flush: true })];
 }
 
+/** Self > My phone: the activated phones, and a code for moving to a new phone. */
+async function phoneApp(again: () => void): Promise<Node[]> {
+  const th = lang === 'th';
+  if (!navigator.onLine) return [h('div', { class: 'banner info' }, t('offline'))];
+  const { data, error } = await sb.rpc('my_phones');
+  if (error) return [h('div', { class: 'banner bad' }, errText(error))];
+  const phones = (data ?? []) as { device_key: string; label: string | null; activated_at: string }[];
+  const here = localStorage.getItem('uinmgm-device');
+  const codeBox = h('div');
+  const getCode = h('button', { class: 'btn p', onclick: async () => {
+    const r = await sb.rpc('activation_code_new', { p_employee: null });
+    if (r.error) { toast(errText(r.error), 'err'); return; }
+    const c = r.data as { code: string };
+    mount(codeBox, h('div', { class: 'code6' }, c.code), h('div', { class: 'mut sm' },
+      th ? 'กรอกรหัสนี้ในแอปภาคสนามบนโทรศัพท์เครื่องใหม่ ใช้ได้ 15 นาทีและครั้งเดียว' : 'Type this in the field app on your new phone. It works for 15 minutes and only once.'));
+  } }, th ? 'ขอรหัสเปิดใช้' : 'Get activation code');
+  return [
+    card(th ? 'โทรศัพท์ที่เปิดใช้' : 'Activated phones', phones.length ? h('ul', { class: 'list' }, phones.map((p) => h('li', null,
+      h('div', { class: 'grow' }, h('div', null, p.label ?? '—', ' ', here && p.device_key === here ? h('span', { class: 'pill grn' }, t('thisDevice')) : null),
+        h('div', { class: 'xs mut' }, `${th ? 'เปิดใช้เมื่อ' : 'Activated'} ${fmtDateTime(p.activated_at, lang)}`)),
+      here && p.device_key === here ? null : h('button', { class: 'btn sm ghost', onclick: async () => {
+        if (!confirm(th ? 'โทรศัพท์เครื่องนั้นจะต้องใช้รหัสใหม่ก่อนใช้แอปภาคสนามอีกครั้ง ลบหรือไม่' : 'That phone will need a new code before the field app works on it again. Remove it?')) return;
+        const r = await sb.rpc('phone_remove', { p_device: p.device_key, p_employee: null });
+        if (r.error) { toast(errText(r.error), 'err'); return; }
+        toast(t('saved')); again();
+      } }, th ? 'ลบ' : 'Remove')))) : h('div', { class: 'empty' }, t('wNothing')), { flush: true }),
+    card(th ? 'ย้ายไปใช้โทรศัพท์เครื่องใหม่?' : 'Moving to a new phone?', [
+      h('div', { class: 'mut sm' }, th ? 'เปิดแอปภาคสนามบนโทรศัพท์เครื่องใหม่ แล้วขอรหัสที่นี่ เครื่องใหม่จะแทนที่เครื่องเดิม'
+        : 'Open the field app on the new phone, then get a code here. The new phone replaces this one.'),
+      h('div', { class: 'xs mut mono' }, location.origin + '/field/'),
+      h('div', { class: 'row' }, getCode), codeBox]),
+  ];
+}
+
 /** Self: one tile per function (icon over label, two per row); a tile opens that function, with a way back. */
 async function selfView() {
   const bal = (await cache.get<Bal[]>('balance')) ?? [];
@@ -847,6 +897,7 @@ async function selfView() {
       : selfApp === 'purchase' ? await purchaseApp(again)
       : selfApp === 'docs' ? await docsApp(again)
       : selfApp === 'points' ? await pointsView(again)
+      : selfApp === 'phone' ? await phoneApp(again)
       : selfApp === 'learn' ? await learnApp(me!, async () => { await refreshSelf(me!).catch(() => undefined); render(); })
       : trainingView(trn, (await cache.get<MyLic[]>('licences')) ?? [], (await cache.get<MySes[]>('sessions')) ?? [], (await cache.get<MyAck[]>('acks')) ?? []);
     return h('div', null, back, ...body);
@@ -857,7 +908,7 @@ async function selfView() {
   const leaveWait = pending.filter((p) => p.kind === 'leave').length;
   const myReqWait = ((await cache.get<SReq[]>('myreqs')) ?? []).filter((r) => r.status === 'pending').length;
   const pts = lic('points') ? await loadPoints() : null;
-  const tile = (k: SelfApp | null, ic: string, label: string, sub: string, badge = 0, href?: string) => k && !lic(k)
+  const tile = (k: SelfApp | null, ic: string, label: string, sub: string, badge = 0, href?: string) => k && k !== 'phone' && !lic(k)
     ? (expired(me!, TILE_LICENCE[k] ?? k) ? h('button', { class: 'stile off', disabled: true }, h('span', { class: 'sti' }, icon(ic)), h('span', { class: 'stl' }, label), h('span', { class: 'sts' }, t('licExpired'))) : null) :
     h(href ? 'a' : 'button', { class: 'stile', onclick: href ? undefined : open(k), href },
       h('span', { class: 'sti' }, icon(ic), badge ? h('span', { class: 'badge' }, badge > 9 ? '9+' : badge) : null),
@@ -880,8 +931,10 @@ async function selfView() {
     tile('itaccess', 'key', t('saIt'), ''),
     tile('visitors', 'idcard', t('saVisitors'), ''),
     tile('purchase', 'cart', t('saPurchase'), ''),
-    h('button', { class: 'stile', onclick: () => { sub = { kind: 'incident' }; window.scrollTo(0, 0); render(); } },
-      h('span', { class: 'sti' }, icon('alert')), h('span', { class: 'stl' }, t('saIncident')))));
+    tile('phone', 'phone', t('saPhone'), ''),
+    // 2026-12-30 user: Report an incident shows once an app is on, as in Workplace Self
+    (me!.apps ?? []).length ? h('button', { class: 'stile', onclick: () => { sub = { kind: 'incident' }; window.scrollTo(0, 0); render(); } },
+      h('span', { class: 'sti' }, icon('alert')), h('span', { class: 'stl' }, t('saIncident'))) : null));
 }
 
 /** Self > My assets > one asset: picture (tap to enlarge) and its details. Report a fault and Report an incident sit as icons at the top right. */
@@ -1086,35 +1139,76 @@ async function passkeysCard() {
   ], { flush: false });
 }
 
+// More, laid out like Workplace More (user 12-30): tabs Account, Display and App info, each a list of rows.
+let moreTab: 'account' | 'display' | 'info' = 'account';
 async function moreView() {
+  const th = lang === 'th';
+  const tabs = h('div', { class: 'ptabs ftabs' }, ([['account', th ? 'บัญชี' : 'Account'], ['display', th ? 'การแสดงผล' : 'Display'], ['info', th ? 'ข้อมูลแอป' : 'App info']] as const)
+    .map(([k, l]) => h('button', { type: 'button', class: moreTab === k ? 'on' : '', onclick: () => { moreTab = k; render(); } }, l)));
+  const row = (label: string, sub2: string | null, right: Node | string | null, open?: () => void) => h('li', { class: open ? 'clk' : '', onclick: open },
+    h('div', { class: 'grow' }, h('div', null, label), sub2 ? h('div', { class: 'xs mut' }, sub2) : null), right ?? '', open ? h('span', { class: 'chev' }, '›') : '');
+  const box = (...items: (Node | null)[]) => card(null, h('ul', { class: 'list' }, items.filter(Boolean) as Node[]), { flush: true });
+  const inSheet = (title: string, node: Node | null) => { if (node) sheet(title, [node], []); };
+
+  if (moreTab === 'display') {
+    const theme = localStorage.getItem('egrc-theme') ?? '';
+    const setTheme = (v: string) => {
+      if (v) { localStorage.setItem('egrc-theme', v); document.documentElement.dataset.theme = v; }
+      else { localStorage.removeItem('egrc-theme'); delete document.documentElement.dataset.theme; }
+      render();
+    };
+    return h('div', null, tabs, box(
+      row(th ? 'ภาษา' : 'Language', th ? 'ไทย' : 'English', h('button', { class: 'btn sm', onclick: () => { toggleLang(); render(); } }, t('language'))),
+      row(t('theme'), null, h('div', { class: 'row' }, ...[['', t('themeDevice')], ['light', t('themeLight')], ['dark', t('themeDark')]].map(([v, l]) =>
+        h('button', { class: `btn sm ${theme === v ? 'p' : ''}`, onclick: () => setTheme(v) }, l)))),
+      row(th ? 'ขนาดตัวอักษร' : 'Text size', null, h('div', { class: 'row' },
+        ...([['', th ? 'ปกติ' : 'Default'], ['l', th ? 'ใหญ่' : 'Large'], ['xl', th ? 'ใหญ่มาก' : 'Extra large']] as [TextSize, string][]).map(([v, l]) =>
+          h('button', { class: `btn sm ${textSize() === v ? 'p' : ''}`, onclick: () => { setTextSize(v); render(); } }, l))))),
+      h('div', { class: 'banner info sm' }, t('install')));
+  }
+
+  if (moreTab === 'info') {
+    if (!navigator.onLine) return h('div', null, tabs, h('div', { class: 'banner info' }, t('offline')));
+    const [{ data: info }, { data: tk }] = await Promise.all([sb.rpc('app_info'), sb.rpc('my_tickets')]);
+    const pages = ((info ?? []) as { key: string; title: string; body: string | null; title_th?: string | null; body_th?: string | null; version: string | null; published_at: string | null }[])
+      .map((p) => (th && p.body_th ? { ...p, title: p.title_th || p.title, body: p.body_th } : p));
+    const unread = ((tk ?? []) as { unread: boolean; mine: boolean }[]).filter((x) => x.unread && x.mine).length;
+    const show = (p: { title: string; body: string | null; version: string | null; published_at: string | null }) => sheet(p.title, [
+      h('div', { class: 'xs mut' }, [p.version ? `${th ? 'ฉบับ' : 'Version'} ${p.version}` : '', p.published_at ? fmtDate(p.published_at.slice(0, 10), lang) : ''].filter(Boolean).join(' · ')),
+      h('div', { class: 'infobody' }, p.body ?? '')], []);
+    const notYet = th ? 'ยังไม่เผยแพร่' : 'Not released yet';
+    const about = pages.find((p) => p.key === 'about');
+    // same order as Workplace: Terms, Privacy, Help and support, About
+    return h('div', null, tabs, box(
+      ...(['terms', 'privacy'] as const).map((k) => {
+        const p = pages.find((x) => x.key === k);
+        return row(p?.title ?? (k === 'terms' ? (th ? 'ข้อกำหนดการใช้บริการ' : 'Terms of service') : (th ? 'นโยบายความเป็นส่วนตัว' : 'Privacy policy')),
+          p?.version ? `${th ? 'ฉบับ' : 'Version'} ${p.version}` : notYet, null, p ? () => show(p) : undefined);
+      }),
+      row(th ? 'ความช่วยเหลือและการสนับสนุน' : 'Help and support', th ? 'แจ้งปัญหาหรือคำถามถึง uinmgm' : 'Send a problem or question to uinmgm',
+        unread ? h('span', { class: 'pill grn' }, th ? 'มีคำตอบใหม่' : 'New reply') : null, async () => {
+          const holder = h('div');
+          sheet(th ? 'ความช่วยเหลือและการสนับสนุน' : 'Help and support', [holder], []);
+          const fill = async () => { holder.replaceChildren(await supportCard(() => { void fill(); })); };
+          await fill();
+        }),
+      row(about?.title ?? (th ? 'เกี่ยวกับแอป' : 'About the app'), about?.version ? `${th ? 'ฉบับ' : 'Version'} ${about.version}` : notYet, null, about ? () => show(about) : undefined)));
+  }
+
   const stepDone = navigator.onLine ? await stepOk() : false;
   const bcp = await cache.get<BcpMe>('bcp');
-  const theme = localStorage.getItem('egrc-theme') ?? '';
-  const setTheme = (v: string) => {
-    if (v) { localStorage.setItem('egrc-theme', v); document.documentElement.dataset.theme = v; }
-    else { localStorage.removeItem('egrc-theme'); delete document.documentElement.dataset.theme; }
-    render();
-  };
-  return h('div', null,
-    navigator.onLine ? card(t('signInSec'), [
-      h('div', { class: 'row' }, stepDone ? h('span', { class: 'pill grn' }, t('mfaOn')) : h('span', { class: 'pill' }, t('fMfaOff'))),
-    ]) : null,
-    navigator.onLine ? await alertsCard(bcp ?? null, () => render()) : null,
+  const passkeys = await passkeysCard();
+  const devices = await devicesCard();
+  return h('div', null, tabs,
+    box(
+      navigator.onLine ? row(t('signInSec'), null, h('span', { class: `pill ${stepDone ? 'grn' : ''}` }, stepDone ? t('mfaOn') : t('fMfaOff'))) : null,
+      passkeys ? row(t('passkeys'), null, null, () => inSheet(t('passkeys'), passkeys)) : null,
+      devices ? row(t('devices'), null, null, () => inSheet(t('devices'), devices)) : null,
+      navigator.onLine ? row(bt('alertsSwitch'), null, null, async () => inSheet(bt('phoneAlerts'), await alertsCard(bcp ?? null, () => render()))) : null),
     navigator.onLine && bcp?.coord ? card(bt('board'), h('div', { class: 'row wrap' },
       h('button', { class: 'btn d', type: 'button', onclick: () => startSheet(bcpHooks(), false) }, bt('start')),
       h('button', { class: 'btn', type: 'button', onclick: () => startSheet(bcpHooks(), true) }, bt('startDrill')),
       ...(bcp.events.map((ev) => h('button', { class: 'btn sm', type: 'button', onclick: () => bcpHooks().openBoard!(ev) }, `${bt('openBoard')} ${ev.ref}`))))) : null,
-    await passkeysCard(),
-    await devicesCard(),
-    card(t('fSettings'), [
-      h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => { toggleLang(); render(); } }, t('language'))),
-      h('div', { class: 'row' }, h('span', { class: 'mut sm' }, t('theme') + ':'),
-        ...[['', t('themeDevice')], ['light', t('themeLight')], ['dark', t('themeDark')]].map(([v, l]) =>
-          h('button', { class: `btn sm ${theme === v ? 'p' : ''}`, onclick: () => setTheme(v) }, l))),
-      h('div', { class: 'row' }, h('span', { class: 'mut sm' }, (lang === 'th' ? 'ขนาดตัวอักษร' : 'Text size') + ':'),
-        ...([['', lang === 'th' ? 'ปกติ' : 'Default'], ['l', lang === 'th' ? 'ใหญ่' : 'Large'], ['xl', lang === 'th' ? 'ใหญ่มาก' : 'Extra large']] as [TextSize, string][]).map(([v, l]) =>
-          h('button', { class: `btn sm ${textSize() === v ? 'p' : ''}`, onclick: () => { setTextSize(v); render(); } }, l))),
-    ]),
     card(null, h('div', { class: 'row' },
       h('button', {
         class: 'btn d',
@@ -1126,8 +1220,7 @@ async function moreView() {
           await cache.clear();
           await signOut();
         },
-      }, t('signOut')))),
-    h('div', { class: 'banner info sm' }, t('install')));
+      }, t('signOut')))));
 }
 
 async function devicesCard() {

@@ -57,7 +57,7 @@ function render() {
     acts: [], onLang: render, tab,
     tabs: TABS.map((k) => ({ key: k, label: tabLabel(k), onclick: () => go(k), icon: k === 'marketplace' ? 'cart' : undefined })),
   });
-  mount(view, tab === 'users' ? usersView({ root, acc: access, reload: load, render, onChange: noteChange }, sub, (s) => go('users', s))
+  mount(view, tab === 'users' ? usersView({ root, acc: access, active: [...(me.apps ?? []), ...(settings['field.enabled'] === true ? ['field'] : [])], reload: load, render, onChange: noteChange }, sub, (s) => go('users', s))
     : tab === 'org' ? orgView(sub === 'billing' ? 'billing' : 'profile', (s) => go('org', s), root) : tab === 'devices' ? devicesView() : tab === 'billing' ? billingView(root, () => render())
     : tab === 'licences' ? licencesView(() => go('marketplace')) : tab === 'marketplace' ? marketView(root, async () => { me = await whoami(); render(); }) : tab === 'data' ? clearView() : fieldAppView());
 }

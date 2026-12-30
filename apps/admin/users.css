@@ -37,3 +37,13 @@
 .mkhd{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .mkprices{display:flex;flex-direction:column;gap:2px;margin-top:2px}
 .mktile .row{margin-top:auto;padding-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+/* Roles & rights editor, like eGRC: rights in each app, one row per group */
+.rr-area{display:flex;align-items:center;gap:10px;padding:9px 16px;background:var(--bg2,var(--bg));border-top:1px solid var(--line);font-size:13px}
+.rr-area:first-child{border-top:0}
+.rr-row{display:grid;grid-template-columns:200px 1fr 150px;gap:6px 16px;align-items:start;padding:10px 16px;border-top:1px solid var(--line)}
+.rr-ticks{display:flex;flex-wrap:wrap;gap:6px 18px}
+.rr-tick{display:inline-flex;gap:7px;align-items:flex-start;font-size:13px;cursor:pointer;max-width:100%}
+.rr-tick input{margin-top:2px;flex:none}
+.rr-set{display:flex;justify-content:flex-end}
+.setsel{font:inherit;font-size:12.5px;padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--ink);max-width:100%}
+@media (max-width:860px){.rr-row{grid-template-columns:1fr}.rr-set{justify-content:flex-start}}

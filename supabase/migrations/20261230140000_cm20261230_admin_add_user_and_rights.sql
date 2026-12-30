@@ -1,0 +1,7 @@
+-- Applied live on 2026-12-30 as cm20261230_admin_add_user_and_rights (record only).
+-- 1. New rights: hr people.delete (Delete people who have no history; given to roles that had hr people.manage),
+--    documents doc.delete (Delete documents from the register; was Admin only, Admin keeps it).
+--    hr_employee_delete / hr_employee_delete_check now check hr people.delete; dc_delete checks documents doc.delete.
+-- 2. public.admin_user_add(p jsonb): Admin adds a user (name, Thai name, email) while the HR app is off.
+--    Refused when HR is licensed ("add new people in HR"), checks name, email and duplicates,
+--    gives Workplace (portal member), writes the activity log.

@@ -8,6 +8,7 @@ import { confirmItsYou } from '../../packages/shared/auth';
 import './users.css';
 import { rolesTab as roleBuilder, loadRoles, roleName, type RoleData } from './roles';
 import { billingSettingsView } from './billing';
+import { phoneCodeSheet, phoneLogSheet } from '../../packages/shared/phonecode';
 
 export type PUser = { id: string; name: string; email: string; employee_no: string | null; status: string; left_on: string | null; unit: string | null;
   account: boolean; signed_up: boolean; invited_at: string | null; last_sign_in: string | null; code: boolean; passkeys: number;
@@ -132,7 +133,12 @@ function usersTab(ctx: Ctx, users: PUser[]): Node[] {
         h('td', { class: 'wrapcell' }, h('div', { class: 'row' }, ownRolesOf(u.id).map((r) => h('span', { class: 'pill grn' }, roleName(r))), accPills(ctx.acc, u.id))),
         h('td', { class: 'sm' }, u.account ? stepText(u) : ''),
         h('td', { class: 'sm' }, u.last_sign_in ? fmtDateTime(u.last_sign_in, lang) : h('span', { class: 'faint' }, ux('never'))),
-        h('td', null, h('button', { class: 'btn sm', onclick: (e: Event) => { e.stopPropagation(); editAccess(ctx, u); } }, ux('editAccess'))));
+        h('td', null, h('div', { class: 'row' },
+          h('button', { class: 'btn sm', onclick: (e: Event) => { e.stopPropagation(); editAccess(ctx, u); } }, ux('editAccess')),
+          // First field app phone when the HR app is off (with HR on, HR gives it); the server checks and logs
+          u.account && u.status !== 'left' ? h('button', { class: 'btn sm', title: lang === 'th' ? 'ออกรหัสเปิดใช้แอปภาคสนาม' : 'Field app activation code',
+            onclick: (e: Event) => { e.stopPropagation(); void phoneCodeSheet(ctx.root, u.name, u.id, ctx.render); } }, lang === 'th' ? 'รหัสโทรศัพท์' : 'Phone code') : null,
+          u.account ? h('button', { class: 'btn sm ghost', onclick: (e: Event) => { e.stopPropagation(); void phoneLogSheet(u.name, u.id); } }, lang === 'th' ? 'ประวัติ' : 'History') : null)));
     }));
   };
   q.addEventListener('input', draw); draw();

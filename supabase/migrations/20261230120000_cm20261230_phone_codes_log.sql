@@ -1,0 +1,6 @@
+-- Applied live 2026-12-30 (migrations cm20261230_phone_codes_log, _admin_fallback, _phone_refusal_logged).
+-- app.phone_code_log: every field app activation code (who gave it, as self/hr/admin/supervisor, when, which phone used it, activated/refused).
+-- activation_code_new: self; HR (phone.manage) when the HR app is on; Admin when it is off; the person's supervisor only after a first phone was activated.
+-- device_activate: refuses a phone that is another person's field app phone or signed in as someone else, and a phone the
+--   issuing supervisor has used; the refusal is logged and returned as {ok:false, refused:true, message}.
+-- phone_code_log(p_employee): HR, Admin, the supervisor or the person. team_phones(): a supervisor's direct reports.

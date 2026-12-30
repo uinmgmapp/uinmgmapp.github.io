@@ -10,7 +10,7 @@ import { rolesTab as roleBuilder, loadRoles, roleName, type RoleData } from './r
 import { billingSettingsView } from './billing';
 import { phoneCodeSheet, phoneLogSheet } from '../../packages/shared/phonecode';
 
-export type PUser = { id: string; name: string; email: string; employee_no: string | null; status: string; left_on: string | null; unit: string | null;
+export type PUser = { id: string; name: string; email: string | null; employee_no: string | null; status: string; left_on: string | null; unit: string | null;
   account: boolean; signed_up: boolean; invited_at: string | null; last_sign_in: string | null; code: boolean; passkeys: number;
   computer_seen: string | null; phone_seen: string | null };
 export type Acc = { employee_id: string; platform: string; role: string };
@@ -139,7 +139,7 @@ function usersTab(ctx: Ctx, users: PUser[]): Node[] {
   const shown = users.filter((u) => u.account || u.invited_at || ctx.acc.some((a) => a.employee_id === u.id) || u.status !== 'left');
   const draw = () => {
     const s = q.value.trim().toLowerCase();
-    body.replaceChildren(...shown.filter((u) => !s || [u.name, u.email, u.employee_no ?? ''].some((x) => x.toLowerCase().includes(s))).map((u) => {
+    body.replaceChildren(...shown.filter((u) => !s || [u.name, u.email ?? '', u.employee_no ?? ''].some((x) => x.toLowerCase().includes(s))).map((u) => {
       const st = accountState(u);
       return h('tr', { class: 'r', onclick: () => editAccess(ctx, u) },
         h('td', null, h('div', { class: 'b' }, u.name), h('div', { class: 'xs mut' }, [u.email, hrOn() ? u.employee_no : null].filter(Boolean).join(' · '))),
@@ -222,7 +222,7 @@ function editAccess(ctx: Ctx, u: PUser) {
   const { close } = sheet(`${ux('editAccess')} · ${u.name}`, [
     ...(hrOn() ? [h('div', { class: 'dsec row' }, h('span', { class: 'grow' }, ux('details')), h('a', { class: 'btn sm', href: '../hr/#people' }, ux('editInHr')))] : []),
     h('dl', { class: 'dl' },
-      dl(t('email'), u.email), hrOn() ? dl(t('empNo'), u.employee_no ?? '—') : [], hrOn() ? dl(t('unit'), u.unit ?? '—') : [],
+      dl(t('email'), u.email ?? '—'), hrOn() ? dl(t('empNo'), u.employee_no ?? '—') : [], hrOn() ? dl(t('unit'), u.unit ?? '—') : [],
       dl(ux('account'), h('span', { class: `pill ${st.cls}` }, st.label)),
       u.account ? dl(ux('signIn'), stepText(u)) : [],
       u.account ? dl(ux('lastIn'), u.last_sign_in ? fmtDateTime(u.last_sign_in, lang) : ux('never')) : [],
@@ -237,7 +237,7 @@ function editAccess(ctx: Ctx, u: PUser) {
     h('div', { class: 'tw' }, h('table', { class: 't atab' },
       h('thead', null, h('tr', null, h('th', null, ux('platformCol')), h('th', null, ux('from')), h('th', null, ux('rightsCol')))), access)),
   ], [
-    !u.signed_up && u.status !== 'left' ? h('button', { type: 'button', class: 'btn', onclick: () => inviteLink(u) }, ux('copyLink')) : null,
+    u.email && !u.signed_up && u.status !== 'left' ? h('button', { type: 'button', class: 'btn', onclick: () => inviteLink(u) }, ux('copyLink')) : null,
     h('button', { type: 'submit', class: 'btn p' }, t('save')),
   ] as Node[], async () => {
     let changed = 0;
@@ -312,7 +312,7 @@ function addUser(ctx: Ctx) {
 function inviteTab(ctx: Ctx, users: PUser[]): Node[] {
   // everyone without a finished sign-up, plus those who accepted an invitation
   const rank = (u: PUser) => (u.signed_up ? 2 : u.account || u.invited_at ? 0 : 1);
-  const list = users.filter((u) => u.status !== 'left' && (!u.signed_up || u.invited_at)).sort((x, y) => rank(x) - rank(y) || x.name.localeCompare(y.name));
+  const list = users.filter((u) => u.email && u.status !== 'left' && (!u.signed_up || u.invited_at)).sort((x, y) => rank(x) - rank(y) || x.name.localeCompare(y.name));
   if (!list.length) return [card(ux('invList'), h('div', { class: 'empty' }, hrOn() ? ux('invNoneHr') : ux('invNone')))];
   const state = (u: PUser) => u.signed_up ? h('span', { class: 'pill grn' }, ux('invAccepted'))
     : u.account || u.invited_at ? h('span', { class: 'pill amb' }, ux('invPending')) : h('span', { class: 'pill' }, ux('invNot'));
@@ -321,7 +321,7 @@ function inviteTab(ctx: Ctx, users: PUser[]): Node[] {
     card(`${ux('invList')} (${list.length})`, h('div', { class: 'tw' }, h('table', { class: 't' },
       h('thead', null, h('tr', null, h('th', null, ux('user')), h('th', null, ux('account')), h('th', null, ux('invSent')), h('th', null, ''))),
       h('tbody', null, list.map((u) => h('tr', null,
-        h('td', null, h('div', { class: 'b' }, u.name), h('div', { class: 'xs mut' }, u.email)),
+        h('td', null, h('div', { class: 'b' }, u.name), h('div', { class: 'xs mut' }, u.email ?? '')),
         h('td', null, state(u)),
         h('td', { class: 'sm' }, u.invited_at ? fmtDateTime(u.invited_at, lang) : '—'),
         h('td', null, u.signed_up ? null : h('div', { class: 'row' },
@@ -356,7 +356,7 @@ function reviewTab(ctx: Ctx, users: PUser[], hist: Review[]): Node[] {
     card(`${ux('access')} (${withAcc.length})${toCheck ? ` · ${ux('toCheck')} ${toCheck}` : ''}`, h('div', { class: 'tw' }, h('table', { class: 't' },
       h('thead', null, h('tr', null, h('th', null, ux('user')), h('th', null, ux('access')), h('th', null, ux('lastIn')), h('th', null, ''), h('th', null, ''))),
       h('tbody', null, withAcc.map((u) => h('tr', null,
-        h('td', null, h('div', { class: 'b' }, u.name), h('div', { class: 'xs mut' }, u.email)),
+        h('td', null, h('div', { class: 'b' }, u.name), h('div', { class: 'xs mut' }, u.email ?? '')),
         h('td', { class: 'wrapcell' }, h('div', { class: 'row' }, accPills(ctx.acc, u.id))),
         h('td', { class: 'sm' }, u.last_sign_in ? fmtDate(u.last_sign_in, lang) : ux('never')),
         h('td', null, h('div', { class: 'row' }, flags(u).map(([l, c]) => h('span', { class: `pill ${c}` }, l)))),

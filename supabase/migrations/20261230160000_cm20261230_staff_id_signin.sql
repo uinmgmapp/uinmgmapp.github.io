@@ -1,0 +1,11 @@
+-- Applied live on 2026-12-30 (record only): cm20261230_link_login_on_first_sign_in, cm20261230_staff_id_signin,
+-- cm20261230_hr_email_optional_with_id.
+-- 1. app.link_login(): links a login to the staff record with the same (confirmed) email. setup_state() now calls it
+--    before checking, so an invited person is no longer stopped with "not linked" on their first sign-in. whoami uses it too.
+-- 2. Sign-in by employee ID while the HR app is on (Edge Function staff-auth, JWT check off):
+--    staff_signin_info / staff_signin_lookup / staff_signin_result (service role only), app.signin_attempts:
+--    one "Wrong ID or password" answer, 5 wrong tries lock the ID for 15 minutes (logged).
+-- 3. Staff without email: people.employees.email may be empty when an employee ID is given (hr_save_employee).
+--    HR ("Send sign-in invitations" + two-step sign-in) makes a one-time setup QR (staff_setup_check / staff_setup_issue,
+--    app.setup_tokens, 30 minutes, hash only, logged); the person's hidden login is staff-<id>@no-email.invalid.
+--    staff_setup_peek / staff_setup_use (service role only) set their password once. A new QR also resets a forgotten password.

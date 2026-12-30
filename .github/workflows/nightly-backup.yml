@@ -21,6 +21,7 @@ name: Nightly backup
 on:
   schedule:
     - cron: '30 19 * * *'   # 02:30 Bangkok time every day (eGRC runs at 02:00)
+    - cron: '*/10 * * * *'  # every 10 minutes: only goes on when App Backend asked to delete a company Immediately
   workflow_dispatch:
 
 permissions:
@@ -36,8 +37,29 @@ env:
   RETENTION_DAYS: 30
 
 jobs:
+  check:
+    name: Is a backup needed now
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.c.outputs.run }}
+    steps:
+      - id: c
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          EVENT: ${{ github.event_name }}
+          CRON: ${{ github.event.schedule }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != "schedule" ] || [ "$CRON" = "30 19 * * *" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          pending=$(psql "$DB_URL" -tAc "select app.org_delete_now_pending();")
+          echo "Immediate deletion waiting for its backup: $pending"
+          if [ "$pending" = "t" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
+
   backup:
     name: Encrypted backup
+    needs: check
+    if: needs.check.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -124,3 +146,10 @@ jobs:
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -c "select app.backup_recorded();"
+
+      # If a company deletion is due (its date has passed and this backup is newer), start it now.
+      # The database checks both again; with nothing due this does nothing.
+      - name: Start a deletion that is due
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -c "select app.org_delete_run();"

@@ -49,7 +49,7 @@ async function rpc(fn: string, args: Record<string, unknown>) {
 
 const tabLabel = (k: Tab) => k === 'users' ? ux('users') : k === 'org' ? ux('org') : k === 'billing' ? billingTitle() : k === 'licences' ? licencesTitle() : k === 'marketplace' ? marketTitle()
   : k === 'fieldapp' ? t('tileField') : k === 'devices' ? t('devices') : t('clearData');
-const go = (k: Tab, s?: string) => { tab = k; if (s) sub = s; history.replaceState(null, '', '#' + k + ((k === 'users' && sub !== 'users') || (k === 'org' && sub === 'billing') ? '/' + sub : '')); render(); };
+const go = (k: Tab, s?: string) => { tab = k; if (s) sub = s; history.replaceState(null, '', '#' + k + ((k === 'users' && sub !== 'users') || (k === 'org' && ['billing', 'units', 'sites'].includes(sub)) ? '/' + sub : '')); render(); };
 
 function render() {
   const view = shell({
@@ -58,7 +58,7 @@ function render() {
     tabs: TABS.map((k) => ({ key: k, label: tabLabel(k), onclick: () => go(k), icon: k === 'marketplace' ? 'cart' : undefined })),
   });
   mount(view, tab === 'users' ? usersView({ root, acc: access, active: [...(me.apps ?? []), ...(settings['field.enabled'] === true ? ['field'] : [])], reload: load, render, onChange: noteChange }, sub, (s) => go('users', s))
-    : tab === 'org' ? orgView(sub === 'billing' ? 'billing' : 'profile', (s) => go('org', s), root) : tab === 'devices' ? devicesView() : tab === 'billing' ? billingView(root, () => render())
+    : tab === 'org' ? orgView((['billing', 'units', 'sites'].includes(sub) ? sub : 'profile') as 'profile', (s) => go('org', s), root) : tab === 'devices' ? devicesView() : tab === 'billing' ? billingView(root, () => render())
     : tab === 'licences' ? licencesView(() => go('marketplace'), root, () => render(), (a) => void buyApp(root, a, () => render())) : tab === 'marketplace' ? marketView(root, async () => { me = await whoami(); render(); }) : tab === 'data' ? clearView() : fieldAppView());
 }
 

@@ -16,7 +16,7 @@ const ORDER: TaskKey[] = ['inspect', 'patrol', 'itpm', 'count'];
 const NAME: Record<TaskKey, Key> = { inspect: 'tInspect', patrol: 'tPatrol', itpm: 'tItpm', count: 'tCount' };
 const TEAM = { inspect: 'facility', itpm: 'it' } as const;
 /** Which licence a task needs. */
-const LICENCE: Record<TaskKey, string[]> = { inspect: ['facility'], patrol: ['facility'], itpm: ['it'], count: ['facility', 'it'] };
+const LICENCE: Record<TaskKey, string[]> = { inspect: ['facility'], patrol: ['facility'], itpm: ['it'], count: ['assets'] };
 
 type Rights = { do: boolean; assign: boolean; view: boolean };
 export const rightsFor = (me: Whoami, k: TaskKey): Rights =>
@@ -24,7 +24,8 @@ export const rightsFor = (me: Whoami, k: TaskKey): Rights =>
 
 /** The tasks this person has any right to, in a fixed order. */
 export function myTasks(me: Whoami, licensed: (k: string) => boolean): TaskKey[] {
-  return ORDER.filter((k) => LICENCE[k].some(licensed) && Object.values(rightsFor(me, k)).some(Boolean));
+  // asset counts are a Standard feature: the Free plan of Assets leaves them out
+  return ORDER.filter((k) => LICENCE[k].some(licensed) && !(k === 'count' && me.plan_off?.includes('assets.counts')) && Object.values(rightsFor(me, k)).some(Boolean));
 }
 
 /** What the Work page shows: Equipment inspection (Facility) and IT asset PM (IT) share one icon, "Inspection & PM",

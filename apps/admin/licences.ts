@@ -2,7 +2,9 @@
 // licence; without one it is hidden from staff (portal, field app, Employee portal) and its site says it is not licensed.
 // Workplace core (portal, Admin, field app, Employee portal, Report an incident, My phone, Profile) is always on.
 import { sb, errText } from '../../packages/shared/supabase';
-import { h, fmtDate } from '../../packages/shared/ui';
+import { h, fmtDate, toast } from '../../packages/shared/ui';
+import { ensureMfa } from '../../packages/shared/auth';
+import { sheet } from '../../packages/shared/shell';
 import { lang } from '../../packages/shared/i18n';
 import { card } from '../../packages/shared/shell';
 
@@ -19,7 +21,10 @@ const T = {
     activate: 'Turn on', renew: 'Change or renew', off: 'Turn off', offWhy: 'Why it is turned off', offQ: 'Turn off {a}? Staff stop seeing it and its Self Apps straight away.',
     saved: 'Saved.', used: 'used', unlimited: 'unlimited', noEnd: 'no end date', changed: 'Last change',
     st_active: 'Active', st_ending: 'Ends within 30 days', st_expired: 'Expired', st_future: 'Starts later', st_off: 'Off',
-    p_trial: 'Trial', p_standard: 'Standard', p_enterprise: 'Enterprise', none: '—',
+    p_free: 'Free', p_trial: 'Trial', p_standard: 'Standard', p_enterprise: 'Enterprise', none: '—',
+    manage: 'Manage plan', current: 'Current plan', toFree: 'Switch to Free', toFreeQ: 'Switch {a} to the Free plan? It takes up to {n} people and leaves out: {f}. Your data stays.', toFreeDone: 'Switched to Free.',
+    askBuy: 'Ask to buy Standard or Enterprise', pending: 'A buy request is waiting', fFree: 'Up to {n} people.', fWithout: 'Without', fAll: 'Every feature, no limit on people.',
+    fTrial: 'Standard features for 30 days, once per app.', fEnt: 'The same features as Standard for now, with a higher price.', fNothingOff: 'Every feature.',
     egrcNote: 'eGRC is its own site: the licence hides its tile on the portal. Core keeps sending eGRC its events either way.',
   },
   th: {
@@ -31,7 +36,10 @@ const T = {
     activate: 'เปิด', renew: 'แก้ไขหรือต่ออายุ', off: 'ปิด', offWhy: 'เหตุผลที่ปิด', offQ: 'ปิด {a}? พนักงานจะไม่เห็นแอปนี้และ Self App ของแอปทันที',
     saved: 'บันทึกแล้ว', used: 'ใช้แล้ว', unlimited: 'ไม่จำกัด', noEnd: 'ไม่มีวันสิ้นสุด', changed: 'แก้ไขล่าสุด',
     st_active: 'ใช้งาน', st_ending: 'สิ้นสุดภายใน 30 วัน', st_expired: 'หมดอายุ', st_future: 'เริ่มภายหลัง', st_off: 'ปิด',
-    p_trial: 'ทดลองใช้', p_standard: 'มาตรฐาน', p_enterprise: 'องค์กร', none: '—',
+    p_free: 'ฟรี', p_trial: 'ทดลองใช้', p_standard: 'มาตรฐาน', p_enterprise: 'องค์กร', none: '—',
+    manage: 'จัดการแพ็กเกจ', current: 'แพ็กเกจปัจจุบัน', toFree: 'เปลี่ยนเป็นฟรี', toFreeQ: 'เปลี่ยน {a} เป็นแพ็กเกจฟรี? ใช้ได้ไม่เกิน {n} คน และไม่มี: {f} ข้อมูลยังอยู่ครบ', toFreeDone: 'เปลี่ยนเป็นฟรีแล้ว',
+    askBuy: 'ขอซื้อแพ็กเกจมาตรฐานหรือองค์กร', pending: 'มีคำขอซื้อรออยู่', fFree: 'ใช้ได้ไม่เกิน {n} คน', fWithout: 'ไม่มี', fAll: 'ทุกฟีเจอร์ ไม่จำกัดจำนวนคน',
+    fTrial: 'ฟีเจอร์ของแพ็กเกจมาตรฐาน 30 วัน ได้ครั้งเดียวต่อแอป', fEnt: 'ตอนนี้ฟีเจอร์เท่ากับมาตรฐาน ราคาสูงกว่า', fNothingOff: 'ทุกฟีเจอร์',
     egrcNote: 'eGRC เป็นเว็บแยก ไลเซนส์จะซ่อนไทล์ในพอร์ทัล และระบบหลักยังส่งข้อมูลให้ eGRC ตามปกติ',
   },
 } as const;
@@ -60,14 +68,19 @@ export const appName = (a: string) => (lang === 'th' ? APPS[a]?.th : APPS[a]?.en
 const d = (iso: string | null) => (iso ? fmtDate(iso, lang) : '');
 
 /** The tab's body; it loads itself and redraws through again(). */
-export function licencesView(toMarket?: () => void): Node[] {
+export type PlanInfo = { free_seats: number; features: { app: string; feature: string; label: string; label_th: string | null }[] };
+export const featuresOff = (pi: PlanInfo, app: string) => pi.features.filter((f) => f.app === app).map((f) => (lang === 'th' && f.label_th) || f.label);
+
+export function licencesView(toMarket?: () => void, root?: HTMLElement, again?: () => void, buy?: (app: string) => void): Node[] {
   const box = h('div', null, h('div', { class: 'empty' }, h('span', { class: 'spin sm', role: 'status', 'aria-label': '…' })));
-  void sb.rpc('admin_licences').then(({ data, error }) => {
+  void Promise.all([sb.rpc('admin_licences'), sb.rpc('plan_features'), sb.rpc('mk_info')]).then(([{ data, error }, pf, mk]) => {
+    const pi = (pf.data ?? { free_seats: 3, features: [] }) as PlanInfo;
+    const waiting = new Set(((mk.data as { requests?: { app: string; status: string }[] } | null)?.requests ?? []).filter((r) => r.status === 'pending').map((r) => r.app));
     if (error) { box.replaceChildren(h('div', { class: 'banner bad' }, errText(error))); return; }
     const ls = data as Lic[];
     if (!ls.length) { box.replaceChildren(card(null, h('div', { class: 'empty' }, lx('empty')))); return; }
     box.replaceChildren(card(null, h('div', { class: 'tw' }, h('table', { class: 't' },
-      h('thead', null, h('tr', null, h('th', null, lx('app')), h('th', null, lx('covers')), h('th', null, lx('plan')), h('th', null, lx('seats')), h('th', null, lx('period')), h('th', null, ''))),
+      h('thead', null, h('tr', null, h('th', null, lx('app')), h('th', null, lx('covers')), h('th', null, lx('plan')), h('th', null, lx('seats')), h('th', null, lx('period')), h('th', null, ''), h('th', null, ''))),
       h('tbody', null, ls.map((l) => {
         const on = ['active', 'ending'].includes(l.state);
         return h('tr', null,
@@ -76,7 +89,8 @@ export function licencesView(toMarket?: () => void): Node[] {
           h('td', null, lk('p_' + l.plan)),
           h('td', null, `${l.seats_used} ${lx('used')} / ${l.seats ?? lx('unlimited')}`, l.seats && l.seats_used > l.seats ? h('span', { class: 'pill amb' }, '⚠') : null),
           h('td', { class: 'sm' }, `${d(l.starts_on)} – ${l.ends_on ? d(l.ends_on) : lx('noEnd')}`, l.note ? h('div', { class: 'xs mut' }, l.note) : null),
-          h('td', null, h('span', { class: `pill ${on ? (l.state === 'ending' ? 'amb' : 'grn') : 'red'}` }, lk('st_' + l.state))));
+          h('td', null, h('span', { class: `pill ${on ? (l.state === 'ending' ? 'amb' : 'grn') : 'red'}` }, lk('st_' + l.state))),
+          h('td', null, root && again ? h('button', { class: 'btn sm', type: 'button', onclick: () => managePlan(root, l, pi, waiting.has(l.app), again, buy) }, lx('manage')) : null));
       })))), { flush: true }));
   });
   return [
@@ -88,3 +102,25 @@ export function licencesView(toMarket?: () => void): Node[] {
 }
 
 export const licencesTitle = () => (lang === 'th' ? 'ไลเซนส์แอป' : 'App licences');
+
+/** Manage plan (user 12-31): what each plan includes, switch back to Free, or ask to buy a paid plan. */
+function managePlan(root: HTMLElement, l: Lic, pi: PlanInfo, waiting: boolean, again: () => void, buy?: (app: string) => void) {
+  const off = featuresOff(pi, l.app);
+  const n = String(pi.free_seats);
+  const line = (plan: string, text: string) => h('li', null, h('div', { class: 'grow' }, h('div', { class: 'b' }, lk('p_' + plan), l.plan === plan ? h('span', { class: 'pill grn' }, ' ', lx('current')) : null),
+    h('div', { class: 'xs mut' }, text)));
+  const freeText = `${lx('fFree').replace('{n}', n)} ${off.length ? `${lx('fWithout')}: ${off.join(', ')}.` : lx('fNothingOff')}`;
+  const { close } = sheet(`${lx('manage')} · ${appName(l.app)}`, [
+    h('ul', { class: 'list' }, line('free', freeText), line('trial', lx('fTrial')), line('standard', lx('fAll')), line('enterprise', lx('fEnt'))),
+    waiting ? h('div', { class: 'banner info sm' }, lx('pending')) : null,
+  ].filter(Boolean) as Node[], [
+    l.plan !== 'free' ? h('button', { type: 'button', class: 'btn', onclick: async () => {
+      if (!confirm(lx('toFreeQ').replace('{a}', appName(l.app)).replace('{n}', n).replace('{f}', off.join(', ') || '—'))) return;
+      if (!(await ensureMfa(root, again))) return;
+      const { error } = await sb.rpc('mk_free', { p_app: l.app });
+      if (error) { toast(errText(error), 'err'); return; }
+      close(); toast(lx('toFreeDone')); again();
+    } }, lx('toFree')) : null,
+    buy && !waiting && ['free', 'trial'].includes(l.plan) ? h('button', { type: 'button', class: 'btn p', onclick: () => { close(); buy(l.app); } }, lx('askBuy')) : null,
+  ].filter(Boolean) as Node[]);
+}

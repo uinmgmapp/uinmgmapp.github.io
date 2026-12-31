@@ -7,7 +7,7 @@ import { t, lang } from '../../packages/shared/i18n';
 import { shell, card, field } from '../../packages/shared/shell';
 import { navGroups } from '../../packages/shared/nav';
 import { licencesView, licencesTitle } from './licences';
-import { marketView, marketTitle } from './marketplace';
+import { marketView, marketTitle, buyApp } from './marketplace';
 import { billingView, billingTitle } from './billing';
 import { usersView, orgView, ux, noteChange, type Acc } from './users';
 
@@ -59,7 +59,7 @@ function render() {
   });
   mount(view, tab === 'users' ? usersView({ root, acc: access, active: [...(me.apps ?? []), ...(settings['field.enabled'] === true ? ['field'] : [])], reload: load, render, onChange: noteChange }, sub, (s) => go('users', s))
     : tab === 'org' ? orgView(sub === 'billing' ? 'billing' : 'profile', (s) => go('org', s), root) : tab === 'devices' ? devicesView() : tab === 'billing' ? billingView(root, () => render())
-    : tab === 'licences' ? licencesView(() => go('marketplace')) : tab === 'marketplace' ? marketView(root, async () => { me = await whoami(); render(); }) : tab === 'data' ? clearView() : fieldAppView());
+    : tab === 'licences' ? licencesView(() => go('marketplace'), root, () => render(), (a) => void buyApp(root, a, () => render())) : tab === 'marketplace' ? marketView(root, async () => { me = await whoami(); render(); }) : tab === 'data' ? clearView() : fieldAppView());
 }
 
 function fieldAppView() {

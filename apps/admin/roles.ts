@@ -7,7 +7,7 @@ import { lang } from '../../packages/shared/i18n';
 import { card, field } from '../../packages/shared/shell';
 import { PLATFORMS, isActive } from './users';
 
-export type Right = { platform: string; key: string; label: string; label_th: string | null; grp: string | null };
+export type Right = { platform: string; key: string; label: string; label_th: string | null; grp: string | null; needs?: string | null };
 export type Role = { id: string; name: string; name_th: string | null; description: string | null; builtin: boolean; platform: string | null;
   rights: Record<string, string[]>; defaults?: Record<string, string[]> | null; people: number };
 export type RoleData = { ready: string[]; rights: Right[]; roles: Role[]; assigned: Record<string, string[]> };
@@ -52,6 +52,8 @@ let open: string | null = null;   // role open in the editor ('' = new)
 let draft: Role | null = null;
 
 export function rolesTab(data: RoleData, again: () => void, admins = 0): Node[] {
+  // a field app right that belongs to another app (patrols with Facility, counts with Assets) shows once that app is on
+  data = { ...data, rights: data.rights.filter((x) => !x.needs || isActive(x.needs)) };
   if (open !== null && draft) return editor(data, again);
   const on = appsOn(data);
   const total = (pk: string) => data.rights.filter((x) => x.platform === pk).length;
@@ -106,6 +108,7 @@ async function delRole(r: Role, again: () => void) {
 type Pick = 'none' | 'view' | 'all' | 'def';
 
 function editor(data: RoleData, again: () => void): Node[] {
+  data = { ...data, rights: data.rights.filter((x) => !x.needs || isActive(x.needs)) };
   const r = draft!;
   const name = h('input', { value: r.name, required: true, readonly: r.builtin || undefined }) as HTMLInputElement;
   const nameTh = h('input', { value: r.name_th ?? '', readonly: r.builtin || undefined }) as HTMLInputElement;

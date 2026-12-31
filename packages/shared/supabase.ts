@@ -73,3 +73,21 @@ export function isNetworkError(e: unknown): boolean {
   const m = errText(e).toLowerCase();
   return !navigator.onLine || m.includes('failed to fetch') || m.includes('networkerror') || m.includes('load failed') || m.includes('timeout');
 }
+
+/** Which app keeps each kind of shared data right now (the first app in its order that is on). Others show it read-only. */
+export type OwnerKey = 'sites' | 'units' | 'people' | 'suppliers' | 'assets' | 'documents' | 'purchase' | 'stock' | 'pm' | 'customers' | 'projects' | 'systems';
+let ownersP: Promise<Record<OwnerKey, string>> | null = null;
+export function owners(): Promise<Record<OwnerKey, string>> {
+  ownersP ??= Promise.resolve(sb.rpc('owners')).then(({ data }) => (data ?? {}) as Record<OwnerKey, string>).catch(() => ({} as Record<OwnerKey, string>));
+  return ownersP;
+}
+const APP_NAMES: Record<string, [string, string]> = {
+  hr: ['HR', 'บุคคล (HR)'], admin: ['Admin', 'ผู้ดูแลระบบ'], facility: ['Facility', 'อาคารสถานที่'], assets: ['Assets', 'ทรัพย์สิน'], it: ['IT', 'ไอที'],
+  suppliers: ['Suppliers', 'ผู้ขาย'], procurement: ['Procurement', 'จัดซื้อ'], documents: ['Document Center', 'ศูนย์เอกสาร'], bizdev: ['Business Development', 'พัฒนาธุรกิจ'],
+  projects: ['Projects', 'บริหารโครงการ'], teams: ['Facility and IT', 'อาคารสถานที่และไอที'],
+};
+export const appName = (app: string, lang: string) => (APP_NAMES[app] ?? [app, app])[lang === 'th' ? 1 : 0];
+/** The note shown where data is kept in another app. */
+export const keptIn = (app: string, lang: string) => lang === 'th'
+  ? `เก็บในแอป${appName(app, lang)}ขณะเปิดใช้ แสดงที่นี่แบบอ่านอย่างเดียว`
+  : `Kept in the ${appName(app, lang)} app while it is on. Shown here read-only.`;

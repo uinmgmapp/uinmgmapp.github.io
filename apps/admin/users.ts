@@ -1,6 +1,6 @@
 // Admin > Users Management and Organisation, modelled on eGRC Administration > Users & access and Organisation > Profile.
 // Admin manages platform users (account, sign-in, access to each platform). The employee record stays in HR.
-import { sb, errText } from '../../packages/shared/supabase';
+import { sb, errText, owners, keptIn, appName, type OwnerKey } from '../../packages/shared/supabase';
 import { h, mount, toast, fmtDateTime, fmtDate } from '../../packages/shared/ui';
 import { lang, t } from '../../packages/shared/i18n';
 import { card, field, sheet } from '../../packages/shared/shell';
@@ -175,6 +175,29 @@ function usersTab(ctx: Ctx, users: PUser[]): Node[] {
 
 const fmt = (k: keyof typeof T.en, ...a: (string | number)[]) => ux(k).replace(/\{(\d)\}/g, (_, i) => String(a[+i]));
 
+/** While HR is off, Admin keeps each person's position, department and supervisor (used for approvals and phone codes). */
+function detailsBox(u: PUser): Node {
+  const th = lang === 'th';
+  const box = h('div', null, h('div', { class: 'dsec' }, th ? 'ตำแหน่ง หน่วยงาน และหัวหน้างาน' : 'Position, department and supervisor'), h('span', { class: 'spin sm' }));
+  type D = { position: string | null; supervisor_id: string | null; unit_id: string | null; people: { id: string; name: string }[]; units: { id: string; code: string; name: string }[] };
+  void sb.rpc('admin_user_details', { p_employee: u.id }).then(({ data, error }) => {
+    if (error || !data) { box.lastChild?.remove(); return; }
+    const d = data as D;
+    const pos = h('input', { value: d.position ?? '' }) as HTMLInputElement;
+    const unit = h('select', null, opt('', '—', !d.unit_id), d.units.map((x) => opt(x.id, `${x.code} · ${x.name}`, x.id === d.unit_id))) as HTMLSelectElement;
+    const sup = h('select', null, opt('', '—', !d.supervisor_id), d.people.map((x) => opt(x.id, x.name, x.id === d.supervisor_id))) as HTMLSelectElement;
+    box.lastChild?.remove();
+    box.append(h('div', { class: 'fg' }, field(th ? 'ตำแหน่ง' : 'Position', pos), field(th ? 'หน่วยงาน' : 'Department', unit), field(th ? 'หัวหน้างาน' : 'Supervisor', sup),
+      h('div', { class: 'row', style: 'align-items:end' }, h('button', { type: 'button', class: 'btn sm', onclick: async () => {
+        const { error: err } = await sb.rpc('admin_user_details_save', { p_employee: u.id, p: { position: pos.value, unit_id: unit.value, supervisor_id: sup.value } });
+        if (err) { toast(errText(err), 'err'); return; }
+        toast(ux('saved'));
+      } }, th ? 'บันทึกรายละเอียด' : 'Save details'))),
+      h('div', { class: 'help' }, th ? 'เมื่อเปิดแอป HR ข้อมูลเหล่านี้จะแก้ไขใน HR' : 'Once the HR app is on, these are kept in HR.'));
+  });
+  return box;
+}
+
 function editAccess(ctx: Ctx, u: PUser) {
   const all = roles?.roles ?? [];
   const own = all.filter((r) => !r.builtin);
@@ -228,6 +251,7 @@ function editAccess(ctx: Ctx, u: PUser) {
       u.account ? dl(ux('signIn'), stepText(u)) : [],
       u.account ? dl(ux('lastIn'), u.last_sign_in ? fmtDateTime(u.last_sign_in, lang) : ux('never')) : [],
       u.computer_seen || u.phone_seen ? dl(t('devices'), [u.computer_seen ? `${ux('computer')} ${fmtDateTime(u.computer_seen, lang)}` : '', u.phone_seen ? `${ux('phone')} ${fmtDateTime(u.phone_seen, lang)}` : ''].filter(Boolean).join(' · ')) : []),
+    ...(hrOn() ? [] : [detailsBox(u)]),
     h('div', { class: 'dsec' }, ux('roleSec')),
     h('div', { class: 'fl full' }, h('label', null, ux('ownRole')),
       own.length ? h('div', { class: 'rgroups' }, own.map((r) => tickLine(ownTick[r.id], roleName(r), r.description ?? undefined))) : null,
@@ -376,10 +400,13 @@ function reviewTab(ctx: Ctx, users: PUser[], hist: Review[]): Node[] {
 }
 
 // ---------- organisation profile ----------
-export function orgView(sub: 'profile' | 'billing' = 'profile', setSub: (s: string) => void = () => {}, root: HTMLElement = document.body): Node {
-  // Organization tabs: Profile (with Delete organization) and Billing settings
-  const tabs = h('div', { class: 'ptabs' }, ([['profile', ux('profile')], ['billing', lang === 'th' ? 'ตั้งค่าการเรียกเก็บเงิน' : 'Billing settings']] as const).map(([k, l]) =>
+export function orgView(sub: 'profile' | 'billing' | 'units' | 'sites' = 'profile', setSub: (s: string) => void = () => {}, root: HTMLElement = document.body): Node {
+  // Organization tabs: Profile (with Delete organization and which app keeps shared data), Departments, Sites, Billing settings
+  const th = lang === 'th';
+  const tabs = h('div', { class: 'ptabs' }, ([['profile', ux('profile')], ['units', th ? 'หน่วยงาน' : 'Departments'], ['sites', th ? 'สถานที่' : 'Sites'],
+    ['billing', th ? 'ตั้งค่าการเรียกเก็บเงิน' : 'Billing settings']] as const).map(([k, l]) =>
     h('button', { type: 'button', class: sub === k ? 'on' : '', onclick: () => setSub(k) }, l)));
+  if (sub === 'units' || sub === 'sites') return h('div', null, tabs, orgListView(sub));
   if (sub === 'billing') return h('div', null, tabs, billingSettingsView(root));
   const box = h('div', null, h('div', { class: 'empty' }, h('span', { class: 'spin sm', role: 'status', 'aria-label': '…' })));
   void sb.rpc('org_profile').then(({ data, error }) => {
@@ -402,10 +429,72 @@ export function orgView(sub: 'profile' | 'billing' = 'profile', setSub: (s: stri
         field(ux('oAddr'), f.address, { full: true }), field(ux('oEmail'), f.email), field(ux('oPhone'), f.phone), field(ux('oLang'), f.lang, { help: ux('oLangHelp') })),
       h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn p' }, ux('saveProfile'))))),
       card(ux('delOrg'), [h('p', { class: 'sm mut' }, ux('delOrgNote')), h('p', { class: 'sm' }, ux('delOrgBackup')),
-        h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn d', onclick: () => deleteOrgSheet(o.name ?? '') }, ux('delOrgBtn')))]));
+        h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn d', onclick: () => deleteOrgSheet(o.name ?? '') }, ux('delOrgBtn')))]),
+      ownersCard());
   });
   return h('div', null, tabs, box);
 }
+
+const OWN_ROWS: [OwnerKey, string, string][] = [
+  ['people', 'People, positions and supervisors', 'บุคคล ตำแหน่ง และหัวหน้างาน'], ['units', 'Departments', 'หน่วยงาน'], ['sites', 'Sites', 'สถานที่'],
+  ['suppliers', 'Suppliers', 'ผู้ขาย'], ['assets', 'Assets and equipment', 'ทรัพย์สินและอุปกรณ์'], ['documents', 'Documents and policy links', 'เอกสารและลิงก์นโยบาย'],
+  ['purchase', 'Order details on assets', 'ข้อมูลการสั่งซื้อของทรัพย์สิน'], ['customers', 'Customers', 'ลูกค้า'], ['projects', 'Projects', 'โครงการ'], ['systems', 'IT systems', 'ระบบไอที'],
+];
+
+/** Which app keeps each kind of shared data right now. Every other app shows it read-only. */
+function ownersCard(): Node {
+  const th = lang === 'th';
+  const list = h('ul', { class: 'list' });
+  void owners().then((o) => list.replaceChildren(...OWN_ROWS.map(([k, en, tth]) => {
+    const app = o[k] ?? '';
+    const label = app === 'none' ? (th ? 'ยังไม่มีแอปที่ใช้' : 'No app uses it yet') : app === 'typed' ? (th ? 'พิมพ์ลิงก์ในแต่ละแอป' : 'A link typed in each app') : appName(app, lang);
+    return h('li', null, h('span', { class: 'grow' }, th ? tth : en), h('span', { class: `pill ${app === 'admin' ? 'grn' : 'blu'}` }, label));
+  })));
+  return card(th ? 'แอปที่เก็บข้อมูลร่วม' : 'Which app keeps shared data', [h('p', { class: 'sm mut', style: 'padding:0 14px' },
+    th ? 'แอปแรกที่เปิดใช้ในลำดับจะเป็นผู้แก้ไขข้อมูลนั้น แอปอื่นแสดงแบบอ่านอย่างเดียว เมื่อไม่มีแอปเจ้าของเปิดอยู่ ให้แก้ไขที่นี่ในหน้าองค์กร'
+      : 'The first app in each order that is on edits that data, and every other app shows it read-only. When no owner app is on, Admin keeps departments and sites here in Organization.'), list]);
+}
+
+type OrgRow = { id: string; code: string; name: string; name_th: string | null; active: boolean; status?: string; address?: string | null; parent_id?: string | null };
+
+/** Departments or sites: editable here only while no owner app is on (HR for departments; Facility, HR or Assets for sites). */
+function orgListView(kind: 'units' | 'sites'): Node {
+  const th = lang === 'th';
+  const box = h('div', null, h('div', { class: 'empty' }, h('span', { class: 'spin sm' })));
+  const draw = async () => {
+    const [o, rows] = await Promise.all([owners(), sb.from(kind).select('*').order('code')]);
+    const mine = o[kind] === 'admin';
+    const list = (rows.data ?? []) as unknown as OrgRow[];
+    const title = kind === 'units' ? (th ? 'หน่วยงาน' : 'Departments') : (th ? 'สถานที่' : 'Sites');
+    mount(box, mine ? null : h('div', { class: 'banner info' }, keptIn(o[kind] ?? '', lang)),
+      card(`${title} (${list.length})`, list.length ? h('ul', { class: 'list' }, list.map((r) => h('li', { class: mine ? 'r' : '', onclick: () => mine && edit(r) },
+        h('span', { class: 'ref' }, r.code), h('span', { class: 'grow' }, th && r.name_th ? r.name_th : r.name), (kind === 'sites' ? r.status !== 'Closed' : r.active) ? null : h('span', { class: 'pill' }, th ? 'ไม่ใช้งาน' : 'Inactive'))))
+        : h('div', { class: 'empty' }, th ? 'ยังไม่มีรายการ' : 'Nothing here yet.'),
+        { acts: mine ? [h('button', { class: 'btn sm p', onclick: () => edit(null) }, '+ ' + (th ? 'เพิ่ม' : 'Add'))] : [] }));
+    function edit(r: OrgRow | null) {
+      const code = h('input', { value: r?.code ?? '', required: kind === 'units' || undefined, placeholder: kind === 'sites' ? 'SITE-001' : '' }) as HTMLInputElement;
+      const name = h('input', { value: r?.name ?? '', required: true }) as HTMLInputElement, nameTh = h('input', { value: r?.name_th ?? '' }) as HTMLInputElement;
+      const addr = h('textarea', { rows: 2 }, r?.address ?? '') as HTMLTextAreaElement;
+      const parent = h('select', null, opt('', '—', !r?.parent_id), list.filter((x) => x.id !== r?.id).map((x) => opt(x.id, `${x.code} · ${x.name}`, x.id === r?.parent_id))) as HTMLSelectElement;
+      const on = kind === 'sites' ? (r?.status ?? 'Active') !== 'Closed' : r?.active !== false;
+      const active = h('select', null, opt('true', th ? 'ใช้งาน' : 'Active', on), opt('false', th ? 'ไม่ใช้งาน' : 'Inactive', !on)) as HTMLSelectElement;
+      const d = sheet(r ? `${th ? 'แก้ไข' : 'Edit'} · ${r.name}` : (th ? 'เพิ่ม' : 'Add'), [h('div', { class: 'fg' },
+        field(th ? 'รหัส' : 'Code', code), field(th ? 'ชื่อ' : 'Name', name), field(th ? 'ชื่อ (ไทย)' : 'Name (Thai)', nameTh),
+        kind === 'units' ? field(th ? 'อยู่ภายใต้' : 'Part of', parent) : field(th ? 'ที่อยู่' : 'Address', addr, { full: true }), field(th ? 'สถานะ' : 'Status', active))],
+      [h('button', { type: 'submit', class: 'btn p' }, th ? 'บันทึก' : 'Save')], async () => {
+        // sites keep their other fields (map location, clock-in radius) as they were
+        const p = kind === 'units' ? { id: r?.id ?? '', code: code.value, name: name.value, name_th: nameTh.value, active: active.value === 'true', parent_id: parent.value }
+          : { ...(r ?? {}), id: r?.id ?? '', code: code.value, name: name.value, name_th: nameTh.value, address: addr.value, status: active.value === 'true' ? 'Active' : 'Closed' };
+        const { error } = await sb.rpc(kind === 'units' ? 'admin_org_unit_save' : 'admin_org_site_save', { p });
+        if (error) { toast(errText(error), 'err'); return; }
+        d.close(); toast(ux('saved')); void draw();
+      });
+    }
+  };
+  void draw();
+  return box;
+}
+
 
 function deleteOrgSheet(name: string) {
   const typed = h('input', { autocomplete: 'off' }) as HTMLInputElement;

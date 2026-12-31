@@ -1,0 +1,27 @@
+-- Record only: applied live on uinmgm-core 2026-12-31 as three migrations
+--   20261231160349 cm20261231_owner_rule_all_apps
+--   20261231160420 cm20261231_owner_rule_user_details_fix
+--   20261231160512 cm20261231_owner_rule_user_details_read
+-- The full statements are kept in supabase_migrations.schema_migrations on the project.
+--
+-- Owner rule: each kind of shared data is edited in one app at a time (the first app in its order that is on);
+-- every other app shows it read-only.
+--   sites      facility > hr > assets > admin
+--   units      hr > admin
+--   people     hr > admin
+--   suppliers  suppliers > procurement > assets > none
+--   assets     assets > facility > it > none
+--   documents  documents > typed link
+--   purchase   procurement > assets;  stock facility > assets;  pm teams or assets
+--
+-- New:     app.owner(text), public.owners(), app.owner_need(text, text), app.site_write(jsonb), app.it_group()
+--          public.fac_site_core_save(jsonb)          facility site.edit, owner facility
+--          public.admin_org_site_save(jsonb)         admin, owner admin
+--          public.admin_org_unit_save(jsonb)         admin, owner admin
+--          public.admin_user_details(uuid), public.admin_user_details_save(uuid, jsonb)   admin, people owner admin
+--          public.srm_supplier_list(), public.srm_supplier_basic_save(jsonb)   procurement suppliers.edit or assets refdata.edit by owner
+--          public.app_equipment_save(text, jsonb)    facility/it pm.edit, assets owner = that app (group GA or IT)
+--          right procurement suppliers.edit (added to procurement.admin and procurement.accounting)
+-- Changed: app.inv_owner wraps app.owner; admin_save_site needs owner hr; inv_site_save needs owner assets;
+--          inv_unit_save always refuses (departments are kept in HR or Admin); inv_meta suppliers come from srm.suppliers;
+--          read_assets policy includes app.it_group().

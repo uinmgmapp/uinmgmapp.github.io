@@ -6,7 +6,7 @@ import { ensureMfa } from '../../packages/shared/auth';
 import { h, toast, fmtDate, fmtDateTime } from '../../packages/shared/ui';
 import { lang } from '../../packages/shared/i18n';
 import { card, field, sheet } from '../../packages/shared/shell';
-import { APPS, appName, lk } from './licences';
+import { APPS, appName, lk, featuresOff, type PlanInfo } from './licences';
 
 type Lic = { app: string; plan: string; ends_on: string | null; state: 'active' | 'ending' | 'expired' | 'future' | 'off' | 'none' };
 type Price = { app: string; plan: string; base_fee: number; seat_fee: number };
@@ -25,6 +25,7 @@ const T = {
     note: 'Note for uinmgm (optional)', estimate: 'Estimate per month', vat: 'plus 7% VAT', send: 'Send request', sent: 'Request sent. uinmgm will turn the plan on once payment is in.',
     cancelled: 'Request cancelled.', requests: 'Recent requests', none: 'No requests yet.', st_pending: 'Waiting', st_approved: 'Turned on', st_declined: 'Declined', st_cancelled: 'Cancelled',
     standard: 'Standard', enterprise: 'Enterprise', unlimited: 'not set',
+    free: 'Use Free plan', freeLine: 'Free: up to {n} people', freeQ: 'Turn on {a} with the Free plan? Up to {n} people can use it, without: {f}. You can buy a paid plan later.', freeDone: 'Free plan turned on.',
   },
   th: {
     title: 'มาร์เก็ตเพลส', help: 'เพิ่มแอปให้ที่ทำงานของคุณ ทดลองใช้ฟรีจะเปิดแอปทันที 30 วัน ได้ครั้งเดียวต่อแอป การซื้อจะส่งคำขอถึง uinmgm ซึ่งจะเปิดแพ็กเกจเมื่อได้รับชำระเงิน ราคาเป็นรายเดือน ยังไม่รวม VAT 7%',
@@ -36,6 +37,7 @@ const T = {
     note: 'หมายเหตุถึง uinmgm (ไม่บังคับ)', estimate: 'ประมาณการต่อเดือน', vat: 'บวก VAT 7%', send: 'ส่งคำขอ', sent: 'ส่งคำขอแล้ว uinmgm จะเปิดแพ็กเกจเมื่อได้รับชำระเงิน',
     cancelled: 'ยกเลิกคำขอแล้ว', requests: 'คำขอล่าสุด', none: 'ยังไม่มีคำขอ', st_pending: 'รอดำเนินการ', st_approved: 'เปิดแล้ว', st_declined: 'ปฏิเสธ', st_cancelled: 'ยกเลิก',
     standard: 'มาตรฐาน', enterprise: 'องค์กร', unlimited: 'ยังไม่ระบุ',
+    free: 'ใช้แพ็กเกจฟรี', freeLine: 'ฟรี: ใช้ได้ไม่เกิน {n} คน', freeQ: 'เปิด {a} ด้วยแพ็กเกจฟรี? ใช้ได้ไม่เกิน {n} คน และไม่มี: {f} ซื้อแพ็กเกจแบบชำระเงินได้ภายหลัง', freeDone: 'เปิดแพ็กเกจฟรีแล้ว',
   },
 } as const;
 type K = keyof typeof T.en;
@@ -48,8 +50,9 @@ export const marketTitle = () => mx('title');
 
 export function marketView(root: HTMLElement, again: () => void): Node[] {
   const box = h('div', null, h('div', { class: 'empty' }, h('span', { class: 'spin sm', role: 'status', 'aria-label': '…' })));
-  void sb.rpc('mk_info').then((i) => {
+  void Promise.all([sb.rpc('mk_info'), sb.rpc('plan_features')]).then(([i, pf]) => {
     if (i.error) { box.replaceChildren(h('div', { class: 'banner bad' }, errText(i.error))); return; }
+    const pi = (pf.data ?? { free_seats: 3, features: [] }) as PlanInfo;
     const info = i.data as Info; const lics = info.catalog;
     const priceOf = (app: string, plan: string) => info.prices.find((p) => p.app === app && p.plan === plan);
     const pending = (app: string) => info.requests.find((r) => r.app === app && r.status === 'pending');
@@ -60,7 +63,7 @@ export function marketView(root: HTMLElement, again: () => void): Node[] {
       const soon = SOON.includes(lc.app);
       const state = on ? h('span', { class: `pill ${lc.state === 'ending' ? 'amb' : 'grn'}` }, lc.plan === 'trial' ? `${mx('trialOn')} ${d(lc.ends_on)}` : `${mx('on')} · ${lk('p_' + lc.plan)}${lc.ends_on ? ` ${mx('endsOn')} ${d(lc.ends_on)}` : ''}`)
         : lc.state === 'expired' ? h('span', { class: 'pill red' }, mx('expired')) : soon ? h('span', { class: 'pill' }, mx('soon')) : h('span', { class: 'pill' }, lc.state === 'off' ? mx('turnedOff') : mx('off'));
-      const prices = h('div', { class: 'mkprices' }, (['standard', 'enterprise'] as const).map((p) => {
+      const prices = h('div', { class: 'mkprices' }, soon ? null : h('div', { class: 'sm' }, mx('freeLine').replace('{n}', String(pi.free_seats))), (['standard', 'enterprise'] as const).map((p) => {
         const pr = priceOf(lc.app, p);
         return pr ? h('div', null, h('b', null, mx(p)), ' ', h('span', { class: 'sm' }, `${money(pr.base_fee)} ${mx('base')} + ${money(pr.seat_fee)} ${mx('seat')}`)) : null;
       }));
@@ -68,9 +71,10 @@ export function marketView(root: HTMLElement, again: () => void): Node[] {
       if (!soon) {
         if (req) acts.push(h('span', { class: 'pill amb' }, mx('waiting')), h('button', { class: 'btn sm ghost', type: 'button', onclick: () => cancelReq(root, req, again) }, mx('cancel')));
         else {
+          if (!on) acts.push(h('button', { class: 'btn sm', type: 'button', onclick: () => startFree(root, lc.app, pi, again) }, mx('free')));
           if (!on && !info.trials[lc.app]) acts.push(h('button', { class: 'btn sm', type: 'button', onclick: () => startTrial(root, lc.app, again) }, mx('trial')));
           if (!on && info.trials[lc.app]) acts.push(h('span', { class: 'xs mut' }, mx('trialUsed')));
-          if (!on || lc.plan === 'trial') acts.push(h('button', { class: 'btn sm p', type: 'button', onclick: () => buy(root, lc.app, priceOf, again) }, mx('buy')));
+          if (!on || lc.plan === 'trial' || lc.plan === 'free') acts.push(h('button', { class: 'btn sm p', type: 'button', onclick: () => buy(root, lc.app, priceOf, again) }, mx('buy')));
         }
       }
       return h('div', { class: 'mktile' + (soon ? ' soon' : '') },
@@ -98,6 +102,23 @@ function startTrial(root: HTMLElement, app: string, again: () => void) {
       if (error) { toast(errText(error), 'err'); return; }
       close(); toast(mx('trialDone')); again();
     });
+}
+
+function startFree(root: HTMLElement, app: string, pi: PlanInfo, again: () => void) {
+  const q = mx('freeQ').replace('{a}', appName(app)).replace('{n}', String(pi.free_seats)).replace('{f}', featuresOff(pi, app).join(', ') || '—');
+  const { close } = sheet(appName(app), [h('div', { class: 'banner' }, q)], [h('button', { type: 'submit', class: 'btn p' }, mx('free'))], async () => {
+    if (!(await ensureMfa(root, again))) return;
+    const { error } = await sb.rpc('mk_free', { p_app: app });
+    if (error) { toast(errText(error), 'err'); return; }
+    close(); toast(mx('freeDone')); again();
+  });
+}
+
+/** Buy from App licences > Manage plan: loads the prices first. */
+export async function buyApp(root: HTMLElement, app: string, again: () => void) {
+  const { data } = await sb.rpc('mk_info');
+  const prices = ((data as Info | null)?.prices ?? []);
+  buy(root, app, (a, p) => prices.find((x) => x.app === a && x.plan === p), again);
 }
 
 function buy(root: HTMLElement, app: string, priceOf: (a: string, p: string) => Price | undefined, again: () => void) {

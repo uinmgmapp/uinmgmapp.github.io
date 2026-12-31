@@ -84,6 +84,7 @@ export const PLATFORMS: { key: string; label: [string, string]; roles: [string, 
   { key: 'admin', label: ['Admin', 'ผู้ดูแลระบบ'], roles: [['admin', 'Every platform, users, devices, licences and settings', 'ทุกแพลตฟอร์ม ผู้ใช้ อุปกรณ์ ใบอนุญาต และการตั้งค่า']] },
   { key: 'hr', label: ['HR', 'ฝ่ายบุคคล'], roles: [['member', 'People, units, sites, leave, attendance, points and the call tree', 'พนักงาน หน่วยงาน สถานที่ การลา การลงเวลา คะแนน และผังการติดต่อ']] },
   { key: 'documents', label: ['Document Center', 'ศูนย์เอกสาร'], roles: [['admin', 'Settings, templates and every document', 'การตั้งค่า แม่แบบ และเอกสารทั้งหมด'], ['member', 'Drafts and reviews documents for their unit', 'ร่างและทบทวนเอกสารของหน่วยงาน']] },
+  { key: 'assets', label: ['Assets', 'ทรัพย์สิน'], roles: [['admin', 'Every asset group, asset teams and settings', 'ทุกกลุ่มทรัพย์สิน ทีม และการตั้งค่า']] },
   { key: 'it', label: ['IT', 'ไอที'], roles: [['member', 'Access requests, access reviews, leavers and the change log', 'คำขอสิทธิ์ การทบทวนสิทธิ์ ผู้ลาออก และบันทึกการเปลี่ยนแปลง']] },
   { key: 'facility', label: ['Facility', 'อาคารสถานที่'], roles: [['member', 'Equipment, PM plans, jobs, visitors, keys, patrols, stock and archive', 'อุปกรณ์ แผนบำรุงรักษา งาน ผู้มาติดต่อ กุญแจ การตรวจตรา สต็อก และคลังเอกสาร']] },
   { key: 'bizdev', label: ['Business Development', 'พัฒนาธุรกิจ'], roles: [['sales', 'Own leads and quotations', 'ลูกค้าเป้าหมายและใบเสนอราคาของตนเอง'], ['implementation', 'Handover and contracts to deliver', 'งานส่งมอบและสัญญาที่ต้องดำเนินการ'], ['salesadmin', 'Catalog, defaults and every quotation', 'แคตตาล็อก ค่าเริ่มต้น และใบเสนอราคาทั้งหมด'], ['head', 'Approves quotations and sees the team', 'อนุมัติใบเสนอราคาและเห็นทั้งทีม']] },
@@ -184,7 +185,7 @@ function editAccess(ctx: Ctx, u: PUser) {
   const ownTick: Record<string, HTMLInputElement> = {};
   const builtTick: Record<string, Record<string, HTMLInputElement>> = {};
   const access = h('tbody');
-  const totalOf = (p: string) => (roles?.rights ?? []).filter((r) => r.platform === p).length;
+  const totalOf = (p: string) => (roles?.rights ?? []).filter((r) => r.platform === p && (!r.needs || isActive(r.needs))).length;
   const builtName = (p: string, role: string) => { const r = all.find((x) => x.id === `${p}.${role}`); return r ? roleName(r) : role.charAt(0).toUpperCase() + role.slice(1); };
   const draw = () => {
     const isAdmin = Boolean(builtTick.admin?.admin?.checked);

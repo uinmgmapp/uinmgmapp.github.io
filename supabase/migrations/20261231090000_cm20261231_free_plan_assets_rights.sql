@@ -1,0 +1,11 @@
+-- Applied live on 2026-12-31 (record only): cm20261231_free_plan, cm20261231_assets_rights, cm20261231_whoami_plan_off,
+-- cm20261231_backend_licence_totals.
+-- 1. Plan 'free' added (licences, prices). app.plan_features lists Standard-only features (Assets: asset counts, eGRC feed);
+--    app.plan_of / app.plan_has; a trial has Standard features. Free takes 3 people: deferred constraint triggers
+--    (app.seats_check) on people.access, people.user_roles, people.roles, app.licences, people.employees refuse more.
+--    public.mk_free (Admin, Marketplace "Use Free plan" and App licences > Manage plan "Switch to Free"), public.plan_features.
+--    count_start and outbox.on_asset check the plan. whoami returns plans and plan_off.
+-- 2. Assets rights: inventory.all, groups.edit, settings; built-in role assets.admin; 'assets' in rights.ready.
+--    app.group_role gives inventory.all holders every group; group set-up, members and settings check the rights.
+--    app.rights.needs: field app rights that belong to Facility, IT, Assets or HR show only once that app is on.
+-- 3. vb_licences returns totals of plans across companies for App Backend.

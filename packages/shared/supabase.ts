@@ -36,6 +36,10 @@ export type Whoami = {
   field_on?: boolean;
   /** Apps whose licence has passed its end date: shown greyed out, not openable. Turned-off apps are in neither list. */
   apps_expired?: string[];
+  /** The plan of each app that is on (free, trial, standard, enterprise). */
+  plans?: Record<string, string>;
+  /** Features the Free plan leaves out right now, as app.feature (e.g. assets.counts). */
+  plan_off?: string[];
   /** Rights per platform, for platforms that check rights (Admin > Users Management > Roles & rights). */
   rights?: Record<string, string[]>;
   /** The person's own role, when an admin gave them one. */
